@@ -2,7 +2,7 @@
  * Tests for memory database functionality
  */
 
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { MemoryDatabase } from "./memoryDatabase.ts";
 import { mkdtempSync, rmSync } from "fs";
 import { tmpdir } from "os";
@@ -424,22 +424,23 @@ describe("MemoryDatabase", () => {
         },
       };
 
-      // Save a report
-      await db.saveReport(
-        "Old Report",
-        "Report to be pruned",
-        "main",
-        "old-commit",
-        overview,
-      );
+      vi.useFakeTimers({ toFake: ["Date"] });
+      try {
+        vi.setSystemTime(new Date("2020-01-01T12:00:00Z"));
+        await db.saveReport(
+          "Old Report",
+          "Report to be pruned",
+          "main",
+          "old-commit",
+          overview,
+        );
 
-      // Prune with 0 days to keep (should delete all)
-      const deleted = await db.pruneOldReports(0);
-
-      expect(deleted).toBeGreaterThan(0);
-
-      const report = await db.getReportByCommit("old-commit");
-      expect(report).toBeNull();
+        vi.setSystemTime(new Date("2020-01-03T12:00:00Z"));
+        expect(await db.pruneOldReports(1)).toBe(1);
+        expect(await db.getReportByCommit("old-commit")).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 

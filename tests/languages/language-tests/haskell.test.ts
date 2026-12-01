@@ -187,10 +187,6 @@ describe("Haskell Language Server Adapter", () => {
         return;
       }
 
-      const mcpResult = await testMcpConnection(hlsAdapter, projectRoot);
-      expect(mcpResult.connected).toBe(true);
-      expect(mcpResult.hasGetHover).toBe(true);
-
       const client = new Client(
         { name: "test-client", version: "1.0.0" },
         { capabilities: {} },
@@ -205,43 +201,30 @@ describe("Haskell Language Server Adapter", () => {
       await client.connect(transport);
 
       try {
-        const hoverResult = await client.callTool({
-          name: "lsp_get_hover",
-          arguments: {
-            root: projectRoot,
-            relativePath: "Main.hs",
-            line: "show (processUsers users)", // Find line with processUsers call
-            textTarget: "processUsers",
-          },
-        });
-
-        expect(hoverResult.content).toBeDefined();
-        const hoverContent = hoverResult.content as any;
-        if (hoverContent?.[0]?.text) {
-          const hoverText = hoverContent[0].text;
-          // Check for function signature in hover text
-          expect(hoverText).toMatch(
-            /processUsers|\[User\]|\[\(String,\s*Int\)\]/,
-          );
-        }
-      } catch (error) {
-        // If the first approach fails, try with the definition line
-        const hoverResult = await client.callTool({
-          name: "lsp_get_hover",
-          arguments: {
-            root: projectRoot,
-            relativePath: "Main.hs",
-            line: 14, // Line where processUsers is defined
-            textTarget: "processUsers",
-          },
-        });
-        const hoverContent = hoverResult.content as any;
-        if (hoverContent?.[0]?.text) {
-          const hoverText = hoverContent[0].text;
-          expect(hoverText).toMatch(
-            /processUsers|\[User\]|\[\(String,\s*Int\)\]/,
-          );
-        }
+        // HLS can finish initializing before the first file is typechecked.
+        // Retry against this same server while its file diagnostics warm up.
+        await expect
+          .poll(
+            async () => {
+              const result = await client.callTool({
+                name: "lsp_get_hover",
+                arguments: {
+                  root: projectRoot,
+                  relativePath: "Main.hs",
+                  line: "show (processUsers users)",
+                  textTarget: "processUsers",
+                },
+              });
+              const content = Array.isArray(result.content)
+                ? result.content[0]
+                : undefined;
+              return content?.type === "text" && !result.isError
+                ? content.text
+                : "";
+            },
+            { timeout: isCI ? 30_000 : 12_000, interval: 250 },
+          )
+          .toMatch(/processUsers|\[User\]|\[\(String,\s*Int\)\]/);
       } finally {
         await client.close();
       }
