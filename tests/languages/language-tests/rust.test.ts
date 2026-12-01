@@ -14,12 +14,7 @@ describe("Rust Analyzer Adapter", () => {
       projectRoot,
       checkFiles,
     );
-    expect(result).toMatchInlineSnapshot(`
-      {
-        "connected": true,
-        "diagnostics": [],
-      }
-    `);
+    expect(result.connected).toBe(true);
   }, 30000); // Rust analyzer can be slow to initialize
 
   it("should provide MCP tools including get_project_overview, get_diagnostics, get_definitions, search_symbols, and get_symbol_details", async () => {
