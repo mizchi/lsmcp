@@ -1,3 +1,4 @@
+import { findMoonBitManifest } from "./projectDetector.ts";
 import { existsSync } from "fs";
 import { join } from "path";
 import { debugLog } from "./debugLog.ts";
@@ -109,11 +110,12 @@ export function detectEnvironment(root: string): DetectedEnvironment | null {
     };
   }
 
-  if (existsSync(join(root, "moon.mod.json"))) {
+  const moonBitManifest = findMoonBitManifest(root);
+  if (moonBitManifest) {
     return {
       preset: "moonbit",
       confidence: "high",
-      reason: "Found moon.mod.json",
+      reason: `Found ${moonBitManifest}`,
       suggestedFiles: ["**/*.mbt"],
     };
   }

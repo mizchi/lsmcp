@@ -10,6 +10,7 @@ import { PresetRegistry, globalPresetRegistry } from "../config/loader.ts";
 import { resolveAdapterCommand } from "../presets/utils.ts";
 import type { Preset } from "../config/schema.ts";
 import { registerBuiltinAdapters } from "../config/presets.ts";
+import { findMoonBitManifest } from "../utils/projectDetector.ts";
 
 export interface DoctorResult {
   projectRoot: string;
@@ -164,10 +165,11 @@ async function detectLanguages(
   }
 
   // Check for MoonBit
-  if (existsSync(join(projectRoot, "moon.mod.json"))) {
+  const moonBitManifest = findMoonBitManifest(projectRoot);
+  if (moonBitManifest) {
     languages.push({
       name: "MoonBit",
-      reason: "moon.mod.json found",
+      reason: `${moonBitManifest} found`,
       files: ["**/*.mbt"],
       preset: "moonbit",
     });

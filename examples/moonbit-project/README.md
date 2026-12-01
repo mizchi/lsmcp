@@ -4,7 +4,7 @@ This directory is a test project for demonstrating Moonbit MCP server functional
 
 ## Structure
 
-- `moon.mod.json` - Moonbit project configuration
+- `moon.mod` - Moonbit project configuration
 - `src/lib/` - Library code
 - `src/main/` - Main entry point
 - `src/utils/` - TypeScript utilities (to test mixed language support)
