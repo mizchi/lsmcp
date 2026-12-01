@@ -8,6 +8,12 @@ import { join } from "path";
 import { debug } from "./mcpHelpers.ts";
 import { LSMCPError, ErrorCode } from "../domain/errors/index.ts";
 
+export function findMoonBitManifest(root: string): string | undefined {
+  return ["moon.mod", "moon.mod.json"].find((file) =>
+    existsSync(join(root, file)),
+  );
+}
+
 interface DetectedProject {
   preset: string;
   reason: string;
@@ -92,10 +98,11 @@ export async function detectProjectType(
   }
 
   // Check for MoonBit
-  if (existsSync(join(projectRoot, "moon.mod.json"))) {
+  const moonBitManifest = findMoonBitManifest(projectRoot);
+  if (moonBitManifest) {
     detected.push({
       preset: "moonbit",
-      reason: "Found moon.mod.json",
+      reason: `Found ${moonBitManifest}`,
     });
   }
 

@@ -1,0 +1,7 @@
+import {
+  "moonbit-test/src/lib",
+}
+
+options(
+  "is-main": true,
+)
