@@ -2,7 +2,6 @@
  * LSP server runner functions
  */
 
-import { spawn } from "child_process";
 import { debug as debugLog } from "./utils/mcpHelpers.ts";
 import type { McpToolDef, McpContext } from "@internal/types";
 import { ErrorContext, formatError } from "./utils/errorHandler.ts";
@@ -16,7 +15,7 @@ import { highLevelTools, onboardingToolsList } from "./tools/toolLists.ts";
 import { getSerenityToolsList } from "./tools/index.ts";
 import { createGetSymbolDetailsTool } from "./tools/highlevel/indexTools.ts";
 import { adapterCandidates } from "./presets/utils.ts";
-import { spawnFirstWorking } from "./utils/binFinder.ts";
+import { spawnFirstWorking, spawnServer } from "./utils/binFinder.ts";
 import { PresetRegistry, type ExtendedLSMCPConfig } from "./config/loader.ts";
 import type { LspClientConfig } from "./config/schema.ts";
 
@@ -365,7 +364,7 @@ export async function runCustomLspServer(
     const [cmd, ...cmdArgs] = bin.split(" ");
 
     // Spawn LSP server process
-    const lspProcess = spawn(cmd, cmdArgs, {
+    const lspProcess = spawnServer(cmd, cmdArgs, {
       cwd: projectRoot,
       env: {
         ...process.env,

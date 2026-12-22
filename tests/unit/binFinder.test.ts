@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import {
   candidateCommands,
   findBinary,
+  quoteForCmd,
   resolveAdapterCommand,
   startFirstWorking,
 } from "../../src/utils/binFinder.ts";
@@ -480,6 +481,16 @@ describe("binFinder", () => {
         command: "/usr/bin/lsp-server",
         args: ["--arg1", "--arg2"],
       });
+    });
+  });
+
+  describe("quoteForCmd", () => {
+    it("quotes only tokens that cmd.exe would split", () => {
+      expect(quoteForCmd("C:\\Program Files\\nodejs\\tsc")).toBe(
+        '"C:\\Program Files\\nodejs\\tsc"',
+      );
+      expect(quoteForCmd("a&b")).toBe('"a&b"');
+      expect(quoteForCmd("--stdio")).toBe("--stdio");
     });
   });
 });

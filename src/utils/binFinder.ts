@@ -13,6 +13,8 @@ import {
 import type { BinFindStrategy, BinFindStrategyItem } from "../config/schema.ts";
 import { mcpDebugWithPrefix } from "./mcp-logger.ts";
 
+const WHICH = process.platform === "win32" ? "where" : "which";
+
 /** `dir` followed by each of its ancestors up to the filesystem root. */
 function* selfAndAncestors(dir: string): Generator<string> {
   let current = dir;
@@ -152,10 +154,13 @@ function locate(
       const args = item.args ?? defaultArgs;
       for (const name of item.names) {
         try {
-          const globalPath = execSync(`which ${name}`, {
+          // `where` prints every match, one per line
+          const globalPath = execSync(`${WHICH} ${name}`, {
             encoding: "utf-8",
             stdio: ["pipe", "pipe", "ignore"], // Suppress stderr
-          }).trim();
+          })
+            .split(/\r?\n/)[0]
+            .trim();
           if (globalPath) {
             mcpDebugWithPrefix("BinFinder", `Found globally: ${globalPath}`);
             return { command: globalPath, args };
@@ -170,7 +175,7 @@ function locate(
     case "uv": {
       // Use UV run for Python packages
       try {
-        execSync("which uv", {
+        execSync(`${WHICH} uv`, {
           encoding: "utf-8",
           stdio: ["pipe", "pipe", "ignore"],
         });
@@ -254,6 +259,31 @@ function locate(
   }
 }
 
+/** Quote a token for cmd.exe when it contains characters cmd.exe splits on */
+export function quoteForCmd(token: string): string {
+  return /[\s&()^;,=]/.test(token) && !token.includes('"')
+    ? `"${token}"`
+    : token;
+}
+
+/**
+ * Spawn a language server. npm bins are `.cmd` shims on Windows, which can
+ * only be started through a shell; the shell joins tokens without quoting.
+ */
+export function spawnServer(
+  command: string,
+  args: string[],
+  options: SpawnOptions,
+): ChildProcess {
+  if (process.platform !== "win32") {
+    return spawn(command, args, options);
+  }
+  return spawn(quoteForCmd(command), args.map(quoteForCmd), {
+    ...options,
+    shell: true,
+  });
+}
+
 /**
  * Spawn candidates in order and initialize each with `init`; the first that
  * initializes is returned together with the command that was started.
@@ -264,7 +294,7 @@ export function spawnFirstWorking<T>(
   init: (lspProcess: ChildProcess, found: Found) => Promise<T>,
 ): Promise<{ found: Found; lspProcess: ChildProcess; lspClient: T }> {
   return startFirstWorking(candidates, async (found) => {
-    const lspProcess = spawn(found.command, found.args, options);
+    const lspProcess = spawnServer(found.command, found.args, options);
     const lspClient = await init(lspProcess, found);
     return { found, lspProcess, lspClient };
   });
