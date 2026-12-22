@@ -1,6 +1,9 @@
 # Publishes to npm with trusted publishing (OIDC), so no npm token is needed.
 # npmjs.com has to list this file (release.yml) as a trusted publisher of
 # @mizchi/lsmcp, with direct `npm publish` allowed.
+#
+# Only the publish job can authenticate to npm. It runs no code from the
+# repository or its dependencies: it publishes the tarball the build job made.
 name: Release
 
 on:
@@ -8,63 +11,129 @@ on:
     tags:
       - 'v*'
 
+permissions: {}
+
 jobs:
-  release:
+  build:
     runs-on: ubuntu-latest
-    
+
     permissions:
-      contents: write # create the GitHub release
-      id-token: write # authenticate to npm
-    
+      contents: read
+
+    outputs:
+      dist-tag: ${{ steps.version.outputs.dist-tag }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      
-      - name: Check that the tag matches the package version
+
+      - name: Check the version and choose the dist-tag
+        id: version
         run: |
           VERSION=$(node -p "require('./package.json').version")
           if [ "$GITHUB_REF_NAME" != "v$VERSION" ]; then
             echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $VERSION"
             exit 1
           fi
-      
+
+          # 1.0.0 -> latest, 1.0.0-rc.1 -> rc, 1.0.0-0 -> next
+          CORE=${VERSION%%+*} # drop build metadata
+          case "$CORE" in
+            *-*)
+              PRERELEASE=true
+              DIST_TAG=${CORE#*-}
+              DIST_TAG=${DIST_TAG%%.*}
+              # npm does not accept a number as a dist-tag
+              if [[ "$DIST_TAG" =~ ^[0-9]+$ ]]; then DIST_TAG=next; fi
+              ;;
+            *)
+              PRERELEASE=false
+              DIST_TAG=latest
+              ;;
+          esac
+          echo "dist-tag=$DIST_TAG" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$PRERELEASE" >> "$GITHUB_OUTPUT"
+
       - name: Install pnpm
         uses: pnpm/action-setup@v6
-      
+
+      - name: Use Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false # no caches in release builds
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm build
+
+      - name: Run tests
+        run: pnpm test
+
+      - name: Generate changelog
+        run: pnpm changelog
+
+      - name: Pack
+        run: |
+          mkdir release
+          pnpm pack --pack-destination release
+          cp CHANGELOG.md release/
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: release/
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+
+    permissions:
+      id-token: write # authenticate to npm
+
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+
       - name: Use Node.js
         uses: actions/setup-node@v7
         with:
           node-version: 24 # trusted publishing needs npm 11.5.1 or later
-          package-manager-cache: false # no caches in release builds
+          package-manager-cache: false
           registry-url: 'https://registry.npmjs.org'
-      
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-      
-      - name: Build
-        run: pnpm build
-      
-      - name: Run tests
-        run: pnpm test
-      
-      - name: Generate changelog
-        run: pnpm changelog
-      
+
       - name: Publish to npm
-        run: |
-          # Prereleases such as 1.0.0-rc.1 go to the dist-tag "rc", not "latest"
-          PRERELEASE=$(node -p "require('./package.json').version.split('-')[1]?.split('.')[0] ?? ''")
-          npm publish --access public --tag "${PRERELEASE:-latest}"
-      
+        run: npm publish ./*.tgz --ignore-scripts --access public --tag "$DIST_TAG"
+        env:
+          DIST_TAG: ${{ needs.build.outputs.dist-tag }}
+
+  github-release:
+    needs: [build, publish]
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write # create the GitHub release
+
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+
+      - name: Unpack
+        run: tar xzf ./*.tgz
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3
         with:
           files: |
-            dist/**
-            lsmcp.schema.json
+            package/dist/**
+            package/lsmcp.schema.json
           body_path: CHANGELOG.md
           draft: false
-          prerelease: ${{ contains(github.ref, 'rc') || contains(github.ref, 'beta') || contains(github.ref, 'alpha') }}
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          prerelease: ${{ needs.build.outputs.prerelease }}
