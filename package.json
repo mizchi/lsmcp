@@ -63,7 +63,6 @@
     "@internal/lsp-client": "workspace:*",
     "@internal/types": "workspace:*",
     "@modelcontextprotocol/sdk": "^1.32.3",
-    "@moonbit/moonbit-lsp": "^0.1.202606094",
     "@types/node": "^22.20.8",
     "@typescript/native-preview": "7.0.0-dev.20260707.2",
     "@vitest/coverage-v8": "^5.1.2",

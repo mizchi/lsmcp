@@ -39,9 +39,6 @@ importers:
       '@modelcontextprotocol/sdk':
         specifier: ^1.32.3
         version: 1.32.3(zod@4.6.7)
-      '@moonbit/moonbit-lsp':
-        specifier: ^0.1.202606094
-        version: 0.1.202606094
       '@types/node':
         specifier: ^22.20.8
         version: 22.20.8
@@ -435,11 +432,6 @@ packages:
     peerDependenciesMeta:
       '@cfworker/json-schema':
         optional: true
-
-  '@moonbit/moonbit-lsp@0.1.202606094':
-    resolution: {integrity: sha512-L4qCFeTbv+pUV6YRDUGmgFAQho30i4cJetOqJP8WOGrZ6W1Q9GY4TGXrarJ3NKt1DpfBengJwbBYPlNlBksSJA==}
-    deprecated: Package no longer supported. Contact Support at https://www.npmjs.com/support for more info.
-    hasBin: true
 
   '@oxc-project/types@0.163.0':
     resolution: {integrity: sha512-qhrnX/CaAe5hmDfzReWpZifJ7hJ7hfR4ChsDF355GjyoQAJjB2wXy5aFvJqpNCu1sEevUO45REl7JgtF1X+y8w==}
@@ -2016,8 +2008,6 @@ snapshots:
       zod-to-json-schema: 3.25.2(zod@4.6.7)
     transitivePeerDependencies:
       - supports-color
-
-  '@moonbit/moonbit-lsp@0.1.202606094': {}
 
   '@oxc-project/types@0.163.0': {}
 

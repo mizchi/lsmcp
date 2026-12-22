@@ -59,10 +59,9 @@ jobs:
       
       - name: Install MoonBit tools (for examples test)
         run: |
-          # Install Moon CLI and MoonBit LSP
+          # The toolchain includes moon-lsp
           curl -sSL https://cli.moonbitlang.com/install/unix.sh | bash
           echo "$HOME/.moon/bin" >> $GITHUB_PATH
-          pnpm add -wD @moonbit/moonbit-lsp
       
       - name: Setup .NET (for F# examples test)
         uses: actions/setup-dotnet@v6

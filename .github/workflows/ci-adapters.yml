@@ -200,8 +200,8 @@ jobs:
           # Verify MoonBit CLI
           moon version
           moonc -v
-          # Verify MoonBit LSP via npm package
-          npx moonbit-lsp --version
+          # Verify the MoonBit LSP bundled with the toolchain
+          moon-lsp --version
 
       - name: Build
         run: pnpm build

@@ -48,11 +48,10 @@ const LANGUAGE_CONFIGS: Record<string, LanguageConfig> = {
   "moonbit-project": {
     language: "moonbit",
     testFiles: ["src/test/test_diagnostics.mbt"],
-    lspCommand: "npx @moonbit/moonbit-lsp",
-    checkCommand: "npx @moonbit/moonbit-lsp --version",
-    installHint: "MoonBit LSP is installed via npm",
+    lspCommand: "moon-lsp",
+    checkCommand: "moon-lsp --version",
+    installHint: "Install the MoonBit toolchain: https://www.moonbitlang.com/download",
     preTestCommand: "moon check --deny-warn || true", // Initialize project before testing
-    // Note: MoonBit LSP might fail with exit code 7 if project is not properly initialized
   },
   "fsharp-project": {
     language: "fsharp",

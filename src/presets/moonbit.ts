@@ -14,6 +14,9 @@ export const moonbitAdapter: Preset = {
   files: ["**/*.mbt", "**/*.mbti"],
   binFindStrategy: {
     strategies: [
+      // Ships with the MoonBit toolchain; replaces the npm package, which is
+      // no longer supported and crashes on current toolchains
+      { type: "global", names: ["moon-lsp"], args: ["--stdio"] },
       { type: "node_modules", names: ["@moonbit/moonbit-lsp"] },
       { type: "global", names: ["moonbit-lsp"] },
     ],
