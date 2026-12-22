@@ -1,7 +1,7 @@
 import type { LSPClient } from "@internal/lsp-client";
 import { z } from "zod";
 import { err, ok, type Result } from "neverthrow";
-import { applyTextEdits } from "../../utils/applyTextEdits.ts";
+import { applyTextEdits } from "@internal/lsp-client";
 // Helper functions
 function parseLineNumber(content: string, line: number | string): number {
   if (typeof line === "number") {
@@ -48,6 +48,7 @@ import type { McpToolDef } from "@internal/types";
 import { readdirSync, readFileSync, statSync, writeFileSync } from "fs";
 import path from "path";
 import { Position, TextEdit, WorkspaceEdit } from "@internal/types";
+import type { SnippetTextEdit } from "vscode-languageserver-types";
 import { debug } from "@internal/lsp-client";
 
 const schema = z.object({
@@ -310,7 +311,8 @@ async function applyWorkspaceEdit(
         const filePath = change.textDocument.uri.replace("file://", "");
         const lines = allFileContents.get(filePath);
         if (!lines) continue;
-        const fileChanges = processTextEdits(filePath, lines, change.edits);
+        const edits = change.edits.map(requirePlainEdit);
+        const fileChanges = processTextEdits(filePath, lines, edits);
 
         if (fileChanges.changes.length > 0) {
           // Check if we already processed this file
@@ -324,7 +326,7 @@ async function applyWorkspaceEdit(
           }
 
           // Apply edits to file
-          const newContent = applyTextEdits(lines.join("\n"), change.edits);
+          const newContent = applyTextEdits(lines.join("\n"), edits);
           writeFileSync(filePath, newContent, "utf-8");
         }
       }
@@ -345,6 +347,14 @@ async function applyWorkspaceEdit(
 /**
  * Process text edits and extract change information
  */
+/** LSP 3.18 snippet edits are only sent to clients that advertise support */
+function requirePlainEdit(edit: TextEdit | SnippetTextEdit): TextEdit {
+  if (!("newText" in edit)) {
+    throw new Error("Snippet edits are not supported");
+  }
+  return edit;
+}
+
 function processTextEdits(
   filePath: string,
   lines: string[],

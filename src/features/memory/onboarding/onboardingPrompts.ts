@@ -18,47 +18,41 @@ System: ${system}
 
 ## Quick Start Guide
 
-### 1. Explore Project Structure (30 seconds)
-- Run: list_dir { "relativePath": ".", "recursive": false }
+### 1. Explore Project Structure
+- Run \`list_dir\` { "relativePath": ".", "recursive": false }
 - Look for source directories like src/, lib/, app/, or similar
-- Run: find_file { "fileMask": "*.ts", "relativePath": "." } (adjust extension based on project)
 
-### 2. Index the Codebase (1-2 minutes)
-Based on what you find, index files with appropriate patterns:
-- TypeScript/JavaScript: index_files { "pattern": "**/*.{ts,tsx,js,jsx}", "root": "${rootPath}" }
-- Python: index_files { "pattern": "**/*.py", "root": "${rootPath}" }
-- Go: index_files { "pattern": "**/*.go", "root": "${rootPath}" }
-- Mixed: index_files { "pattern": "**/*.{ts,js,py,go}", "root": "${rootPath}" }
-
-Exclude test/vendor files if needed:
-- index_files { "pattern": "src/**/*.ts", "root": "${rootPath}" }
+### 2. Index the Codebase
+- Run \`search_symbols\` { "kind": ["Class", "Function"], "root": "${rootPath}" }
+- The first call builds the index from the files configured for the current preset, and later calls update its TypeScript and JavaScript files incrementally from git changes; files of other languages are indexed only once
+- To index other files, set "files" in .lsmcp/config.json, e.g. { "files": ["src/**/*.ts"] }
 
 ### 3. Verify Index Success
-- Run: get_index_stats { "root": "${rootPath}" }
-- You should see total files and symbols indexed
-- If 0 symbols, check if LSP server supports the file type
+- Run \`get_project_overview\` { "root": "${rootPath}" } after that; it shows the total files and symbols indexed
+- If it shows 0 symbols, check that "files" matches your sources and run \`lsp_check_capabilities\` to see if the LSP server supports document symbols
 
 ### 4. Test Symbol Search
 Try these commands:
-- search_symbol { "name": "main", "root": "${rootPath}" }
-- search_symbol { "kind": [5, 12], "root": "${rootPath}" } (Classes and Functions)
-- get_file_symbols { "filePath": "path/to/main/file", "root": "${rootPath}" }
+- \`search_symbols\` { "name": "main", "root": "${rootPath}" }
+- \`search_symbols\` { "kind": ["Class", "Function"], "root": "${rootPath}" }
+- \`lsp_get_document_symbols\` { "relativePath": "path/to/main/file", "root": "${rootPath}" }
 
 ### 5. Save Configuration
 Write to memory the successful configuration:
-- write_memory { "memoryName": "symbol_index_info", "content": "...", "root": "${rootPath}" }
+- \`write_memory\` { "memoryName": "symbol_index_info", "content": "...", "root": "${rootPath}" }
 
-Include: language, glob pattern used, total files/symbols, and any issues encountered.`;
+Include: language, file patterns used, total files/symbols, and any issues encountered.`;
 
 export const symbolSearchGuidancePrompt =
   () => `When searching for symbols in the indexed codebase:
 
-1. Use search_symbol for finding symbols by name:
-   - Partial matching is supported
-   - Filter by symbol kind (Class, Method, Function, etc.)
-   - Limit search to specific files or directories
+1. Use \`search_symbols\` for finding symbols by name:
+   - Partial matching is supported ("name": "User")
+   - Filter by symbol kind ("kind": ["Class", "Interface"])
+   - Limit the search to a file ("file") or a container such as a class ("containerName")
+   - Set "includeExternal" to also search indexed libraries
 
-2. Symbol kinds (use these numbers for filtering):
+2. Symbol kinds can be given by name or number:
    - 5: Class
    - 6: Method
    - 7: Property
@@ -67,10 +61,11 @@ export const symbolSearchGuidancePrompt =
    - 11: Interface
    - 10: Enum
 
-3. For better performance:
-   - Use file path restrictions when possible
-   - Be specific with symbol names
-   - Use kind filters to narrow results
+3. Continue from a search result with:
+   - \`get_symbol_details\` for type, definition and references in one call
+   - \`lsp_get_definitions\` with "includeBody": true for the implementation
+   - \`lsp_find_references\` to see where a symbol is used
+   - \`lsp_get_document_symbols\` to list everything in one file
 
 4. The index provides:
    - Fast symbol lookup without parsing files

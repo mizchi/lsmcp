@@ -112,6 +112,7 @@ export type {
   FormattedDiagnostic,
 } from "./lsp/diagnostics.ts";
 
+export { diagnosticMessageText } from "./shared/resultBuilders.ts";
 export {
   // Builders
   DiagnosticResultBuilder,

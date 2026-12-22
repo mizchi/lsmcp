@@ -29,7 +29,9 @@ describe("memoryTools", () => {
       deleteMemory: vi.fn(),
     };
 
-    vi.mocked(MemoryManager).mockImplementation(() => mockManager);
+    vi.mocked(MemoryManager).mockImplementation(function () {
+      return mockManager;
+    });
   });
 
   afterEach(async () => {

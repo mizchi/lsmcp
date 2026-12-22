@@ -5,15 +5,23 @@
 
 import { writeFileSync } from "fs";
 import { join } from "path";
-import { zodToJsonSchema } from "zod-to-json-schema";
+import { z } from "zod";
 import { configSchema } from "../src/config/schema.ts";
 
 // Generate JSON Schema
-const jsonSchema = zodToJsonSchema(configSchema, {
-  name: "LSMCPConfig",
-  $refStrategy: "none",
-  errorMessages: true,
-  markdownDescription: true,
+const jsonSchema = z.toJSONSchema(configSchema, {
+  target: "draft-7",
+  // Describe what users write: fields with defaults stay optional
+  io: "input",
+  override: ({ jsonSchema }) => {
+    // Unknown keys are typos: let editors flag them
+    if (jsonSchema.properties) {
+      jsonSchema.additionalProperties ??= false;
+    }
+    if (jsonSchema.description) {
+      jsonSchema.markdownDescription = jsonSchema.description;
+    }
+  },
 });
 
 // Add additional metadata

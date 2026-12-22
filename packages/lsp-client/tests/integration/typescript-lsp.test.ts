@@ -50,7 +50,7 @@ describe("TypeScript Language Server Integration", { timeout: 30000 }, () => {
       JSON.stringify(
         {
           compilerOptions: {
-            textTarget: "es2020",
+            target: "es2020",
             module: "commonjs",
             strict: true,
             esModuleInterop: true,
@@ -195,11 +195,12 @@ console.log(message.);
     expect(typedResult.content[0]?.type).toBe("text");
     if (typedResult.content[0]?.type === "text") {
       const text = typedResult.content[0].text;
-      // String methods should be suggested
-      expect(text).toContain("toLowerCase");
-      expect(text).toContain("toUpperCase");
-      expect(text).toContain("substring");
+      // String methods should be suggested. The tool lists the first 20 in
+      // alphabetical order, so later ones (toLowerCase) may be cut off.
       expect(text).toContain("charAt");
+      expect(text).toContain("concat");
+      expect(text).toContain("endsWith");
+      expect(text).toContain("indexOf");
     }
   });
 
@@ -400,7 +401,7 @@ describe("TypeScript MCP with custom LSP via lsmcp", { timeout: 30000 }, () => {
       JSON.stringify(
         {
           compilerOptions: {
-            textTarget: "es2020",
+            target: "es2020",
             module: "commonjs",
             strict: true,
           },

@@ -1,9 +1,15 @@
-import { bench, describe } from "vitest";
+import { describe, test } from "vitest";
 import {
   ContentHashDiffChecker,
   OptimizedDiffChecker,
 } from "./fileDiffDetector.ts";
 import { createTestFileSymbols } from "./testHelpers.ts";
+
+function bench(name: string, fn: () => void): void {
+  test(name, async ({ bench }) => {
+    await bench(name, fn).run();
+  });
+}
 
 describe("FileDiffDetector Benchmarks", () => {
   const smallContent = "const x = 1;";

@@ -20,7 +20,7 @@ export const adapterConfigSchema = z.object({
   name: z.string(),
   command: z.string(),
   args: z.array(z.string()).optional(),
-  env: z.record(z.string()).optional(),
+  env: z.record(z.string(), z.string()).optional(),
   rootMarkers: z.array(z.string()).optional(),
   initializationOptions: z.any().optional(),
   serverCharacteristics: serverCharacteristicsSchema.optional(),
@@ -47,7 +47,7 @@ export const adapterConfigSchema = z.object({
 export const memoryConfigSchema = z.object({
   enabled: z.boolean().default(true),
   autoSave: z.boolean().default(true),
-  templates: z.record(z.string()).optional(),
+  templates: z.record(z.string(), z.string()).optional(),
   maxMemories: z.number().default(100),
   compressionEnabled: z.boolean().default(false),
 });
@@ -70,5 +70,5 @@ export const configSchema = z.object({
   index: indexConfigSchema.optional(),
   debug: z.boolean().optional(),
   verbose: z.boolean().optional(),
-  experimental: z.record(z.any()).optional(),
+  experimental: z.record(z.string(), z.any()).optional(),
 });

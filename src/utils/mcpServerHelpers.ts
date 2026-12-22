@@ -1,9 +1,14 @@
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import {
+  McpServer,
+  type ToolCallback,
+} from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { GetPromptResult } from "@modelcontextprotocol/sdk/types.js";
 import { z, ZodObject, type ZodType } from "zod";
 import { createCompatibleTransport } from "./compatibleTransport.ts";
 import type { McpToolDef, McpContext } from "@internal/types";
 import type { FileSystemApi } from "@internal/types";
 import { debugLogWithPrefix } from "./debugLog.ts";
+import type { McpPromptDef } from "../mcp/prompts/promptDefinitions.ts";
 
 /**
  * MCP Server configuration options
@@ -121,6 +126,36 @@ export function registerTools(
 }
 
 /**
+ * Register prompts with the server
+ */
+export function registerPrompts(
+  state: McpServerState,
+  prompts: McpPromptDef[],
+): void {
+  for (const { name, description, argsShape, render } of prompts) {
+    const toResult = (text: string): GetPromptResult => ({
+      description,
+      messages: [{ role: "user", content: { type: "text", text } }],
+    });
+    if (Object.keys(argsShape).length === 0) {
+      state.server.registerPrompt(name, { description }, () =>
+        toResult(render({})),
+      );
+    } else {
+      state.server.registerPrompt(
+        name,
+        {
+          description,
+          // MCP prompt arguments are always strings
+          argsSchema: argsShape as Record<string, ZodType<string | undefined>>,
+        },
+        (args) => toResult(render(args)),
+      );
+    }
+  }
+}
+
+/**
  * Start the server with stdio transport
  */
 export async function startServer(state: McpServerState): Promise<void> {
@@ -148,47 +183,32 @@ function _registerToolWithServer<S extends ZodType>(
     const schemaShape = tool.schema.shape;
 
     // Create a wrapper handler that adds default root if not provided
-    const wrappedHandler =
-      state.defaultRoot && "root" in schemaShape
-        ? (args: z.infer<S>) => {
-            // If root is not provided in args, use the default
-            const argsWithRoot = {
-              ...args,
-              root:
-                (typeof args === "object" && args !== null && "root" in args
-                  ? (args as Record<string, unknown>).root
-                  : undefined) || state.defaultRoot,
-            } as z.infer<S>;
-            return tool.execute(argsWithRoot, state.context);
-          }
-        : (args: z.infer<S>) => tool.execute(args, state.context);
+    const wrappedHandler = (args: z.infer<S>) => {
+      if (state.defaultRoot && "root" in schemaShape) {
+        const given = args as Record<string, unknown>;
+        return tool.execute(
+          { ...given, root: given.root || state.defaultRoot } as z.infer<S>,
+          state.context,
+        );
+      }
+      return tool.execute(args, state.context);
+    };
 
-    // Register tool with McpServer using the correct overload
-    if (tool.description) {
-      state.server.tool(
-        tool.name,
-        tool.description,
-        schemaShape,
-        toMcpToolHandler(wrappedHandler, state.context),
-      );
-    } else {
-      state.server.tool(
-        tool.name,
-        schemaShape,
-        toMcpToolHandler(wrappedHandler, state.context),
-      );
-    }
+    state.server.registerTool(
+      tool.name,
+      { description: tool.description, inputSchema: schemaShape },
+      // The SDK infers args from the shape, which is erased for a generic S
+      toMcpToolHandler(wrappedHandler, state.context) as ToolCallback<
+        typeof schemaShape
+      >,
+    );
   } else {
     // For non-ZodObject schemas, register without shape
-    if (tool.description) {
-      state.server.tool(
-        tool.name,
-        tool.description,
-        toMcpToolHandler(tool.execute),
-      );
-    } else {
-      state.server.tool(tool.name, toMcpToolHandler(tool.execute));
-    }
+    state.server.registerTool(
+      tool.name,
+      { description: tool.description },
+      toMcpToolHandler(tool.execute) as ToolCallback,
+    );
   }
 }
 
@@ -201,6 +221,7 @@ export interface McpServerManager {
   setContext: (context: McpContext) => void;
   registerTool: <S extends ZodType>(tool: McpToolDef<S>) => void;
   registerTools: (tools: McpToolDef<ZodType>[]) => void;
+  registerPrompts: (prompts: McpPromptDef[]) => void;
   start: () => Promise<void>;
   getServer: () => McpServer;
 }
@@ -223,6 +244,8 @@ export function createMcpServerManager(
       registerTool(state, tool),
     registerTools: (tools: McpToolDef<ZodType>[]) =>
       registerTools(state, tools),
+    registerPrompts: (prompts: McpPromptDef[]) =>
+      registerPrompts(state, prompts),
     start: () => startServer(state),
     getServer: () => getServer(state),
   };

@@ -15,6 +15,13 @@ export interface SimpleDiagnostic {
   source?: string;
 }
 
+/** LSP 3.18 allows diagnostic messages to be MarkupContent */
+export function diagnosticMessageText(
+  message: LSPDiagnostic["message"],
+): string {
+  return typeof message === "string" ? message : message.value;
+}
+
 /**
  * Builder for diagnostic results
  */
@@ -37,7 +44,7 @@ export class DiagnosticResultBuilder {
       column: diagnostic.range.start.character + 1,
       endLine: diagnostic.range.end.line + 1,
       endColumn: diagnostic.range.end.character + 1,
-      message: diagnostic.message,
+      message: diagnosticMessageText(diagnostic.message),
       source: diagnostic.source,
     });
     return this;

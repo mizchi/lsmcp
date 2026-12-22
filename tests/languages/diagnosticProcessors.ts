@@ -1,4 +1,5 @@
 import type { Diagnostic } from "vscode-languageserver-protocol";
+import { diagnosticMessageText } from "@internal/types";
 
 interface ProcessedDiagnostic {
   file: string;
@@ -33,7 +34,7 @@ export function processDeduplicatedDiagnostics(
     }
 
     // Create a unique key for deduplication
-    const key = `${line}:${diagnostic.message}`;
+    const key = `${line}:${diagnosticMessageText(diagnostic.message)}`;
     if (seen.has(key)) {
       continue;
     }
@@ -42,7 +43,7 @@ export function processDeduplicatedDiagnostics(
     processed.push({
       file: filePath,
       severity: diagnostic.severity || 1,
-      message: diagnostic.message,
+      message: diagnosticMessageText(diagnostic.message),
       line: line,
       source: diagnostic.source,
     });
@@ -58,11 +59,14 @@ export function processDefaultDiagnostics(
   filePath: string,
   _fileContent: string,
 ): ProcessedDiagnostic[] {
-  return diagnostics.map((d) => ({
-    file: filePath,
-    severity: d.severity || 1,
-    message: d.message.substring(0, 80) + (d.message.length > 80 ? "..." : ""),
-    line: d.range.start.line,
-    source: d.source,
-  }));
+  return diagnostics.map((d) => {
+    const message = diagnosticMessageText(d.message);
+    return {
+      file: filePath,
+      severity: d.severity || 1,
+      message: message.substring(0, 80) + (message.length > 80 ? "..." : ""),
+      line: d.range.start.line,
+      source: d.source,
+    };
+  });
 }

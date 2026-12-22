@@ -18,34 +18,30 @@ export default defineConfig({
       {
         find: "@internal/code-indexer",
         replacement: path.resolve(
-          __dirname,
+          import.meta.dirname,
           "packages/code-indexer/src/index.ts",
         ),
       },
       {
         find: "@internal/lsp-client",
         replacement: path.resolve(
-          __dirname,
+          import.meta.dirname,
           "packages/lsp-client/src/index.ts",
         ),
       },
       {
         find: "@internal/types",
-        replacement: path.resolve(__dirname, "packages/types/src/index.ts"),
+        replacement: path.resolve(import.meta.dirname, "packages/types/src/index.ts"),
       },
       // Alias to access repo root src as "lsmcp/*" from packages
       {
         find: /^lsmcp\//,
-        replacement: path.resolve(__dirname, "src/") + "/",
+        replacement: path.resolve(import.meta.dirname, "src/") + "/",
       },
     ],
   },
   test: {
     exclude: GLOBAL_IGNORED_FILES,
-    poolOptions: {
-      minThreads: 2,
-      maxThreads: 6,
-    },
     setupFiles: ["./tests/setup.ts"],
     projects: [
       {
@@ -98,10 +94,10 @@ export default defineConfig({
         extends: true,
         test: {
           name: "bench",
-          include: ["src/**/*.bench.ts"],
-          exclude: [...GLOBAL_IGNORED_FILES],
+          include: [],
           benchmark: {
-            outputFile: "./bench-results.json",
+            include: ["src/**/*.bench.ts", "packages/**/*.bench.ts"],
+            exclude: [...GLOBAL_IGNORED_FILES],
           },
         },
       },
