@@ -3,7 +3,11 @@ import { join } from "path";
 import { readFileSync } from "fs";
 import { createLSPClient } from "@internal/lsp-client"; // from "lspClient.ts";
 import type { LspClientConfig } from "../../src/config/schema.ts";
-import { resolveAdapterCommand } from "../../src/presets/utils.ts";
+import {
+  adapterCandidates,
+  resolveAdapterCommand,
+} from "../../src/presets/utils.ts";
+import { spawnFirstWorking } from "../../src/utils/binFinder.ts";
 import {
   processDefaultDiagnostics,
   processDeduplicatedDiagnostics,
@@ -26,27 +30,24 @@ export async function testLspConnection(
   try {
     // Start LSP server
     const config = adapterToLanguageConfig(adapter);
-    const { command, args } = resolveAdapterCommand(adapter, projectPath);
-
-    const lspProcess = spawn(command, args, {
-      cwd: projectPath,
-      stdio: ["pipe", "pipe", "pipe"],
-      shell: process.platform === "win32", // Use shell on Windows
-    });
-
-    // Create LSP client
-    const client = createLSPClient({
-      rootPath: projectPath,
-      process: lspProcess,
-      languageId:
-        adapter.baseLanguage || (adapter as any).presetId || "unknown",
-      initializationOptions: config.initializationOptions as
-        | Record<string, unknown>
-        | undefined,
-    });
-
-    // Start the client - this will throw if connection fails
-    await client.start();
+    const { lspClient: client } = await spawnFirstWorking(
+      adapterCandidates(adapter, projectPath),
+      { cwd: projectPath, stdio: ["pipe", "pipe", "pipe"] },
+      async (lspProcess) => {
+        const client = createLSPClient({
+          rootPath: projectPath,
+          process: lspProcess,
+          languageId:
+            adapter.baseLanguage || (adapter as any).presetId || "unknown",
+          initializationOptions: config.initializationOptions as
+            | Record<string, unknown>
+            | undefined,
+        });
+        // This will throw if connection fails
+        await client.start();
+        return client;
+      },
+    );
 
     // Connection successful - wait a bit for initialization
     await new Promise<void>((resolve) => setTimeout(resolve, 2000));
