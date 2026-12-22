@@ -21,19 +21,11 @@ export class DiagnosticsManager {
 
   constructor(eventEmitter: EventEmitter) {
     this.eventEmitter = eventEmitter;
-  }
-
-  /**
-   * Handle incoming diagnostics from the server
-   */
-  handlePublishDiagnostics(params: PublishDiagnosticsParams): void {
-    debugLog("Received diagnostics:", {
-      uri: params.uri,
-      count: params.diagnostics?.length || 0,
+    // Keep what the server pushes, so that it is found even when it arrives
+    // while nobody is in waitForDiagnostics
+    eventEmitter.on("diagnostics", (params: PublishDiagnosticsParams) => {
+      this.diagnostics.set(params.uri, params.diagnostics || []);
     });
-
-    this.diagnostics.set(params.uri, params.diagnostics || []);
-    this.eventEmitter.emit("diagnostics", params);
   }
 
   /**
