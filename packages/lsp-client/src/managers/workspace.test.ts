@@ -20,6 +20,12 @@ function tempFile(name: string, content: string) {
   return { file, uri: pathToFileURL(file).toString() };
 }
 
+/** A path below a regular file: it can be neither read nor created, even by root */
+function inaccessibleUri(): string {
+  const { file } = tempFile("not-a-directory", "");
+  return pathToFileURL(join(file, "nonexistent.ts")).toString();
+}
+
 /** A DocumentManager plus a log of the notifications it sent */
 function documents() {
   const sent: Array<{ method: string; params: unknown }> = [];
@@ -68,14 +74,14 @@ describe("applyWorkspaceEdit", () => {
   it("reports a failed write as not applied", async () => {
     const { manager, send } = documents();
     const result = await applyWorkspaceEdit(
-      { changes: { "file:///nonexistent/dir/a.ts": [deleteFirstLine] } },
+      { changes: { [inaccessibleUri()]: [deleteFirstLine] } },
       nodeFileSystemApi,
       manager,
       send,
     );
 
     expect(result.applied).toBe(false);
-    expect(result.failureReason).toMatch(/ENOENT/);
+    expect(result.failureReason).toMatch(/ENOTDIR/);
   });
 
   it("resends an open document's new content before returning", async () => {
@@ -144,7 +150,7 @@ describe("applyWorkspaceEdit", () => {
       {
         changes: {
           [uri]: [deleteFirstLine],
-          "file:///nonexistent/dir/b.ts": [deleteFirstLine],
+          [inaccessibleUri()]: [deleteFirstLine],
         },
       },
       nodeFileSystemApi,
@@ -161,7 +167,7 @@ describe("applyWorkspaceEdit", () => {
     const { file, uri } = tempFile("a.ts", "let unused = 1;\nexport {};\n");
     const { manager, send, sent } = documents();
     manager.openDocument(uri, readFileSync(file, "utf-8"), send);
-    const unwritable = "file:///nonexistent/dir/b.ts";
+    const unwritable = inaccessibleUri();
     manager.openDocument(unwritable, "let unused = 1;\nexport {};\n", send);
 
     const result = await applyWorkspaceEdit(
@@ -177,7 +183,7 @@ describe("applyWorkspaceEdit", () => {
     );
 
     expect(result.applied).toBe(false);
-    expect(result.failureReason).toMatch(/nonexistent/);
+    expect(result.failureReason).toMatch(/not-a-directory/);
     expect(readFileSync(file, "utf-8")).toBe("export {};\n");
     expect(sent.slice(2)).toEqual([
       {

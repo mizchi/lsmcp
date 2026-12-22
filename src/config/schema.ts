@@ -152,19 +152,16 @@ const globalItemSchema = z.object({
   ...probedFields,
 });
 
-export const binFindStrategyItemSchema: z.ZodType<
-  BinFindStrategyItem,
-  z.ZodTypeDef,
-  unknown
-> = z.lazy(() =>
-  z.discriminatedUnion("type", [
-    venvItemSchema,
-    nodeModulesItemSchema,
-    globalItemSchema,
-    uvItemSchema,
-    npxItemSchema,
-    pathItemSchema,
-  ]),
+export const binFindStrategyItemSchema: z.ZodType<BinFindStrategyItem> = z.lazy(
+  () =>
+    z.discriminatedUnion("type", [
+      venvItemSchema,
+      nodeModulesItemSchema,
+      globalItemSchema,
+      uvItemSchema,
+      npxItemSchema,
+      pathItemSchema,
+    ]),
 );
 
 // Binary find strategy schema
@@ -318,7 +315,7 @@ export const configSchema = z
           .default(1024)
           .describe("Memory limit for indexing operations (MB)"),
       })
-      .default({})
+      .prefault({})
       .describe("Additional settings"),
 
     /** Ignore patterns (in addition to .gitignore) */
@@ -360,7 +357,7 @@ export const configSchema = z
           .default(false)
           .describe("Enable advanced memory features with database storage"),
       })
-      .default({})
+      .prefault({})
       .describe("Experimental features configuration"),
 
     /** @deprecated Use experiments.memory instead */

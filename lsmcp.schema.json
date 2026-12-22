@@ -3,211 +3,206 @@
   "$id": "https://github.com/mizchi/lsmcp/lsmcp.schema.json",
   "title": "LSMCP Configuration",
   "description": "Configuration schema for Language Service MCP",
-  "$ref": "#/definitions/LSMCPConfig",
-  "definitions": {
-    "LSMCPConfig": {
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "description": "JSON Schema reference",
+      "type": "string",
+      "markdownDescription": "JSON Schema reference"
+    },
+    "preset": {
+      "description": "Preset adapter to use",
+      "type": "string",
+      "markdownDescription": "Preset adapter to use"
+    },
+    "files": {
+      "description": "Glob patterns for files to index",
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "markdownDescription": "Glob patterns for files to index"
+    },
+    "settings": {
+      "description": "Additional settings",
+      "default": {},
       "type": "object",
       "properties": {
-        "$schema": {
-          "type": "string",
-          "description": "JSON Schema reference",
-          "markdownDescription": "JSON Schema reference"
-        },
-        "preset": {
-          "type": "string",
-          "description": "Preset adapter to use",
-          "markdownDescription": "Preset adapter to use"
-        },
-        "files": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "description": "Glob patterns for files to index",
-          "markdownDescription": "Glob patterns for files to index"
-        },
-        "settings": {
-          "type": "object",
-          "properties": {
-            "autoIndex": {
-              "type": "boolean",
-              "default": false,
-              "description": "Automatically index files on startup",
-              "markdownDescription": "Automatically index files on startup"
-            },
-            "indexConcurrency": {
-              "type": "number",
-              "minimum": 1,
-              "maximum": 20,
-              "default": 5,
-              "description": "Number of files to index in parallel",
-              "markdownDescription": "Number of files to index in parallel"
-            },
-            "autoIndexDelay": {
-              "type": "number",
-              "minimum": 100,
-              "maximum": 5000,
-              "default": 500,
-              "description": "Delay before auto-indexing after file changes (ms)",
-              "markdownDescription": "Delay before auto-indexing after file changes (ms)"
-            },
-            "enableWatchers": {
-              "type": "boolean",
-              "default": true,
-              "description": "Enable file watchers for auto-indexing",
-              "markdownDescription": "Enable file watchers for auto-indexing"
-            },
-            "memoryLimit": {
-              "type": "number",
-              "minimum": 100,
-              "maximum": 4096,
-              "default": 1024,
-              "description": "Memory limit for indexing operations (MB)",
-              "markdownDescription": "Memory limit for indexing operations (MB)"
-            }
-          },
-          "additionalProperties": false,
-          "default": {},
-          "description": "Additional settings",
-          "markdownDescription": "Additional settings"
-        },
-        "ignorePatterns": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "default": [
-            "**/node_modules/**",
-            "**/dist/**",
-            "**/.git/**"
-          ],
-          "description": "Additional ignore patterns for indexing",
-          "markdownDescription": "Additional ignore patterns for indexing"
-        },
-        "symbolFilter": {
-          "type": "object",
-          "properties": {
-            "excludeKinds": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              },
-              "description": "Symbol kinds to exclude from indexing",
-              "markdownDescription": "Symbol kinds to exclude from indexing"
-            },
-            "excludePatterns": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              },
-              "description": "Regex patterns for symbols to exclude",
-              "markdownDescription": "Regex patterns for symbols to exclude"
-            },
-            "includeOnlyTopLevel": {
-              "type": "boolean",
-              "description": "Whether to include only top-level symbols",
-              "markdownDescription": "Whether to include only top-level symbols"
-            }
-          },
-          "additionalProperties": false,
-          "description": "Symbol filtering configuration",
-          "markdownDescription": "Symbol filtering configuration"
-        },
-        "experiments": {
-          "type": "object",
-          "properties": {
-            "memory": {
-              "type": "boolean",
-              "default": false,
-              "description": "Enable advanced memory features with database storage",
-              "markdownDescription": "Enable advanced memory features with database storage"
-            }
-          },
-          "additionalProperties": false,
-          "default": {},
-          "description": "Experimental features configuration",
-          "markdownDescription": "Experimental features configuration"
-        },
-        "memoryAdvanced": {
+        "autoIndex": {
+          "default": false,
+          "description": "Automatically index files on startup",
           "type": "boolean",
-          "description": "[Deprecated] Use experiments.memory instead",
-          "markdownDescription": "[Deprecated] Use experiments.memory instead"
+          "markdownDescription": "Automatically index files on startup"
         },
-        "bin": {
-          "type": "string",
-          "description": "LSP server binary command",
-          "markdownDescription": "LSP server binary command"
+        "indexConcurrency": {
+          "default": 5,
+          "description": "Number of files to index in parallel",
+          "type": "number",
+          "minimum": 1,
+          "maximum": 20,
+          "markdownDescription": "Number of files to index in parallel"
         },
-        "args": {
+        "autoIndexDelay": {
+          "default": 500,
+          "description": "Delay before auto-indexing after file changes (ms)",
+          "type": "number",
+          "minimum": 100,
+          "maximum": 5000,
+          "markdownDescription": "Delay before auto-indexing after file changes (ms)"
+        },
+        "enableWatchers": {
+          "default": true,
+          "description": "Enable file watchers for auto-indexing",
+          "type": "boolean",
+          "markdownDescription": "Enable file watchers for auto-indexing"
+        },
+        "memoryLimit": {
+          "default": 1024,
+          "description": "Memory limit for indexing operations (MB)",
+          "type": "number",
+          "minimum": 100,
+          "maximum": 4096,
+          "markdownDescription": "Memory limit for indexing operations (MB)"
+        }
+      },
+      "additionalProperties": false,
+      "markdownDescription": "Additional settings"
+    },
+    "ignorePatterns": {
+      "default": [
+        "**/node_modules/**",
+        "**/dist/**",
+        "**/.git/**"
+      ],
+      "description": "Additional ignore patterns for indexing",
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "markdownDescription": "Additional ignore patterns for indexing"
+    },
+    "symbolFilter": {
+      "description": "Symbol filtering configuration",
+      "type": "object",
+      "properties": {
+        "excludeKinds": {
+          "description": "Symbol kinds to exclude from indexing",
           "type": "array",
           "items": {
             "type": "string"
           },
-          "description": "Command line arguments",
-          "markdownDescription": "Command line arguments"
+          "markdownDescription": "Symbol kinds to exclude from indexing"
         },
-        "initializationOptions": {
-          "description": "LSP initialization options",
-          "markdownDescription": "LSP initialization options"
-        },
-        "unsupported": {
+        "excludePatterns": {
+          "description": "Regex patterns for symbols to exclude",
           "type": "array",
           "items": {
             "type": "string"
           },
-          "description": "Unsupported LSP features",
-          "markdownDescription": "Unsupported LSP features"
+          "markdownDescription": "Regex patterns for symbols to exclude"
         },
-        "serverCharacteristics": {
-          "type": "object",
-          "properties": {
-            "documentOpenDelay": {
-              "type": "number",
-              "description": "Time to wait after opening a document before sending requests (ms)",
-              "markdownDescription": "Time to wait after opening a document before sending requests (ms)"
-            },
-            "readinessCheckTimeout": {
-              "type": "number",
-              "description": "Time to wait for server readiness check (ms)",
-              "markdownDescription": "Time to wait for server readiness check (ms)"
-            },
-            "initialDiagnosticsTimeout": {
-              "type": "number",
-              "description": "Time to wait for initial diagnostics (ms)",
-              "markdownDescription": "Time to wait for initial diagnostics (ms)"
-            },
-            "requiresProjectInit": {
-              "type": "boolean",
-              "description": "Whether the server requires project-level initialization",
-              "markdownDescription": "Whether the server requires project-level initialization"
-            },
-            "sendsInitialDiagnostics": {
-              "type": "boolean",
-              "description": "Whether the server sends diagnostics on document open",
-              "markdownDescription": "Whether the server sends diagnostics on document open"
-            },
-            "operationTimeout": {
-              "type": "number",
-              "description": "Maximum timeout for general operations (ms)",
-              "markdownDescription": "Maximum timeout for general operations (ms)"
-            },
-            "supportsIncrementalSync": {
-              "type": "boolean",
-              "description": "Whether the server supports incremental document synchronization",
-              "markdownDescription": "Whether the server supports incremental document synchronization"
-            },
-            "supportsPullDiagnostics": {
-              "type": "boolean",
-              "description": "Whether the server supports pull diagnostics",
-              "markdownDescription": "Whether the server supports pull diagnostics"
-            }
-          },
-          "additionalProperties": false
+        "includeOnlyTopLevel": {
+          "description": "Whether to include only top-level symbols",
+          "type": "boolean",
+          "markdownDescription": "Whether to include only top-level symbols"
+        }
+      },
+      "additionalProperties": false,
+      "markdownDescription": "Symbol filtering configuration"
+    },
+    "experiments": {
+      "description": "Experimental features configuration",
+      "default": {},
+      "type": "object",
+      "properties": {
+        "memory": {
+          "default": false,
+          "description": "Enable advanced memory features with database storage",
+          "type": "boolean",
+          "markdownDescription": "Enable advanced memory features with database storage"
+        }
+      },
+      "additionalProperties": false,
+      "markdownDescription": "Experimental features configuration"
+    },
+    "memoryAdvanced": {
+      "description": "[Deprecated] Use experiments.memory instead",
+      "type": "boolean",
+      "markdownDescription": "[Deprecated] Use experiments.memory instead"
+    },
+    "bin": {
+      "description": "LSP server binary command",
+      "type": "string",
+      "markdownDescription": "LSP server binary command"
+    },
+    "args": {
+      "description": "Command line arguments",
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "markdownDescription": "Command line arguments"
+    },
+    "initializationOptions": {
+      "description": "LSP initialization options",
+      "markdownDescription": "LSP initialization options"
+    },
+    "unsupported": {
+      "description": "Unsupported LSP features",
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "markdownDescription": "Unsupported LSP features"
+    },
+    "serverCharacteristics": {
+      "type": "object",
+      "properties": {
+        "documentOpenDelay": {
+          "description": "Time to wait after opening a document before sending requests (ms)",
+          "type": "number",
+          "markdownDescription": "Time to wait after opening a document before sending requests (ms)"
+        },
+        "readinessCheckTimeout": {
+          "description": "Time to wait for server readiness check (ms)",
+          "type": "number",
+          "markdownDescription": "Time to wait for server readiness check (ms)"
+        },
+        "initialDiagnosticsTimeout": {
+          "description": "Time to wait for initial diagnostics (ms)",
+          "type": "number",
+          "markdownDescription": "Time to wait for initial diagnostics (ms)"
+        },
+        "requiresProjectInit": {
+          "description": "Whether the server requires project-level initialization",
+          "type": "boolean",
+          "markdownDescription": "Whether the server requires project-level initialization"
+        },
+        "sendsInitialDiagnostics": {
+          "description": "Whether the server sends diagnostics on document open",
+          "type": "boolean",
+          "markdownDescription": "Whether the server sends diagnostics on document open"
+        },
+        "operationTimeout": {
+          "description": "Maximum timeout for general operations (ms)",
+          "type": "number",
+          "markdownDescription": "Maximum timeout for general operations (ms)"
+        },
+        "supportsIncrementalSync": {
+          "description": "Whether the server supports incremental document synchronization",
+          "type": "boolean",
+          "markdownDescription": "Whether the server supports incremental document synchronization"
+        },
+        "supportsPullDiagnostics": {
+          "description": "Whether the server supports pull diagnostics",
+          "type": "boolean",
+          "markdownDescription": "Whether the server supports pull diagnostics"
         }
       },
       "additionalProperties": false
     }
   },
+  "additionalProperties": false,
   "examples": [
     {
       "preset": "tsgo"

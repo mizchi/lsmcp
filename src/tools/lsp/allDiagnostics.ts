@@ -5,7 +5,7 @@ import { join } from "path";
 import { minimatch } from "minimatch";
 import { debug } from "@internal/lsp-client";
 import { pathToFileURL } from "url";
-import { Diagnostic } from "@internal/types";
+import { type Diagnostic, diagnosticMessageText } from "@internal/types";
 import { glob as gitawareGlob } from "gitaware-glob";
 import { glob as standardGlob } from "glob";
 import { DIAGNOSTICS_BATCH_SIZE } from "../../constants/diagnostics.ts";
@@ -231,7 +231,7 @@ export async function getAllDiagnostics(
                 column: d.range.start.character + 1, // Convert to 1-based
                 endLine: d.range.end.line + 1,
                 endColumn: d.range.end.character + 1,
-                message: d.message,
+                message: diagnosticMessageText(d.message),
                 source: d.source,
                 code: d.code,
               }))

@@ -1,6 +1,8 @@
 import { defineConfig } from "tsdown";
 
 export default defineConfig({
+  // package.json points bin/exports at dist/lsmcp.js, not .mjs
+  fixedExtension: false,
   entry: {
     lsmcp: "src/cli/lsmcp.ts",
   },

@@ -1,4 +1,7 @@
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import {
+  McpServer,
+  type ToolCallback,
+} from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z, ZodObject, type ZodType } from "zod";
 import { createCompatibleTransport } from "./compatibleTransport.ts";
 import type { McpToolDef, McpContext } from "@internal/types";
@@ -148,47 +151,32 @@ function _registerToolWithServer<S extends ZodType>(
     const schemaShape = tool.schema.shape;
 
     // Create a wrapper handler that adds default root if not provided
-    const wrappedHandler =
-      state.defaultRoot && "root" in schemaShape
-        ? (args: z.infer<S>) => {
-            // If root is not provided in args, use the default
-            const argsWithRoot = {
-              ...args,
-              root:
-                (typeof args === "object" && args !== null && "root" in args
-                  ? (args as Record<string, unknown>).root
-                  : undefined) || state.defaultRoot,
-            } as z.infer<S>;
-            return tool.execute(argsWithRoot, state.context);
-          }
-        : (args: z.infer<S>) => tool.execute(args, state.context);
+    const wrappedHandler = (args: z.infer<S>) => {
+      if (state.defaultRoot && "root" in schemaShape) {
+        const given = args as Record<string, unknown>;
+        return tool.execute(
+          { ...given, root: given.root || state.defaultRoot } as z.infer<S>,
+          state.context,
+        );
+      }
+      return tool.execute(args, state.context);
+    };
 
-    // Register tool with McpServer using the correct overload
-    if (tool.description) {
-      state.server.tool(
-        tool.name,
-        tool.description,
-        schemaShape,
-        toMcpToolHandler(wrappedHandler, state.context),
-      );
-    } else {
-      state.server.tool(
-        tool.name,
-        schemaShape,
-        toMcpToolHandler(wrappedHandler, state.context),
-      );
-    }
+    state.server.registerTool(
+      tool.name,
+      { description: tool.description, inputSchema: schemaShape },
+      // The SDK infers args from the shape, which is erased for a generic S
+      toMcpToolHandler(wrappedHandler, state.context) as ToolCallback<
+        typeof schemaShape
+      >,
+    );
   } else {
     // For non-ZodObject schemas, register without shape
-    if (tool.description) {
-      state.server.tool(
-        tool.name,
-        tool.description,
-        toMcpToolHandler(tool.execute),
-      );
-    } else {
-      state.server.tool(tool.name, toMcpToolHandler(tool.execute));
-    }
+    state.server.registerTool(
+      tool.name,
+      { description: tool.description },
+      toMcpToolHandler(tool.execute) as ToolCallback,
+    );
   }
 }
 
