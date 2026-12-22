@@ -496,5 +496,15 @@ describe("binFinder", () => {
       expect(quoteForCmd("a<b>c")).toBe('"a<b>c"');
       expect(quoteForCmd("--stdio")).toBe("--stdio");
     });
+
+    it("keeps shell characters quoted in tokens that contain quotes", () => {
+      expect(quoteForCmd('a"b"|c')).toBe('"a""b""|c"');
+      expect(quoteForCmd('{"a":1}')).toBe('"{""a"":1}"');
+    });
+
+    it("doubles backslashes only in front of a quote", () => {
+      expect(quoteForCmd("C:\\my dir\\")).toBe('"C:\\my dir\\\\"');
+      expect(quoteForCmd('a\\"b')).toBe('"a\\\\""b"');
+    });
   });
 });

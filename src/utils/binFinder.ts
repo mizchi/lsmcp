@@ -259,11 +259,20 @@ function locate(
   }
 }
 
-/** Quote a token for cmd.exe when it contains characters cmd.exe splits on */
+/**
+ * Quote a token for cmd.exe when it contains characters cmd.exe acts on.
+ * A quote inside is written as `""`, which keeps cmd.exe in its quoted state
+ * and which programs read as one quote; backslashes count as escapes only in
+ * front of a quote, so those are doubled.
+ */
 export function quoteForCmd(token: string): string {
-  return /[\s&|<>()^;,=]/.test(token) && !token.includes('"')
-    ? `"${token}"`
-    : token;
+  if (!/[\s"&|<>()^;,=]/.test(token)) {
+    return token;
+  }
+  const escaped = token
+    .replace(/(\\*)"/g, '$1$1""')
+    .replace(/\\+$/, (backslashes) => backslashes + backslashes);
+  return `"${escaped}"`;
 }
 
 /**
