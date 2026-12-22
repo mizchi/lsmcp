@@ -47,6 +47,7 @@ function findTargetInFile(
 import type { McpToolDef } from "@internal/types";
 import { readdirSync, readFileSync, statSync, writeFileSync } from "fs";
 import path from "path";
+import { fileURLToPath } from "url";
 import { Position, TextEdit, WorkspaceEdit } from "@internal/types";
 import type { SnippetTextEdit } from "vscode-languageserver-types";
 import { debug } from "@internal/lsp-client";
@@ -263,7 +264,7 @@ async function applyWorkspaceEdit(
   if (workspaceEdit.changes) {
     for (const [uri, _edits] of Object.entries(workspaceEdit.changes)) {
       if (!uri) continue;
-      const filePath = uri.replace("file://", "");
+      const filePath = fileURLToPath(uri);
       const content = readFileSync(filePath, "utf-8");
       allFileContents.set(filePath, content.split("\n"));
     }
@@ -272,7 +273,7 @@ async function applyWorkspaceEdit(
   if (workspaceEdit.documentChanges) {
     for (const change of workspaceEdit.documentChanges) {
       if ("textDocument" in change && change.textDocument?.uri) {
-        const filePath = change.textDocument.uri.replace("file://", "");
+        const filePath = fileURLToPath(change.textDocument.uri);
         if (!allFileContents.has(filePath)) {
           const content = readFileSync(filePath, "utf-8");
           allFileContents.set(filePath, content.split("\n"));
@@ -285,7 +286,7 @@ async function applyWorkspaceEdit(
   if (workspaceEdit.changes) {
     for (const [uri, edits] of Object.entries(workspaceEdit.changes)) {
       if (!uri) continue;
-      const filePath = uri.replace("file://", "");
+      const filePath = fileURLToPath(uri);
       const lines = allFileContents.get(filePath);
       if (!lines) continue;
       const fileChanges = processTextEdits(filePath, lines, edits);
@@ -308,7 +309,7 @@ async function applyWorkspaceEdit(
         "edits" in change &&
         change.textDocument?.uri
       ) {
-        const filePath = change.textDocument.uri.replace("file://", "");
+        const filePath = fileURLToPath(change.textDocument.uri);
         const lines = allFileContents.get(filePath);
         if (!lines) continue;
         const edits = change.edits.map(requirePlainEdit);

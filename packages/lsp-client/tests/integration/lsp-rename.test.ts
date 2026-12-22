@@ -266,6 +266,44 @@ describe("lsp rename symbol", { timeout: 30000 }, () => {
     expect(actualContent.trim()).toBe(expectedContent.trim());
   });
 
+  it("should rename symbols referenced from files with URL-sensitive path characters", async () => {
+    const schemaFile = path.join(tmpDir, "schema.ts");
+    const routeDir = path.join(tmpDir, "src/app/api/[organizationId]");
+    const routeFile = path.join(routeDir, "route.ts");
+
+    await fs.mkdir(routeDir, { recursive: true });
+    await fs.writeFile(
+      schemaFile,
+      `export function loadInvoice() {
+  return 1;
+}
+`,
+    );
+    await fs.writeFile(
+      routeFile,
+      `import { loadInvoice } from "../../../../schema";
+
+export const handler = () => loadInvoice();
+`,
+    );
+
+    const result = await lspRenameSymbolTool.execute({
+      root: tmpDir,
+      relativePath: "schema.ts",
+      line: 1,
+      textTarget: "loadInvoice",
+      newName: "fetchInvoice",
+    });
+
+    expect(result).toContain("Successfully renamed symbol");
+    expect(await fs.readFile(schemaFile, "utf-8")).toContain(
+      "export function fetchInvoice",
+    );
+    expect(await fs.readFile(routeFile, "utf-8")).toContain(
+      "import { fetchInvoice }",
+    );
+  });
+
   it("should handle invalid rename targets", async () => {
     // Copy test file to temp directory
     const inputFile = path.join(FIXTURES_DIR, "simple-variable.input.ts");
