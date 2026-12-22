@@ -179,6 +179,14 @@ lsmcp includes built-in presets for popular language servers:
 
 For a comprehensive configuration example, see [examples/full-lsmcp-config.json](examples/full-lsmcp-config.json).
 
+## MCP Prompts
+
+lsmcp provides MCP prompts, which clients such as Claude Code expose as slash commands:
+
+- **`/mcp__lsmcp__lsmcp_onboarding`** - Set up symbol indexing for a project
+- **`/mcp__lsmcp__analyze_code`** - Systematic code analysis workflow using the LSP tools
+- **`/mcp__lsmcp__symbol_search_guide`** - How to search and navigate symbols
+
 ## Tools
 
 lsmcp provides comprehensive MCP tools for code analysis and manipulation:

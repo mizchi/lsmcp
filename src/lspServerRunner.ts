@@ -18,6 +18,7 @@ import { adapterCandidates } from "./presets/utils.ts";
 import { spawnFirstWorking, spawnServer } from "./utils/binFinder.ts";
 import { PresetRegistry, type ExtendedLSMCPConfig } from "./config/loader.ts";
 import type { LspClientConfig } from "./config/schema.ts";
+import { promptHandlers } from "./mcp/prompts/promptHandlers.ts";
 
 export async function runLanguageServerWithConfig(
   config: ExtendedLSMCPConfig,
@@ -157,6 +158,9 @@ export async function runLanguageServerWithConfig(
 
     // Register tools with the server
     server.registerTools(allTools);
+
+    // Register prompts with the server
+    server.registerPrompts(promptHandlers);
 
     // Start the server
     await server.start();
@@ -320,6 +324,9 @@ export async function runLanguageServer(
     ];
     server.registerTools(allTools);
 
+    // Register prompts with the server
+    server.registerPrompts(promptHandlers);
+
     // Start the server
     await server.start();
     debugLog(`lsmcp MCP server connected for language: ${language}`);
@@ -428,6 +435,9 @@ export async function runCustomLspServer(
       ...onboardingToolsList, // Onboarding tools for symbol indexing
     ];
     server.registerTools(allTools);
+
+    // Register prompts with the server
+    server.registerPrompts(promptHandlers);
 
     // Start the server
     await server.start();

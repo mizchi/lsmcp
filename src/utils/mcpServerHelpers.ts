@@ -2,11 +2,13 @@ import {
   McpServer,
   type ToolCallback,
 } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { GetPromptResult } from "@modelcontextprotocol/sdk/types.js";
 import { z, ZodObject, type ZodType } from "zod";
 import { createCompatibleTransport } from "./compatibleTransport.ts";
 import type { McpToolDef, McpContext } from "@internal/types";
 import type { FileSystemApi } from "@internal/types";
 import { debugLogWithPrefix } from "./debugLog.ts";
+import type { McpPromptDef } from "../mcp/prompts/promptDefinitions.ts";
 
 /**
  * MCP Server configuration options
@@ -124,6 +126,36 @@ export function registerTools(
 }
 
 /**
+ * Register prompts with the server
+ */
+export function registerPrompts(
+  state: McpServerState,
+  prompts: McpPromptDef[],
+): void {
+  for (const { name, description, argsShape, render } of prompts) {
+    const toResult = (text: string): GetPromptResult => ({
+      description,
+      messages: [{ role: "user", content: { type: "text", text } }],
+    });
+    if (Object.keys(argsShape).length === 0) {
+      state.server.registerPrompt(name, { description }, () =>
+        toResult(render({})),
+      );
+    } else {
+      state.server.registerPrompt(
+        name,
+        {
+          description,
+          // MCP prompt arguments are always strings
+          argsSchema: argsShape as Record<string, ZodType<string | undefined>>,
+        },
+        (args) => toResult(render(args)),
+      );
+    }
+  }
+}
+
+/**
  * Start the server with stdio transport
  */
 export async function startServer(state: McpServerState): Promise<void> {
@@ -189,6 +221,7 @@ export interface McpServerManager {
   setContext: (context: McpContext) => void;
   registerTool: <S extends ZodType>(tool: McpToolDef<S>) => void;
   registerTools: (tools: McpToolDef<ZodType>[]) => void;
+  registerPrompts: (prompts: McpPromptDef[]) => void;
   start: () => Promise<void>;
   getServer: () => McpServer;
 }
@@ -211,6 +244,8 @@ export function createMcpServerManager(
       registerTool(state, tool),
     registerTools: (tools: McpToolDef<ZodType>[]) =>
       registerTools(state, tools),
+    registerPrompts: (prompts: McpPromptDef[]) =>
+      registerPrompts(state, prompts),
     start: () => startServer(state),
     getServer: () => getServer(state),
   };
