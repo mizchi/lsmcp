@@ -3,6 +3,10 @@
   "version": "0.10.1",
   "type": "module",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mizchi/lsmcp.git"
+  },
   "engines": {
     "node": ">=22.0.0"
   },

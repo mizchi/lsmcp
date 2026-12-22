@@ -1,3 +1,6 @@
+# Publishes to npm with trusted publishing (OIDC), so no npm token is needed.
+# npmjs.com has to list this file (release.yml) as a trusted publisher of
+# @mizchi/lsmcp, with direct `npm publish` allowed.
 name: Release
 
 on:
@@ -10,13 +13,21 @@ jobs:
     runs-on: ubuntu-latest
     
     permissions:
-      contents: write
-      packages: write
+      contents: write # create the GitHub release
+      id-token: write # authenticate to npm
     
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      
+      - name: Check that the tag matches the package version
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          if [ "$GITHUB_REF_NAME" != "v$VERSION" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $VERSION"
+            exit 1
+          fi
       
       - name: Install pnpm
         uses: pnpm/action-setup@v6
@@ -24,8 +35,8 @@ jobs:
       - name: Use Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 22
-          cache: 'pnpm'
+          node-version: 24 # trusted publishing needs npm 11.5.1 or later
+          package-manager-cache: false # no caches in release builds
           registry-url: 'https://registry.npmjs.org'
       
       - name: Install dependencies
@@ -41,9 +52,10 @@ jobs:
         run: pnpm changelog
       
       - name: Publish to npm
-        run: npm publish --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          # Prereleases such as 1.0.0-rc.1 go to the dist-tag "rc", not "latest"
+          PRERELEASE=$(node -p "require('./package.json').version.split('-')[1]?.split('.')[0] ?? ''")
+          npm publish --access public --tag "${PRERELEASE:-latest}"
       
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3
