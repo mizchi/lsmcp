@@ -5,7 +5,7 @@ import fs from "fs/promises";
 import { pathToFileURL } from "url";
 import { FormattingOptions, TextEdit } from "@internal/types";
 import type { McpToolDef } from "@internal/types";
-import { applyTextEdits } from "../../utils/applyTextEdits.ts";
+import { applyTextEdits } from "@internal/lsp-client";
 
 const schemaShape = {
   root: z.string().describe("Root directory for resolving relative paths"),

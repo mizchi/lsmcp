@@ -3,6 +3,7 @@ import {
   candidateCommands,
   findBinary,
   quoteForCmd,
+  splitCommand,
   resolveAdapterCommand,
   startFirstWorking,
 } from "../../src/utils/binFinder.ts";
@@ -483,6 +484,15 @@ describe("binFinder", () => {
         command: "/usr/bin/lsp-server",
         args: ["--arg1", "--arg2"],
       });
+    });
+  });
+
+  describe("splitCommand", () => {
+    it("keeps quoted parts together and drops the quotes", () => {
+      expect(splitCommand("deno  lsp")).toEqual(["deno", "lsp"]);
+      expect(
+        splitCommand('node "C:\\my tools\\server.js" --log="a b"'),
+      ).toEqual(["node", "C:\\my tools\\server.js", "--log=a b"]);
     });
   });
 

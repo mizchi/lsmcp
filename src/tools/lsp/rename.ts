@@ -1,7 +1,7 @@
 import type { LSPClient } from "@internal/lsp-client";
 import { z } from "zod";
 import { err, ok, type Result } from "neverthrow";
-import { applyTextEdits } from "../../utils/applyTextEdits.ts";
+import { applyTextEdits } from "@internal/lsp-client";
 // Helper functions
 function parseLineNumber(content: string, line: number | string): number {
   if (typeof line === "number") {

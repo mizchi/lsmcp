@@ -22,6 +22,7 @@ import { registerBuiltinAdapters } from "../config/presets.ts";
 import { showHelp, showListWithConfigLoader, showNoArgsHelp } from "./help.ts";
 import { errorLog } from "../utils/debugLog.ts";
 import { runLanguageServerWithConfig } from "../lspServerRunner.ts";
+import { splitCommand } from "../utils/binFinder.ts";
 import { parseFilePatterns } from "../utils/filePatternParser.ts";
 
 // Initialize configuration system
@@ -287,7 +288,7 @@ async function mainWithConfigLoader() {
       }
 
       // Create custom preset from bin string
-      const parts = values.bin.split(" ");
+      const parts = splitCommand(values.bin);
       const customPreset: Preset = {
         presetId: "custom",
         bin: parts[0],

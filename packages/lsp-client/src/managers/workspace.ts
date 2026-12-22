@@ -30,7 +30,9 @@ async function resolveLinks(path: string): Promise<string> {
 
 /**
  * The first file of `edit.changes` that is not below `rootPath`, following
- * symlinks on both sides; undefined when all of them are.
+ * symlinks on both sides; undefined when all of them are. Anything but a file
+ * URI counts as outside: a raw path may hold `link/..`, which this check and
+ * the file system would resolve differently.
  */
 export async function findEditOutsideRoot(
   edit: WorkspaceEdit,
@@ -38,6 +40,9 @@ export async function findEditOutsideRoot(
 ): Promise<string | undefined> {
   const root = await resolveLinks(rootPath);
   for (const uri of Object.keys(edit.changes ?? {})) {
+    if (!uri.startsWith("file://")) {
+      return uri;
+    }
     const fromRoot = relative(root, await resolveLinks(toPath(uri)));
     if (
       fromRoot === ".." ||

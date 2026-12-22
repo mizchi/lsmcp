@@ -15,7 +15,11 @@ import { highLevelTools, onboardingToolsList } from "./tools/toolLists.ts";
 import { getSerenityToolsList } from "./tools/index.ts";
 import { createGetSymbolDetailsTool } from "./tools/highlevel/indexTools.ts";
 import { adapterCandidates } from "./presets/utils.ts";
-import { spawnFirstWorking, spawnServer } from "./utils/binFinder.ts";
+import {
+  spawnFirstWorking,
+  spawnServer,
+  splitCommand,
+} from "./utils/binFinder.ts";
 import { PresetRegistry, type ExtendedLSMCPConfig } from "./config/loader.ts";
 import type { LspClientConfig } from "./config/schema.ts";
 import { promptHandlers } from "./mcp/prompts/promptHandlers.ts";
@@ -368,7 +372,7 @@ export async function runCustomLspServer(
   try {
     // Parse the custom command
     const projectRoot = process.cwd();
-    const [cmd, ...cmdArgs] = bin.split(" ");
+    const [cmd, ...cmdArgs] = splitCommand(bin);
 
     // Spawn LSP server process
     const lspProcess = spawnServer(cmd, cmdArgs, {

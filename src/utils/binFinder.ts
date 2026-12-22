@@ -259,6 +259,13 @@ function locate(
   }
 }
 
+/** Split a command line on spaces, except inside double quotes, which are removed */
+export function splitCommand(commandLine: string): string[] {
+  return (commandLine.match(/(?:[^\s"]|"[^"]*"?)+/g) ?? []).map((token) =>
+    token.replaceAll('"', ""),
+  );
+}
+
 /**
  * Quote a token for cmd.exe when it contains characters cmd.exe acts on.
  * A quote inside is written as `""`, which keeps cmd.exe in its quoted state

@@ -32,8 +32,11 @@ const replaceAll = {
   newText: "new",
 };
 
-/** Let a server ask a client rooted at `rootPath` to edit `paths` */
-async function serverEdits(paths: string[], rootPath = join(dir, "project")) {
+/** Let a server ask a client rooted at `rootPath` to edit `files` (paths or URIs) */
+async function serverEdits(
+  files: Array<string | URL>,
+  rootPath = join(dir, "project"),
+) {
   const stdout = new EventEmitter();
   let answer: (result: unknown) => void;
   const answered = new Promise<unknown>((resolve) => {
@@ -65,7 +68,7 @@ async function serverEdits(paths: string[], rootPath = join(dir, "project")) {
     params: {
       edit: {
         changes: Object.fromEntries(
-          paths.map((path) => [pathToFileURL(path).toString(), [replaceAll]]),
+          files.map((file) => [String(file), [replaceAll]]),
         ),
       },
     },
@@ -83,14 +86,18 @@ async function serverEdits(paths: string[], rootPath = join(dir, "project")) {
 describe("workspace/applyEdit from the server", () => {
   it("edits files inside the project root", async () => {
     const inside = file("project/a.ts");
-    expect(await serverEdits([inside])).toEqual({ applied: true });
+    expect(await serverEdits([pathToFileURL(inside)])).toEqual({
+      applied: true,
+    });
     expect(readFileSync(inside, "utf-8")).toBe("new");
   });
 
   it("applies nothing when one of the files is outside the root", async () => {
     const inside = file("project/a.ts");
     const outside = file("project-other/b.ts");
-    expect(await serverEdits([inside, outside])).toEqual({
+    expect(
+      await serverEdits([pathToFileURL(inside), pathToFileURL(outside)]),
+    ).toEqual({
       applied: false,
       failureReason: `Outside the project root: ${pathToFileURL(outside)}`,
     });
@@ -103,19 +110,35 @@ describe("workspace/applyEdit from the server", () => {
     async () => {
       const outside = file("project-other/b.ts");
       symlinkSync(join(dir, "project-other"), join(dir, "project/link"));
-      expect(await serverEdits([join(dir, "project/link/b.ts")])).toMatchObject(
-        { applied: false },
-      );
+      expect(
+        await serverEdits([pathToFileURL(join(dir, "project/link/b.ts"))]),
+      ).toMatchObject({ applied: false });
       expect(readFileSync(outside, "utf-8")).toBe("old");
     },
   );
+
+  it("rejects raw paths, whose .. may be resolved after a link", async () => {
+    const victim = file("victim.ts");
+    file("project/victim.ts");
+    symlinkSync(
+      join(dir, "project-other"),
+      join(dir, "project/link"),
+      "junction",
+    );
+    expect(
+      await serverEdits([`${dir}/project/link/../victim.ts`]),
+    ).toMatchObject({ applied: false });
+    expect(readFileSync(victim, "utf-8")).toBe("old");
+  });
 
   it.skipIf(process.platform === "win32")(
     "accepts real paths when the root itself is a link",
     async () => {
       const inside = file("project/a.ts");
       symlinkSync(join(dir, "project"), join(dir, "root-link"));
-      expect(await serverEdits([inside], join(dir, "root-link"))).toEqual({
+      expect(
+        await serverEdits([pathToFileURL(inside)], join(dir, "root-link")),
+      ).toEqual({
         applied: true,
       });
     },

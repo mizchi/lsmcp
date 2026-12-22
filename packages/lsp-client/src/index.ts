@@ -68,6 +68,7 @@ export { createLSPSymbolProvider } from "./providers.ts";
 // Temporary exports for internal use (will be removed in future refactoring)
 // ============================================================================
 export { debug } from "./utils/debug.ts";
+export { applyTextEdits } from "./utils/textEdits.ts";
 export {
   CapabilityChecker,
   createToolCapabilityMap,
