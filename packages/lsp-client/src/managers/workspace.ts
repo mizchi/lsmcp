@@ -2,6 +2,8 @@
  * Workspace edit management
  */
 
+import { realpath } from "fs/promises";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "path";
 import { fileURLToPath } from "url";
 import type { WorkspaceEdit } from "../protocol/types/index.ts";
 import type { ApplyWorkspaceEditResponse } from "../protocol/types/responses.ts";
@@ -11,6 +13,41 @@ import type { DocumentManager } from "./document-manager.ts";
 
 function toPath(uri: string): string {
   return uri.startsWith("file://") ? fileURLToPath(uri) : uri;
+}
+
+/** `path` with symlinks resolved as far as it exists */
+async function resolveLinks(path: string): Promise<string> {
+  const absolute = resolve(path);
+  try {
+    return await realpath(absolute);
+  } catch {
+    const parent = dirname(absolute);
+    return parent === absolute
+      ? absolute
+      : join(await resolveLinks(parent), relative(parent, absolute));
+  }
+}
+
+/**
+ * The first file of `edit.changes` that is not below `rootPath`, following
+ * symlinks on both sides; undefined when all of them are.
+ */
+export async function findEditOutsideRoot(
+  edit: WorkspaceEdit,
+  rootPath: string,
+): Promise<string | undefined> {
+  const root = await resolveLinks(rootPath);
+  for (const uri of Object.keys(edit.changes ?? {})) {
+    const fromRoot = relative(root, await resolveLinks(toPath(uri)));
+    if (
+      fromRoot === ".." ||
+      fromRoot.startsWith(`..${sep}`) ||
+      isAbsolute(fromRoot)
+    ) {
+      return uri;
+    }
+  }
+  return undefined;
 }
 
 /**

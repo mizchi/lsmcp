@@ -28,7 +28,10 @@ import { LifecycleManager } from "./lifecycle.ts";
 import { DocumentManager } from "../managers/document-manager.ts";
 import { DiagnosticsManager } from "../managers/diagnostics.ts";
 import { createFeatureCommands } from "../utils/features.ts";
-import { applyWorkspaceEdit } from "../managers/workspace.ts";
+import {
+  applyWorkspaceEdit,
+  findEditOutsideRoot,
+} from "../managers/workspace.ts";
 import { getLanguageIdFromPath } from "../utils/language.ts";
 import { debug } from "../utils/debug.ts";
 import type { IFileSystem, IServerCharacteristics } from "../interfaces.ts";
@@ -115,7 +118,19 @@ export function createLSPClient(config: LSPClientConfig): InternalLSPClient {
     applyWorkspaceEdit(edit, state.fileSystemApi, documentManager, (m, p) =>
       connection.sendNotification(m, p),
     );
-  const connection = new ConnectionHandler(state, { applyEdit });
+  const connection = new ConnectionHandler(state, {
+    // Edits the server asks for on its own must stay inside the project; none
+    // of the edit is applied otherwise
+    applyEdit: async (edit) => {
+      const outside = await findEditOutsideRoot(edit, state.rootPath);
+      return outside === undefined
+        ? applyEdit(edit)
+        : {
+            applied: false,
+            failureReason: `Outside the project root: ${outside}`,
+          };
+    },
+  });
   const lifecycle = new LifecycleManager(state, connection, config);
   const diagnosticsManager = new DiagnosticsManager(state.eventEmitter);
   const commands = createFeatureCommands();
