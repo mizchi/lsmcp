@@ -6,7 +6,9 @@ import { TextEdit } from "vscode-languageserver-types";
  */
 export function applyTextEdits(content: string, edits: TextEdit[]): string {
   // Sort edits in reverse order
-  const sortedEdits = [...edits].sort((a, b) => {
+  // Reversing first (the sort is stable) keeps inserts at the same position in
+  // the order they were given
+  const sortedEdits = [...edits].reverse().sort((a, b) => {
     const lineDiff = b.range.start.line - a.range.start.line;
     if (lineDiff !== 0) return lineDiff;
     return b.range.start.character - a.range.start.character;

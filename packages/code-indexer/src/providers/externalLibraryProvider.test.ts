@@ -145,15 +145,13 @@ describe("ExternalLibraryProvider", () => {
       const libraries = await groupFilesByLibrary(files, tempDir);
 
       expect(libraries.size).toBeGreaterThan(0);
-      // On Windows, the keys might use backslashes
-      const hasTypesNode =
-        libraries.has("@types/node") || libraries.has("@types\\node");
+      // Keys are package names, so they use slashes on every platform
+      const hasTypesNode = libraries.has("@types/node");
       const hasMockLib = libraries.has("mock-lib");
       expect(hasTypesNode).toBe(true);
       expect(hasMockLib).toBe(true);
 
-      const typesNode =
-        libraries.get("@types/node") || libraries.get("@types\\node");
+      const typesNode = libraries.get("@types/node");
       expect(typesNode).toBeDefined();
       expect(typesNode?.name).toBe("@types/node");
       expect(typesNode?.version).toBe("20.0.0");

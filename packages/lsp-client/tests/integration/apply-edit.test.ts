@@ -33,6 +33,7 @@ describe("server-initiated workspace/applyEdit", { timeout: 30000 }, () => {
     lspProcess = spawn(tsLspPath, ["--stdio"], {
       cwd: tmpDir,
       stdio: ["pipe", "pipe", "pipe"],
+      shell: process.platform === "win32",
     });
     const { createLSPClient } = await import("@internal/lsp-client");
     lspClient = createLSPClient({

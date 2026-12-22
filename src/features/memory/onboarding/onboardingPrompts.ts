@@ -23,12 +23,12 @@ System: ${system}
 - Look for source directories like src/, lib/, app/, or similar
 
 ### 2. Index the Codebase
-- Run \`get_project_overview\` { "root": "${rootPath}" }
-- This builds the index from the files configured for the current preset, and later calls update it incrementally from git changes
+- Run \`search_symbols\` { "kind": ["Class", "Function"], "root": "${rootPath}" }
+- The first call builds the index from the files configured for the current preset, and later calls update it incrementally from git changes
 - To index other files, set "files" in .lsmcp/config.json, e.g. { "files": ["src/**/*.ts"] }
 
 ### 3. Verify Index Success
-- The overview shows the total files and symbols indexed
+- Run \`get_project_overview\` { "root": "${rootPath}" } after that; it shows the total files and symbols indexed
 - If it shows 0 symbols, check that "files" matches your sources and run \`lsp_check_capabilities\` to see if the LSP server supports document symbols
 
 ### 4. Test Symbol Search

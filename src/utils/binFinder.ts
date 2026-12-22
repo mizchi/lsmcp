@@ -261,7 +261,7 @@ function locate(
 
 /** Quote a token for cmd.exe when it contains characters cmd.exe splits on */
 export function quoteForCmd(token: string): string {
-  return /[\s&()^;,=]/.test(token) && !token.includes('"')
+  return /[\s&|<>()^;,=]/.test(token) && !token.includes('"')
     ? `"${token}"`
     : token;
 }

@@ -6,7 +6,9 @@ import type { TextEdit, Position } from "../protocol/types/index.ts";
 
 export function applyTextEdits(text: string, edits: TextEdit[]): string {
   // Sort edits in reverse order (from end to start) to avoid position shifts
-  const sortedEdits = [...edits].sort((a, b) => {
+  // Reversing first (the sort is stable) keeps inserts at the same position in
+  // the order they were given
+  const sortedEdits = [...edits].reverse().sort((a, b) => {
     if (a.range.start.line !== b.range.start.line) {
       return b.range.start.line - a.range.start.line;
     }

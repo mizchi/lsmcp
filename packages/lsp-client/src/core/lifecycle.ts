@@ -138,6 +138,16 @@ export class LifecycleManager {
       });
     });
 
+    // Failed writes (e.g. EPIPE) are reported here, not on the process, and
+    // would otherwise crash us. A server that cannot be written to is of no
+    // use: end it, so that the exit handlers fail whatever is pending.
+    proc.stdin?.on("error", (error) => {
+      debug(`[LSP] Server stdin error: ${error.message}`);
+      if (!proc.killed) {
+        proc.kill();
+      }
+    });
+
     proc.stdout?.on("data", (data: Buffer) => {
       this.connection.receive(data);
     });

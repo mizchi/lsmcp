@@ -15,6 +15,8 @@ import { join } from "path";
 vi.mock("fs");
 vi.mock("child_process");
 
+const WHICH = process.platform === "win32" ? "where" : "which";
+
 describe("binFinder", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -128,7 +130,7 @@ describe("binFinder", () => {
           existing.includes(String(path)),
         );
         vi.mocked(child_process.execSync).mockImplementation((cmd) => {
-          const name = String(cmd).replace("which ", "");
+          const name = String(cmd).replace(`${WHICH} `, "");
           if (global.includes(name)) return globalBins[name] + "\n";
           throw new Error("not found");
         });
@@ -270,7 +272,7 @@ describe("binFinder", () => {
 
       vi.mocked(fs.existsSync).mockReturnValue(false);
       vi.mocked(child_process.execSync).mockImplementation((cmd, options) => {
-        if ((cmd as string).includes("which tsgo")) {
+        if ((cmd as string).includes(`${WHICH} tsgo`)) {
           // When encoding is specified, return a string
           if (options && (options as any).encoding === "utf-8") {
             return "/usr/local/bin/tsgo\n";
@@ -465,7 +467,7 @@ describe("binFinder", () => {
 
       vi.mocked(fs.existsSync).mockReturnValue(false);
       vi.mocked(child_process.execSync).mockImplementation((cmd, options) => {
-        if ((cmd as string).includes("which lsp-server")) {
+        if ((cmd as string).includes(`${WHICH} lsp-server`)) {
           // When encoding is specified, return a string
           if (options && (options as any).encoding === "utf-8") {
             return "/usr/bin/lsp-server\n";
@@ -490,6 +492,8 @@ describe("binFinder", () => {
         '"C:\\Program Files\\nodejs\\tsc"',
       );
       expect(quoteForCmd("a&b")).toBe('"a&b"');
+      expect(quoteForCmd("a|b")).toBe('"a|b"');
+      expect(quoteForCmd("a<b>c")).toBe('"a<b>c"');
       expect(quoteForCmd("--stdio")).toBe("--stdio");
     });
   });

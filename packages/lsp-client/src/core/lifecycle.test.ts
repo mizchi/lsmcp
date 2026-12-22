@@ -8,7 +8,7 @@ import { createInitialState } from "./state.ts";
 /** A child process whose stdio are plain emitters and that never really runs */
 function fakeProcess() {
   return Object.assign(new EventEmitter(), {
-    stdin: { write: () => true },
+    stdin: Object.assign(new EventEmitter(), { write: () => true }),
     stdout: new EventEmitter(),
     stderr: new EventEmitter(),
     killed: false,
@@ -17,6 +17,7 @@ function fakeProcess() {
       return true;
     },
   }) as unknown as ChildProcess & {
+    stdin: EventEmitter;
     stdout: EventEmitter;
     stderr: EventEmitter;
   };
@@ -87,6 +88,17 @@ describe("LifecycleManager on server exit", () => {
 
     await expect(stopped).resolves.toBeUndefined();
     expect(state.process).toBeNull();
+  });
+
+  it("ends a server whose stdin fails instead of throwing", async () => {
+    const { process, lifecycle } = createLifecycle();
+
+    const started = lifecycle.start();
+    process.stdin.emit("error", new Error("write EPIPE"));
+    expect(process.killed).toBe(true);
+    process.emit("exit", null, "SIGTERM");
+
+    await expect(started).rejects.toThrow("exited (signal SIGTERM)");
   });
 
   it("fails requests in flight when the server exits after start", async () => {
