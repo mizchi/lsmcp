@@ -95,20 +95,34 @@ async function executeGitCommand(
   });
 }
 
+async function isIgnoredDirectory(path: string): Promise<boolean> {
+  try {
+    await executeGitCommand("git", ["check-ignore", "-q", path], path);
+    return true;
+  } catch {
+    return false; // Not ignored, or not in a repository
+  }
+}
+
 /**
- * Get current git commit hash (async)
+ * Get current git commit hash (async). Fails when the root is not in a
+ * repository, or the repository has no commits.
  */
 export async function getGitHashAsync(
   rootPath: string,
 ): Promise<Result<string, GitError>> {
-  if (!existsSync(join(rootPath, ".git"))) {
-    return err({
-      type: "NOT_GIT_REPO",
-      message: `Not a git repository: ${rootPath}`,
-    });
-  }
-
   try {
+    // A directory of a repository that ignores it: git does not follow it
+    if (
+      !existsSync(join(rootPath, ".git")) &&
+      (await isIgnoredDirectory(rootPath))
+    ) {
+      return err({
+        type: "NOT_GIT_REPO",
+        message: `Not followed by git: ${rootPath}`,
+      });
+    }
+
     const output = await executeGitCommand(
       "git",
       ["rev-parse", "HEAD"],
@@ -162,7 +176,7 @@ function splitPaths(output: string): string[] {
 
 /**
  * Get list of modified files since a commit (async). A renamed file is listed
- * under both its paths.
+ * under both its paths. Files outside the root are left out.
  */
 export async function getModifiedFilesAsync(
   rootPath: string,
@@ -193,7 +207,7 @@ export async function getModifiedFilesAsync(
   }
 
   try {
-    const diff = ["diff", "--name-only", "--no-renames", "-z"];
+    const diff = ["diff", "--name-only", "--no-renames", "--relative", "-z"];
     // Get all modified files in parallel
     const [committedChanges, stagedChanges, unstagedChanges] =
       await Promise.all([
