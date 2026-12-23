@@ -61,7 +61,7 @@ The `code-indexer` package is responsible for:
 ### SymbolProvider
 ```typescript
 interface SymbolProvider {
-  getDocumentSymbols(uri: string): Promise<DocumentSymbol[]>
+  getDocumentSymbols(uri: string): Promise<DocumentSymbol[] | null>
 }
 ```
 This is the ONLY interface required from external symbol sources.

@@ -6,6 +6,7 @@
 import { spawn } from "child_process";
 import { existsSync } from "fs";
 import { join } from "path";
+import { StringDecoder } from "string_decoder";
 import { Result, ok, err } from "neverthrow";
 import { debugLogWithPrefix } from "../../../../src/utils/debugLog.ts";
 
@@ -38,6 +39,8 @@ async function executeGitCommand(
       stdio: ["ignore", "pipe", "pipe"],
     });
 
+    // A chunk can end inside a multi-byte character
+    const decoder = new StringDecoder("utf8");
     let stdout = "";
     let stderr = "";
     let outputSize = 0;
@@ -52,7 +55,7 @@ async function executeGitCommand(
 
     // Handle stdout
     proc.stdout.on("data", (chunk) => {
-      const chunkStr = chunk.toString();
+      const chunkStr = decoder.write(chunk);
       outputSize += chunkStr.length;
 
       if (outputSize > maxOutputSize) {
@@ -152,8 +155,14 @@ async function checkHashExists(
   }
 }
 
+/** Paths in the output of a git command run with -z, which does not quote them */
+function splitPaths(output: string): string[] {
+  return output.split("\0").filter((path) => path.length > 0);
+}
+
 /**
- * Get list of modified files since a commit (async)
+ * Get list of modified files since a commit (async). A renamed file is listed
+ * under both its paths.
  */
 export async function getModifiedFilesAsync(
   rootPath: string,
@@ -184,37 +193,23 @@ export async function getModifiedFilesAsync(
   }
 
   try {
+    const diff = ["diff", "--name-only", "--no-renames", "-z"];
     // Get all modified files in parallel
     const [committedChanges, stagedChanges, unstagedChanges] =
       await Promise.all([
         // Files changed between commits
-        executeGitCommand(
-          "git",
-          ["diff", "--name-only", sinceHash, "HEAD"],
-          rootPath,
-        ),
+        executeGitCommand("git", [...diff, sinceHash, "HEAD"], rootPath),
         // Staged changes
-        executeGitCommand("git", ["diff", "--name-only", "--cached"], rootPath),
+        executeGitCommand("git", [...diff, "--cached"], rootPath),
         // Unstaged changes
-        executeGitCommand("git", ["diff", "--name-only"], rootPath),
+        executeGitCommand("git", diff, rootPath),
       ]);
 
-    // Combine all changes and deduplicate
-    const allChanges = new Set<string>();
-
-    const addChanges = (output: string) => {
-      output
-        .split("\n")
-        .filter((file) => file.length > 0)
-        .map((file) => file.trim())
-        .forEach((file) => allChanges.add(file));
-    };
-
-    addChanges(committedChanges);
-    addChanges(stagedChanges);
-    addChanges(unstagedChanges);
-
-    const result = Array.from(allChanges);
+    const result = [
+      ...new Set(
+        [committedChanges, stagedChanges, unstagedChanges].flatMap(splitPaths),
+      ),
+    ];
     debugLogWithPrefix("gitUtils", `Found ${result.length} modified files`);
 
     if (result.length > 10000) {
@@ -262,14 +257,11 @@ export async function getUntrackedFilesAsync(
   try {
     const output = await executeGitCommand(
       "git",
-      ["ls-files", "--others", "--exclude-standard"],
+      ["ls-files", "--others", "--exclude-standard", "-z"],
       rootPath,
     );
 
-    const files = output
-      .split("\n")
-      .filter((file) => file.length > 0)
-      .map((file) => file.trim());
+    const files = splitPaths(output);
 
     debugLogWithPrefix("gitUtils", `Found ${files.length} untracked files`);
     return ok(files);

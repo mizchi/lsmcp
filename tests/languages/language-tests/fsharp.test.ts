@@ -100,7 +100,7 @@ describe("F# Adapter", () => {
       await new Promise((resolve) => setTimeout(resolve, 1000));
 
       // Get symbols with F# position fix applied
-      const symbols = await symbolProvider.getDocumentSymbols(uri);
+      const symbols = (await symbolProvider.getDocumentSymbols(uri))!;
 
       // Split content into lines for verification
       const lines = content.split("\n");

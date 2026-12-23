@@ -44,6 +44,8 @@ export class SymbolIndex extends EventEmitter {
     lastUpdated: new Date(),
   };
   private config?: IndexConfig;
+  /** Files that the last incremental update found changed */
+  private changedFiles: string[] = [];
 
   constructor(
     private rootPath: string,
@@ -84,7 +86,11 @@ export class SymbolIndex extends EventEmitter {
       // Get symbols from provider
       const rawSymbols = await this.symbolProvider.getDocumentSymbols(uri);
 
-      if (!rawSymbols || rawSymbols.length === 0) {
+      if (!rawSymbols) {
+        return; // Failed: what is known of the file is better than nothing
+      }
+      if (rawSymbols.length === 0) {
+        this.removeFile(filePath);
         return;
       }
 
@@ -451,10 +457,15 @@ export class SymbolIndex extends EventEmitter {
       `Found ${untrackedFiles.length} untracked files`,
     );
 
-    // Combine modified and untracked files
+    // Git no longer lists a change that was undone, or renamed or deleted
+    // before it was committed, so look at the files of the last update again
+    const changedFiles = [...new Set([...modifiedFiles, ...untrackedFiles])];
+    const candidates = new Set([...changedFiles, ...this.changedFiles]);
+    this.changedFiles = changedFiles;
+
     // Another file is in the index only if it was asked for: keep it fresh
     const config = this.config ?? {};
-    const allFiles = [...new Set([...modifiedFiles, ...untrackedFiles])].filter(
+    const allFiles = [...candidates].filter(
       (file) => isIndexedFile(file, config) || this.hasFile(file),
     );
     const total = allFiles.length;
