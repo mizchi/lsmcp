@@ -22,6 +22,9 @@ updates:
       # The types must match the oldest supported Node.js (see "engines")
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
+      # TypeScript 7 has no tsserver.js, which typescript-language-server needs
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
     
   # Enable version updates for GitHub Actions
   - package-ecosystem: "github-actions"
