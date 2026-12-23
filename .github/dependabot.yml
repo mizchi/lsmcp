@@ -18,6 +18,10 @@ updates:
         patterns:
           - "@modelcontextprotocol/*"
           - "vscode-*"
+    ignore:
+      # The types must match the oldest supported Node.js (see "engines")
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
     
   # Enable version updates for GitHub Actions
   - package-ecosystem: "github-actions"
