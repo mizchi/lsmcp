@@ -102,9 +102,8 @@ describe("tsgoAdapter", () => {
     });
 
     it("should not call getNodeModulesCommand when using binFindStrategy", async () => {
-      const { getNodeModulesCommand } = await import(
-        "../utils/nodeModulesUtils.ts"
-      );
+      const { getNodeModulesCommand } =
+        await import("../utils/nodeModulesUtils.ts");
       const mockGetNodeModulesCommand = vi.mocked(getNodeModulesCommand);
 
       const result = resolveAdapterCommand(tsgoAdapter, "/project");

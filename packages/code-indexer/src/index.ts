@@ -61,10 +61,7 @@ export {
   parseSymbolKind,
 } from "@internal/types";
 export { getAdapterDefaultPattern } from "./engine/adapterDefaults.ts";
-export {
-  shouldExcludeSymbol,
-  type IndexConfig,
-} from "./config/config.ts";
+export { shouldExcludeSymbol, type IndexConfig } from "./config/config.ts";
 export { loadIndexConfig } from "./config/configLoader.ts";
 
 // Utilities

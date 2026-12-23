@@ -56,7 +56,9 @@ describe("ContentHashDiffChecker", () => {
 
       expect(result.hasChanged).toBe(true);
       expect(result.reason).toBe("new");
-      expect(result.contentHash).toBe("da39a3ee5e6b4b0d3255bfef95601890afd80709"); // SHA1 hash of empty string
+      expect(result.contentHash).toBe(
+        "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+      ); // SHA1 hash of empty string
     });
 
     it("should handle large content", () => {
@@ -81,7 +83,7 @@ describe("ContentHashDiffChecker", () => {
 
     it("should produce consistent hashes for same content", () => {
       const content = "function test() { return 42; }";
-      
+
       const result1 = checker.checkFile(content, undefined);
       const result2 = checker.checkFile(content, undefined);
 
@@ -91,7 +93,7 @@ describe("ContentHashDiffChecker", () => {
     it("should produce different hashes for different content", () => {
       const content1 = "function test() { return 42; }";
       const content2 = "function test() { return 43; }"; // One character different
-      
+
       const result1 = checker.checkFile(content1, undefined);
       const result2 = checker.checkFile(content2, undefined);
 
@@ -135,7 +137,7 @@ describe("FileDiffChecker Performance", () => {
   it("should handle many small files efficiently", () => {
     const checker = new ContentHashDiffChecker();
     const files = Array.from({ length: 1000 }, (_, i) => `const x = ${i};`);
-    
+
     const startTime = Date.now();
     for (const content of files) {
       checker.checkFile(content, undefined);
@@ -149,7 +151,7 @@ describe("FileDiffChecker Performance", () => {
   it("should handle large files efficiently", () => {
     const checker = new ContentHashDiffChecker();
     const largeContent = "x".repeat(1000000); // 1MB of content
-    
+
     const startTime = Date.now();
     checker.checkFile(largeContent, undefined);
     const duration = Date.now() - startTime;
@@ -189,7 +191,9 @@ describe("FileDiffChecker Contract", () => {
 
       it("should always include reason in result", () => {
         const result = checker.checkFile("content", undefined);
-        expect(["new", "content-changed", "unchanged"]).toContain(result.reason);
+        expect(["new", "content-changed", "unchanged"]).toContain(
+          result.reason,
+        );
       });
     });
   });

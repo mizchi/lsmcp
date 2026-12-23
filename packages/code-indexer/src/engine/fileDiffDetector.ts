@@ -8,10 +8,7 @@ export interface FileDiffCheckResult {
 }
 
 export interface FileDiffChecker {
-  checkFile(
-    content: string,
-    existingFile?: FileSymbols,
-  ): FileDiffCheckResult;
+  checkFile(content: string, existingFile?: FileSymbols): FileDiffCheckResult;
 }
 
 /**
@@ -22,11 +19,8 @@ export class ContentHashDiffChecker implements FileDiffChecker {
   private recentHashes = new Map<string, { hash: string; timestamp: number }>();
   private readonly MAX_CACHE_SIZE = 100;
   private readonly CACHE_TTL = 5000; // 5 seconds
-  
-  checkFile(
-    content: string,
-    existingFile?: FileSymbols,
-  ): FileDiffCheckResult {
+
+  checkFile(content: string, existingFile?: FileSymbols): FileDiffCheckResult {
     // Fast path: new file
     if (!existingFile) {
       const contentHash = this.computeHashWithCache(content);
@@ -40,9 +34,9 @@ export class ContentHashDiffChecker implements FileDiffChecker {
     // Fast path: quick length check for obvious changes
     // If we stored content length, we could do a quick check here
     // But we need to compute hash anyway for the result
-    
+
     const contentHash = this.computeHashWithCache(content);
-    
+
     // Fast string comparison
     if (existingFile.contentHash === contentHash) {
       return {
@@ -58,17 +52,17 @@ export class ContentHashDiffChecker implements FileDiffChecker {
       reason: "content-changed",
     };
   }
-  
+
   private computeHashWithCache(content: string): string {
     // For very small content, caching might be slower than hashing
     if (content.length < 100) {
       return getContentHash(content);
     }
-    
+
     // Create a simple content key (first 50 + last 50 chars + length)
     // This is much faster than hashing for cache lookup
     const cacheKey = this.createCacheKey(content);
-    
+
     // Check cache
     const cached = this.recentHashes.get(cacheKey);
     if (cached) {
@@ -80,16 +74,16 @@ export class ContentHashDiffChecker implements FileDiffChecker {
       // Expired, remove it
       this.recentHashes.delete(cacheKey);
     }
-    
+
     // Compute hash
     const hash = getContentHash(content);
-    
+
     // Update cache
     this.addToCache(cacheKey, hash);
-    
+
     return hash;
   }
-  
+
   private createCacheKey(content: string): string {
     const len = content.length;
     if (len < 100) {
@@ -100,7 +94,7 @@ export class ContentHashDiffChecker implements FileDiffChecker {
     // This is much faster than full hashing for cache lookup
     return `${content.slice(0, 50)}...${content.slice(-50)}:${len}`;
   }
-  
+
   private addToCache(key: string, hash: string): void {
     // Simple LRU: if cache is full, remove oldest
     if (this.recentHashes.size >= this.MAX_CACHE_SIZE) {
@@ -110,13 +104,13 @@ export class ContentHashDiffChecker implements FileDiffChecker {
         this.recentHashes.delete(firstKey);
       }
     }
-    
+
     this.recentHashes.set(key, {
       hash,
       timestamp: Date.now(),
     });
   }
-  
+
   /**
    * Clear the cache (useful for tests or memory management)
    */

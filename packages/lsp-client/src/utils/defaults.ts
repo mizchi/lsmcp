@@ -109,9 +109,7 @@ export class DefaultLineResolver implements ILineResolver {
 }
 
 // Default server characteristics provider
-export class DefaultServerCharacteristicsProvider
-  implements IServerCharacteristicsProvider
-{
+export class DefaultServerCharacteristicsProvider implements IServerCharacteristicsProvider {
   private readonly defaultCharacteristics: IServerCharacteristics = {
     documentOpenDelay: 100,
     operationTimeout: 5000,

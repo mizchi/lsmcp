@@ -260,9 +260,8 @@ console.log(message);`;
       ).rejects.toThrow(/LSP.*not.*started|not initialized/);
 
       // Re-initialize for other tests
-      const { createLSPClient: createLSP } = await import(
-        "@internal/lsp-client"
-      );
+      const { createLSPClient: createLSP } =
+        await import("@internal/lsp-client");
       lspClient = createLSP({
         process: lspProcess,
         rootPath: __dirname,

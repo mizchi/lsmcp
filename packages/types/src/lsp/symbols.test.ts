@@ -40,7 +40,9 @@ describe("parseSymbolKind", () => {
       expect(parseSymbolKind("Struct")).toEqual([SymbolKind.Struct]);
       expect(parseSymbolKind("Event")).toEqual([SymbolKind.Event]);
       expect(parseSymbolKind("Operator")).toEqual([SymbolKind.Operator]);
-      expect(parseSymbolKind("TypeParameter")).toEqual([SymbolKind.TypeParameter]);
+      expect(parseSymbolKind("TypeParameter")).toEqual([
+        SymbolKind.TypeParameter,
+      ]);
     });
 
     it("should throw error for invalid string kind", () => {
@@ -53,12 +55,20 @@ describe("parseSymbolKind", () => {
   describe("Array input", () => {
     it("should parse array of strings", () => {
       const result = parseSymbolKind(["Class", "Interface", "Function"]);
-      expect(result).toEqual([SymbolKind.Class, SymbolKind.Interface, SymbolKind.Function]);
+      expect(result).toEqual([
+        SymbolKind.Class,
+        SymbolKind.Interface,
+        SymbolKind.Function,
+      ]);
     });
 
     it("should handle mixed case in arrays", () => {
       const result = parseSymbolKind(["CLASS", "interface", "FuNcTiOn"]);
-      expect(result).toEqual([SymbolKind.Class, SymbolKind.Interface, SymbolKind.Function]);
+      expect(result).toEqual([
+        SymbolKind.Class,
+        SymbolKind.Interface,
+        SymbolKind.Function,
+      ]);
     });
 
     it("should throw error for invalid kind in array", () => {
@@ -76,7 +86,11 @@ describe("parseSymbolKind", () => {
 
     it("should parse JSON array with mixed case", () => {
       const result = parseSymbolKind('["class", "INTERFACE", "Function"]');
-      expect(result).toEqual([SymbolKind.Class, SymbolKind.Interface, SymbolKind.Function]);
+      expect(result).toEqual([
+        SymbolKind.Class,
+        SymbolKind.Interface,
+        SymbolKind.Function,
+      ]);
     });
 
     it("should treat non-JSON string as single value and throw error", () => {

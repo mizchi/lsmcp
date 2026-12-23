@@ -804,7 +804,7 @@ function extractLibraryName(uri: string): string {
   const match = uri.match(/node_modules[/\\](@[^/\\]+[/\\][^/\\]+|[^/\\]+)/);
   if (match) {
     // Normalize the library name to use forward slashes
-    return match[1].replace(/\\/g, '/');
+    return match[1].replace(/\\/g, "/");
   }
   return "unknown";
 }
