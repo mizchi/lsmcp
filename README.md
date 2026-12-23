@@ -15,7 +15,7 @@ See [examples/](examples/) for working examples of each supported language confi
 
 ## Requirements
 
-- Node.js 22.0.0 or higher (required for built-in SQLite support)
+- Node.js 24.0.0 or higher (required for built-in SQLite support)
 
 ## Quick Start
 

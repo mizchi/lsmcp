@@ -15,7 +15,7 @@ Thank you for your interest in contributing to lsmcp! This document provides gui
 
 ### Prerequisites
 
-- Node.js 22+
+- Node.js 24+
 - pnpm 9.15.0+
 - Git
 
@@ -108,7 +108,7 @@ export const myLanguageAdapter: LspClientConfig = {
 
 **Prerequisites:**
 
-- Node.js 22+
+- Node.js 24+
 
 **Installation:**
 
