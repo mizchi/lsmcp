@@ -41,6 +41,9 @@ export const typescriptAdapter: Preset = {
       includeCompletionsForModuleExports: true,
       includeCompletionsWithInsertText: true,
     },
+    // The syntax server answers until the project is loaded, but knows the open
+    // files only, so references in other files would be missing
+    tsserver: { useSyntaxServer: "never" },
   },
   serverCharacteristics: { readinessCheckTimeout: 1000 },
 
