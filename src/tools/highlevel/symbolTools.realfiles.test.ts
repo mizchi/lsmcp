@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll } from "vite-plus/test";
 import { mkdirSync, writeFileSync, rmSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { getFilesRecursively, getSymbolsOverviewTool } from "./symbolTools.ts";
@@ -7,7 +7,7 @@ import {
   indexFiles,
   querySymbols as queryIndexSymbols,
 } from "@internal/code-indexer";
-import { vi } from "vitest";
+import { vi } from "vite-plus/test";
 
 // Test fixture directory
 const TEST_DIR = "test-symbols-overview-fixtures";

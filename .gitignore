@@ -64,6 +64,9 @@ jspm_packages/
 # Snowpack dependency directory (https://snowpack.dev/)
 web_modules/
 
+# Node compile cache. As root, pnpm points TMPDIR here while it runs `prepare`
+node-compile-cache/
+
 # TypeScript cache
 *.tsbuildinfo
 

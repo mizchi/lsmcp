@@ -17,13 +17,19 @@
       "@internal/types/*": ["./packages/types/src/*"]
     },
     "lib": ["esnext", "dom"],
-    "types": ["vitest/importMeta"],
+    "types": ["node", "vite-plus/test/importMeta"],
     "strict": true,
     "noImplicitAny": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true
   },
-  "include": ["src/**/*", "tests/**/*", "packages/**/*"],
+  "include": [
+    "src/**/*",
+    "tests/**/*",
+    "packages/**/*",
+    "scripts/**/*",
+    "vite.config.ts"
+  ],
   "exclude": [
     "tests/fixtures/**/*",
     "tests/languages/fixtures/**/*",

@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vite-plus/test";
 import { join } from "path";
 import { pyrightAdapter } from "../../../src/presets/pyright.ts";
 import { testLspConnection } from "../testHelpers.ts";

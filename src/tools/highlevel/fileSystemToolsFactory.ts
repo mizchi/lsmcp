@@ -30,7 +30,7 @@ export function createListDirTool(
     description:
       "Lists all non-gitignored files and directories in the given directory (optionally with recursion). Returns a JSON object with the names of directories and files within the given directory.",
     schema: listDirSchema,
-    execute: async ({ relativePath, recursive, maxAnswerChars = 200000 }) => {
+    execute: async ({ relativePath, recursive, maxAnswerChars }) => {
       try {
         const rootPath = process.cwd();
         const absolutePath = join(rootPath, relativePath);

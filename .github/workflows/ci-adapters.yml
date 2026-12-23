@@ -17,10 +17,10 @@ jobs:
       - name: Install pnpm
         uses: pnpm/action-setup@v6
 
-      - name: Use Node.js 22
+      - name: Use Node.js 24
         uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
           cache: "pnpm"
 
       - name: Setup .NET
@@ -41,7 +41,7 @@ jobs:
         run: pnpm build
 
       - name: Run F# language tests
-        run: pnpm vitest run tests/languages/language-tests/fsharp.test.ts
+        run: pnpm exec vp test run tests/languages/language-tests/fsharp.test.ts
         env:
           CI: true
           TEST_FSHARP: true
@@ -56,10 +56,10 @@ jobs:
       - name: Install pnpm
         uses: pnpm/action-setup@v6
 
-      - name: Use Node.js 22
+      - name: Use Node.js 24
         uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
           cache: "pnpm"
 
       - name: Setup Rust
@@ -84,7 +84,7 @@ jobs:
           cargo check || true
 
       - name: Run Rust language tests
-        run: pnpm vitest run tests/languages/language-tests/rust.test.ts
+        run: pnpm exec vp test run tests/languages/language-tests/rust.test.ts
         env:
           CI: true
           TEST_RUST: true
@@ -99,10 +99,10 @@ jobs:
       - name: Install pnpm
         uses: pnpm/action-setup@v6
 
-      - name: Use Node.js 22
+      - name: Use Node.js 24
         uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
           cache: "pnpm"
 
       - name: Install Node.js dependencies
@@ -117,7 +117,7 @@ jobs:
         run: pnpm build
 
       - name: Run tsgo language tests
-        run: pnpm vitest run tests/languages/language-tests/tsgo.test.ts
+        run: pnpm exec vp test run tests/languages/language-tests/tsgo.test.ts
         env:
           CI: true
           TEST_TSGO: true
@@ -132,10 +132,10 @@ jobs:
       - name: Install pnpm
         uses: pnpm/action-setup@v6
 
-      - name: Use Node.js 22
+      - name: Use Node.js 24
         uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
           cache: "pnpm"
 
       - name: Setup Python
@@ -166,7 +166,7 @@ jobs:
           uv sync
 
       - name: Run Python language tests
-        run: pnpm vitest run tests/languages/language-tests/python.test.ts
+        run: pnpm exec vp test run tests/languages/language-tests/python.test.ts
         env:
           CI: true
           TEST_PYTHON: true
@@ -181,10 +181,10 @@ jobs:
       - name: Install pnpm
         uses: pnpm/action-setup@v6
 
-      - name: Use Node.js 22
+      - name: Use Node.js 24
         uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
           cache: "pnpm"
 
       - name: Install MoonBit
@@ -207,7 +207,7 @@ jobs:
         run: pnpm build
 
       - name: Run MoonBit language tests
-        run: pnpm vitest run tests/languages/language-tests/moonbit.test.ts
+        run: pnpm exec vp test run tests/languages/language-tests/moonbit.test.ts
         env:
           CI: true
           TEST_MOONBIT: true
@@ -222,10 +222,10 @@ jobs:
       - name: Install pnpm
         uses: pnpm/action-setup@v6
 
-      - name: Use Node.js 22
+      - name: Use Node.js 24
         uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
           cache: "pnpm"
 
       - name: Setup Haskell
@@ -259,7 +259,7 @@ jobs:
         run: pnpm build
 
       - name: Run Haskell language tests
-        run: pnpm vitest run tests/languages/language-tests/haskell.test.ts
+        run: pnpm exec vp test run tests/languages/language-tests/haskell.test.ts
         env:
           CI: true
           TEST_HASKELL: true
@@ -274,10 +274,10 @@ jobs:
       - name: Install pnpm
         uses: pnpm/action-setup@v6
 
-      - name: Use Node.js 22
+      - name: Use Node.js 24
         uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
           cache: "pnpm"
 
       - name: Cache opam
@@ -318,7 +318,7 @@ jobs:
       - name: Run OCaml language tests
         run: |
           eval $(opam env)
-          pnpm vitest run tests/languages/language-tests/ocaml.test.ts
+          pnpm exec vp test run tests/languages/language-tests/ocaml.test.ts
         env:
           CI: true
           TEST_OCAML: true

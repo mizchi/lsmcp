@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import type { LSPClient } from "@internal/lsp-client";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";

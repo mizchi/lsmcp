@@ -23,7 +23,10 @@ import {
   getFileGitHash,
   getUntrackedFilesAsync,
 } from "../utils/gitUtils.ts";
-import { ContentHashDiffChecker, type FileDiffChecker } from "./fileDiffDetector.ts";
+import {
+  ContentHashDiffChecker,
+  type FileDiffChecker,
+} from "./fileDiffDetector.ts";
 import { shouldExcludeSymbol, type IndexConfig } from "../config/config.ts";
 import { debugLogWithPrefix } from "../../../../src/utils/debugLog.ts";
 
@@ -63,11 +66,11 @@ export class SymbolIndex extends EventEmitter {
     try {
       // Read file content first (we need it for content hash)
       const content = await this.fileSystem.readFile(absolutePath);
-      
+
       // Use diff checker to determine if file needs reindexing
       const existingFile = this.fileIndex.get(uri);
       const diffResult = this.diffChecker.checkFile(content, existingFile);
-      
+
       if (!diffResult.hasChanged) {
         // Content hasn't changed, skip reindexing
         this.emit("fileIndexed", {
@@ -78,7 +81,7 @@ export class SymbolIndex extends EventEmitter {
         } as IndexEvent);
         return;
       }
-      
+
       const contentHash = diffResult.contentHash;
 
       // Try cache
@@ -145,20 +148,19 @@ export class SymbolIndex extends EventEmitter {
    */
   async initialize(): Promise<void> {
     // Use synchronous config loader
-    const { loadIndexConfig: loadConfig } = await import(
-      "../config/configLoader.ts"
-    );
+    const { loadIndexConfig: loadConfig } =
+      await import("../config/configLoader.ts");
     this.config = loadConfig(this.rootPath);
     debugLogWithPrefix(
       "SymbolIndex",
       "Loaded config:",
       this.config?.symbolFilter,
     );
-    
+
     // Try to load existing index from cache
     await this.loadIndexFromCache();
   }
-  
+
   /**
    * Load existing index from cache
    */
@@ -166,21 +168,21 @@ export class SymbolIndex extends EventEmitter {
     if (!this.cache) {
       return;
     }
-    
+
     try {
       // Get all cached files
       const cachedFiles = await (this.cache as any).getAllFiles?.();
-      
+
       if (!cachedFiles || cachedFiles.length === 0) {
         debugLogWithPrefix("SymbolIndex", "No cached files found");
         return;
       }
-      
+
       debugLogWithPrefix(
-        "SymbolIndex", 
-        `Loading ${cachedFiles.length} files from cache`
+        "SymbolIndex",
+        `Loading ${cachedFiles.length} files from cache`,
       );
-      
+
       // Load symbols for each cached file
       for (const filePath of cachedFiles) {
         const cachedSymbols = await this.cache.get(filePath);
@@ -190,16 +192,16 @@ export class SymbolIndex extends EventEmitter {
           this.storeSymbols(uri, cachedSymbols, undefined, undefined);
         }
       }
-      
+
       this.updateStats();
       debugLogWithPrefix(
         "SymbolIndex",
-        `Loaded ${this.stats.totalFiles} files, ${this.stats.totalSymbols} symbols from cache`
+        `Loaded ${this.stats.totalFiles} files, ${this.stats.totalSymbols} symbols from cache`,
       );
     } catch (error) {
       debugLogWithPrefix(
         "SymbolIndex",
-        `Failed to load from cache: ${error instanceof Error ? error.message : String(error)}`
+        `Failed to load from cache: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
   }

@@ -68,9 +68,8 @@ export async function runLanguageServerWithConfig(
         }
       : undefined;
 
-    const { createAndInitializeLSPClient } = await import(
-      "@internal/lsp-client"
-    );
+    const { createAndInitializeLSPClient } =
+      await import("@internal/lsp-client");
     const { lspProcess, lspClient, found } = await spawnFirstWorking(
       adapterCandidates(
         {
@@ -95,9 +94,8 @@ export async function runLanguageServerWithConfig(
     );
 
     // Create file system API using Node.js implementation
-    const { NodeFileSystemApi } = await import(
-      "./infrastructure/NodeFileSystemApi.ts"
-    );
+    const { NodeFileSystemApi } =
+      await import("./infrastructure/NodeFileSystemApi.ts");
     const fileSystemApi = new NodeFileSystemApi();
 
     // Create MCP context
@@ -109,9 +107,8 @@ export async function runLanguageServerWithConfig(
     };
 
     // Start MCP server
-    const { createMcpServerManager } = await import(
-      "./utils/mcpServerHelpers.ts"
-    );
+    const { createMcpServerManager } =
+      await import("./utils/mcpServerHelpers.ts");
     const server = createMcpServerManager({
       name: `lsmcp (${config.name})`,
       version: "0.1.0",
@@ -252,9 +249,8 @@ export async function runLanguageServer(
         }
       : undefined;
 
-    const { createAndInitializeLSPClient } = await import(
-      "@internal/lsp-client"
-    );
+    const { createAndInitializeLSPClient } =
+      await import("@internal/lsp-client");
     const { lspProcess, lspClient } = await spawnFirstWorking(
       candidates,
       { cwd: projectRoot, env: { ...process.env, ...customEnv } },
@@ -275,9 +271,8 @@ export async function runLanguageServer(
     );
 
     // Create file system API using Node.js implementation
-    const { NodeFileSystemApi } = await import(
-      "./infrastructure/NodeFileSystemApi.ts"
-    );
+    const { NodeFileSystemApi } =
+      await import("./infrastructure/NodeFileSystemApi.ts");
     const fileSystemApi = new NodeFileSystemApi();
 
     // Create MCP context
@@ -288,9 +283,8 @@ export async function runLanguageServer(
     };
 
     // Start MCP server
-    const { createMcpServerManager } = await import(
-      "./utils/mcpServerHelpers.ts"
-    );
+    const { createMcpServerManager } =
+      await import("./utils/mcpServerHelpers.ts");
     const server = createMcpServerManager({
       name: `lsmcp (${language})`,
       version: "0.1.0",
@@ -384,9 +378,8 @@ export async function runCustomLspServer(
     });
 
     // Create and initialize LSP client
-    const { createAndInitializeLSPClient } = await import(
-      "@internal/lsp-client"
-    );
+    const { createAndInitializeLSPClient } =
+      await import("@internal/lsp-client");
     const lspClient = await createAndInitializeLSPClient(
       projectRoot,
       lspProcess,
@@ -396,9 +389,8 @@ export async function runCustomLspServer(
     );
 
     // Create file system API using Node.js implementation
-    const { NodeFileSystemApi } = await import(
-      "./infrastructure/NodeFileSystemApi.ts"
-    );
+    const { NodeFileSystemApi } =
+      await import("./infrastructure/NodeFileSystemApi.ts");
     const fileSystemApi = new NodeFileSystemApi();
 
     // Create MCP context
@@ -409,9 +401,8 @@ export async function runCustomLspServer(
     };
 
     // Start MCP server
-    const { createMcpServerManager } = await import(
-      "./utils/mcpServerHelpers.ts"
-    );
+    const { createMcpServerManager } =
+      await import("./utils/mcpServerHelpers.ts");
     const server = createMcpServerManager({
       name: `lsmcp (custom)`,
       version: "0.1.0",

@@ -12,11 +12,8 @@ lsmcp (Language Service Protocol MCP) is a unified Model Context Protocol server
 - **Language**: TypeScript (ES modules)
 - **Runtime**: Node.js
 - **Package Manager**: pnpm (9.15.0)
-- **Build Tool**: tsdown (Rolldown-based bundler)
+- **Toolchain**: vite-plus (build, test, lint, format, type check)
 - **Testing**: Vitest (unit, integration, language tests)
-- **Linting**: oxlint
-- **Type Checking**: tsgo (TypeScript Go-based checker)
-- **Formatting**: Biome
 - **Core Dependencies**:
   - @modelcontextprotocol/sdk - MCP implementation
   - vscode-languageserver-protocol - LSP client implementation

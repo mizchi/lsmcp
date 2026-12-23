@@ -62,5 +62,4 @@ updated: 2025-08-16T16:23:18.179Z
 ## Configuration Files
 - `.lsmcp/config.json` - LSP/MCP configuration
 - `tsconfig.json` - TypeScript configuration
-- `biome.json` - Formatter configuration
-- `vitest.config.ts` - Test configuration
+- `vite.config.ts` - Build, test, lint and format configuration (Vite+)

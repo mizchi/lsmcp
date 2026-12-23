@@ -15,7 +15,7 @@ function readFileWithMetadata(root: string, filePath: string) {
     const fileContent = readFileSync(absolutePath, "utf-8");
     const fileUri = pathToFileURL(absolutePath).toString();
     return { fileContent, fileUri, absolutePath };
-  } catch (error) {
+  } catch {
     throw new Error(`File not found: ${filePath}`);
   }
 }
@@ -222,7 +222,7 @@ async function getDefinitionsWithLSP(
       try {
         defContent = readFileSync(defPath, "utf-8");
         defLines = defContent.split("\n");
-      } catch (e) {
+      } catch {
         // Skip if file cannot be read
         continue;
       }
@@ -299,7 +299,7 @@ async function getDefinitionsWithLSP(
             }
             preview = previewLines.join("\n");
           }
-        } catch (e) {
+        } catch {
           // Fallback to context-based preview if document symbols fails
           const previewLines: string[] = [];
           for (
@@ -367,12 +367,10 @@ export function createDefinitionsTool(
       if (result.isOk()) {
         const messages = [result.value.message];
 
-        if (result.value.definitions.length > 0) {
-          for (const def of result.value.definitions) {
-            messages.push(
-              `\n${def.relativePath}:${def.line}:${def.column} - ${def.symbolName}\n${def.preview}`,
-            );
-          }
+        for (const def of result.value.definitions) {
+          messages.push(
+            `\n${def.relativePath}:${def.line}:${def.column} - ${def.symbolName}\n${def.preview}`,
+          );
         }
 
         return messages.join("\n\n");

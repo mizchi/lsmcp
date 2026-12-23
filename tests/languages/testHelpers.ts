@@ -127,9 +127,8 @@ export async function testLspConnection(
 let testClient: any = null;
 
 export async function setupLSPForTest(root: string): Promise<any> {
-  const { typescriptAdapter } = await import(
-    "../../src/presets/typescript-language-server.ts"
-  );
+  const { typescriptAdapter } =
+    await import("../../src/presets/typescript-language-server.ts");
   const { command, args } = resolveAdapterCommand(typescriptAdapter, root);
 
   const lspProcess = spawn(command, args, {

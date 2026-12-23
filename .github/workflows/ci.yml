@@ -12,7 +12,7 @@ jobs:
     
     strategy:
       matrix:
-        node-version: [22.x]
+        node-version: [24.x]
     
     steps:
       - uses: actions/checkout@v7
@@ -32,14 +32,8 @@ jobs:
       - name: Build
         run: pnpm build
       
-      - name: Type check
-        run: pnpm typecheck
-      
-      - name: Lint
-        run: pnpm lint
-      
-      - name: Format check
-        run: pnpm format:check
+      - name: Format, lint and type check
+        run: pnpm check
       
       - name: Unit tests
         run: pnpm test:unit

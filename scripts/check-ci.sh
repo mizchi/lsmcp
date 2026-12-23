@@ -44,14 +44,8 @@ echo -e "\n🏗️ Running CI checks..."
 # Build
 run_check "Build" "pnpm build"
 
-# Type check
-run_check "Type check" "pnpm typecheck"
-
-# Lint
-run_check "Lint" "pnpm lint"
-
-# Format check
-run_check "Format check" "pnpm format:check"
+# Format, lint and type check
+run_check "Format, lint and type check" "pnpm check"
 
 # Unit tests
 run_check "Unit tests" "pnpm test:unit"

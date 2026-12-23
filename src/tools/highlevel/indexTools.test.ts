@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vite-plus/test";
 import { pathToFileURL } from "url";
 import { resolve } from "path";
 import * as IndexerAdapter from "@internal/code-indexer";

@@ -34,7 +34,7 @@ const indexInstances = new Map<string, SymbolIndex>();
  */
 export function getOrCreateIndex(
   rootPath: string,
-  context?: IndexerDeps | any,
+  context?: any,
 ): SymbolIndex | null {
   // Check if we have an existing index
   let index = indexInstances.get(rootPath);

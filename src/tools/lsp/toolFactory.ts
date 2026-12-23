@@ -83,8 +83,10 @@ export function createTool<TSchema extends ZodType, TSuccess>(
 /**
  * Specialized factory for LSP-based tools
  */
-export interface CreateLSPToolOptions<TSchema extends ZodType, TSuccess>
-  extends Omit<CreateToolOptions<TSchema, TSuccess>, "formatError"> {
+export interface CreateLSPToolOptions<
+  TSchema extends ZodType,
+  TSuccess,
+> extends Omit<CreateToolOptions<TSchema, TSuccess>, "formatError"> {
   /** Language ID for error context */
   language?: string;
 }

@@ -1,4 +1,4 @@
-import { beforeAll } from "vitest";
+import { beforeAll } from "vite-plus/test";
 import { findNodeModulesBin } from "../src/features/ts/utils/findNodeModulesBin.js";
 
 // Set up environment variables for all tests

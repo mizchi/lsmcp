@@ -1,5 +1,5 @@
 import { EventEmitter } from "events";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { DiagnosticsManager } from "./diagnostics.ts";
 
 describe("DiagnosticsManager", () => {

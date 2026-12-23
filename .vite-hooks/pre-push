@@ -1,0 +1,2 @@
+# Integration tests run in CI only
+pnpm test:unit

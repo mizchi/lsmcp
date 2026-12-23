@@ -253,8 +253,7 @@ export interface DidOpenTextDocumentParams {
   textDocument: TextDocumentItem;
 }
 
-export interface VersionedTextDocumentIdentifier
-  extends TextDocumentIdentifier {
+export interface VersionedTextDocumentIdentifier extends TextDocumentIdentifier {
   version: integer;
 }
 

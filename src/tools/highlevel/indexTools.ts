@@ -280,7 +280,7 @@ ${SYMBOL_KIND_NAMES.join(", ")}
 Examples:
   • Single kind: "Class" or "class" or "CLASS"
   • Multiple kinds: ["Class", "Interface", "Function"]
-  • JSON string: "[\"Class\", \"Interface\"]"
+  • JSON string: '["Class", "Interface"]'
   • Empty/undefined: Search all symbol kinds`;
       }
     }

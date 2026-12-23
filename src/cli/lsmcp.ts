@@ -248,9 +248,8 @@ async function mainWithConfigLoader() {
       lspSources.configFile = configPath;
     } else if (!hasConfigFile && !hasExplicitConfig && !values.files) {
       // Auto-detect environment
-      const { detectEnvironment, formatEnvironmentGuide } = await import(
-        "../utils/environmentDetector.ts"
-      );
+      const { detectEnvironment, formatEnvironmentGuide } =
+        await import("../utils/environmentDetector.ts");
       const detected = detectEnvironment(process.cwd());
 
       if (detected) {
@@ -435,15 +434,13 @@ async function listTools(presetName?: string, disableList?: string) {
     if (presetName && config) {
       // Try to get capabilities for the preset
       try {
-        const { getCapabilitiesForPreset } = await import(
-          "../utils/capabilityChecker.ts"
-        );
+        const { getCapabilitiesForPreset } =
+          await import("../utils/capabilityChecker.ts");
         const capabilities = await getCapabilitiesForPreset(config);
 
         if (capabilities) {
-          const { filterToolsByCapabilities } = await import(
-            "../utils/toolFilters.ts"
-          );
+          const { filterToolsByCapabilities } =
+            await import("../utils/toolFilters.ts");
           const beforeCount = filteredTools.length;
           filteredTools = filterToolsByCapabilities(
             filteredTools,

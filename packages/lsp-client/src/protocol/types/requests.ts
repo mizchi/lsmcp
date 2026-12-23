@@ -28,8 +28,7 @@ export interface TextDocumentItem {
   text: string;
 }
 
-export interface VersionedTextDocumentIdentifier
-  extends TextDocumentIdentifier {
+export interface VersionedTextDocumentIdentifier extends TextDocumentIdentifier {
   version: integer;
 }
 

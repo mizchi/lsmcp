@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { applyTextEdits } from "./textEdits.ts";
 
 function edit(start: number, end: number, newText: string) {

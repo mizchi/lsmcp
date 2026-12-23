@@ -146,7 +146,7 @@ This ensures consistency and makes the project accessible to the global develope
 
 - pnpm: Package manager
 - typescript: Core language
-- tsdown: Rolldown-based bundler
+- vite-plus (`vp`): Build (tsdown), test (Vitest), lint (Oxlint), format (Oxfmt) and type check. Configured in `vite.config.ts`
 - @modelcontextprotocol/sdk: MCP implementation
 - vscode-languageserver-protocol: LSP client implementation
 
@@ -175,7 +175,8 @@ When working with this project:
 - Always run `pnpm build` before integration tests
 - Use `rg` (ripgrep) instead of `grep` for searching code
 - Run `pnpm test` to ensure all tests pass before committing
-- Use `pnpm lint` and `pnpm typecheck` to check code quality
+- Use `pnpm check` to check format, lint and types (`pnpm check:fix` to fix)
+- Import test APIs from `vite-plus/test`, not `vitest`
 - TypeScript LSP doesn't return Variable/Constant symbol kinds for module-level declarations (they appear as Properties)
 - When Variables/Constants show 0 in project overview, check if they're filtered by config
 - Use `includeBody: true` in get_definitions to get full code implementation
@@ -192,6 +193,6 @@ When working with this project:
 
 - `pnpm build` - Build the project
 - `pnpm test` - Run all tests
-- `pnpm lint` - Run linter
-- `pnpm typecheck` - Type check with tsgo
-- `pnpm format` - Format code with Biome
+- `pnpm check` - Check format, lint and types
+- `pnpm check:fix` - Format and apply lint fixes
+- `pnpm lint`, `pnpm typecheck`, `pnpm format` - Run one of the checks alone

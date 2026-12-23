@@ -11,7 +11,7 @@ import {
 import { tmpdir } from "os";
 import { join } from "path";
 import { pathToFileURL } from "url";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { createLSPClient } from "./client.ts";
 
 let dir: string;

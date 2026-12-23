@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { ChildProcess, spawn } from "child_process";
 import { createDefinitionsTool } from "../../../../src/tools/lsp/definitions.ts";
 import type { LSPClient } from "@internal/lsp-client";

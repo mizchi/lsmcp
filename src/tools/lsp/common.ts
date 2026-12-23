@@ -107,7 +107,7 @@ function readFileWithUri(
     // pathToFileURL handles Windows paths correctly when given absolute paths
     const uri = pathToFileURL(absolutePath).toString();
     return { content, uri, absolutePath };
-  } catch (error) {
+  } catch {
     throw new Error(`File not found: ${relativePath}`);
   }
 }

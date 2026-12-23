@@ -1,4 +1,4 @@
-#!/usr/bin/env npx tsx
+#!/usr/bin/env vpx
 /**
  * Test diagnostics for all example projects
  */
@@ -50,7 +50,8 @@ const LANGUAGE_CONFIGS: Record<string, LanguageConfig> = {
     testFiles: ["src/test/test_diagnostics.mbt"],
     lspCommand: "moon-lsp",
     checkCommand: "moon-lsp --version",
-    installHint: "Install the MoonBit toolchain: https://www.moonbitlang.com/download",
+    installHint:
+      "Install the MoonBit toolchain: https://www.moonbitlang.com/download",
     preTestCommand: "moon check --deny-warn || true", // Initialize project before testing
   },
   "fsharp-project": {
@@ -101,7 +102,7 @@ async function testProjectDiagnostics(
     if (config.preTestCommand) {
       try {
         execSync(config.preTestCommand, { cwd: projectPath, stdio: "ignore" });
-      } catch (e) {
+      } catch {
         // Ignore errors from pre-test command (might be expected to fail)
       }
     }
@@ -168,7 +169,9 @@ async function testProjectDiagnostics(
           console.log(`     ... and more`);
         }
       } catch (error) {
-        console.error(`  ❌ Error testing ${testFile}: ${error.message}`);
+        console.error(
+          `  ❌ Error testing ${testFile}: ${error instanceof Error ? error.message : String(error)}`,
+        );
         throw error;
       }
     }
@@ -189,7 +192,7 @@ async function testProjectDiagnostics(
       success: false,
       errors: 0,
       warnings: 0,
-      message: error.message,
+      message: error instanceof Error ? error.message : String(error),
     };
   }
 }

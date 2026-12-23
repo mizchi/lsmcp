@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { join } from "path";
 import { typescriptAdapter } from "../../../src/presets/typescript-language-server.ts";
 import { testLspConnection } from "../testHelpers.ts";

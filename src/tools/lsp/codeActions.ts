@@ -30,7 +30,7 @@ const schemaShape = {
 
 const schema = z.object(schemaShape);
 
-function getCodeActionKindName(kind?: string | CodeActionKind): string {
+function getCodeActionKindName(kind?: string): string {
   if (!kind) return "General";
 
   // Handle common code action kinds

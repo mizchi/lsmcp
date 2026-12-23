@@ -237,7 +237,7 @@ async function performRenameAtPosition(
       if (file !== path.resolve(request.root, request.relativePath)) {
         try {
           client.closeDocument(`file://${file}`);
-        } catch (e) {
+        } catch {
           // Ignore close errors
         }
       }
@@ -261,7 +261,7 @@ async function applyWorkspaceEdit(
 
   // Collect all file contents before applying changes
   if (workspaceEdit.changes) {
-    for (const [uri, _edits] of Object.entries(workspaceEdit.changes)) {
+    for (const uri of Object.keys(workspaceEdit.changes)) {
       if (!uri) continue;
       const filePath = uri.replace("file://", "");
       const content = readFileSync(filePath, "utf-8");

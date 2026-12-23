@@ -1,7 +1,0 @@
-#!/bin/sh
-
-# Run unit tests only in pre-push (fast tests)
-echo "Running unit tests..."
-pnpm test:unit
-
-# Integration tests run in CI only

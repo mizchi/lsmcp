@@ -24,9 +24,8 @@ When I need to refactor TypeScript code in this project, follow these steps:
 
 ## 3. Verify Changes
 After refactoring:
-1. Run `pnpm typecheck` to ensure no TypeScript errors
-2. Run `pnpm lint` to check code style
-3. Run `pnpm test` to verify functionality
+1. Run `pnpm check` to check format, lint and types
+2. Run `pnpm test` to verify functionality
 4. Use `mcp__typescript__get_diagnostics` to check for issues
 
 ## 4. Common Refactoring Patterns

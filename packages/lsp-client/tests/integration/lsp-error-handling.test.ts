@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { ChildProcess, spawn } from "child_process";
 import { createHoverTool } from "../../../../src/tools/lsp/hover.ts";
 import { createReferencesTool } from "../../../../src/tools/lsp/references.ts";
@@ -260,9 +260,8 @@ console.log(message);`;
       ).rejects.toThrow(/LSP.*not.*started|not initialized/);
 
       // Re-initialize for other tests
-      const { createLSPClient: createLSP } = await import(
-        "@internal/lsp-client"
-      );
+      const { createLSPClient: createLSP } =
+        await import("@internal/lsp-client");
       lspClient = createLSP({
         process: lspProcess,
         rootPath: __dirname,

@@ -15,7 +15,7 @@ Thank you for your interest in contributing to lsmcp! This document provides gui
 
 ### Prerequisites
 
-- Node.js 22+
+- Node.js 24+
 - pnpm 9.15.0+
 - Git
 
@@ -43,9 +43,8 @@ pnpm build         # Build the project
 pnpm test          # Run all tests
 pnpm test:unit     # Run unit tests only
 pnpm test:integration # Run integration tests only
-pnpm lint          # Run linter (oxlint)
-pnpm typecheck     # Type check with tsgo
-pnpm format        # Format code with Biome
+pnpm check         # Check format, lint and types (Vite+)
+pnpm check:fix     # Format and apply lint fixes
 ```
 
 ## Project Structure
@@ -109,7 +108,7 @@ export const myLanguageAdapter: LspClientConfig = {
 
 **Prerequisites:**
 
-- Node.js 22+
+- Node.js 24+
 
 **Installation:**
 
@@ -124,8 +123,8 @@ npm install -g @typescript/native-preview
 **Testing:**
 
 ```bash
-pnpm test tests/languages/language-tests/typescript.test.ts
-pnpm test tests/languages/language-tests/tsgo.test.ts
+pnpm exec vp test run tests/languages/language-tests/typescript.test.ts
+pnpm exec vp test run tests/languages/language-tests/tsgo.test.ts
 ```
 
 #### Rust
@@ -150,7 +149,7 @@ cd tests/languages/fixtures/rust
 cargo check
 
 # Run tests
-pnpm test tests/languages/language-tests/rust.test.ts
+pnpm exec vp test run tests/languages/language-tests/rust.test.ts
 ```
 
 #### Python
@@ -181,7 +180,7 @@ cd tests/languages/fixtures/python
 uv sync
 
 # Run tests
-pnpm test tests/languages/language-tests/python.test.ts
+pnpm exec vp test run tests/languages/language-tests/python.test.ts
 ```
 
 #### F#
@@ -203,7 +202,7 @@ dotnet tool install -g fsautocomplete
 **Testing:**
 
 ```bash
-pnpm test tests/languages/language-tests/fsharp.test.ts
+pnpm exec vp test run tests/languages/language-tests/fsharp.test.ts
 ```
 
 #### Go
@@ -225,7 +224,7 @@ go install golang.org/x/tools/gopls@latest
 **Testing:**
 
 ```bash
-pnpm test tests/languages/language-tests/go.test.ts
+pnpm exec vp test run tests/languages/language-tests/go.test.ts
 ```
 
 #### MoonBit
@@ -245,7 +244,7 @@ export PATH="$HOME/.moon/bin:$PATH"
 **Testing:**
 
 ```bash
-pnpm test tests/languages/language-tests/moonbit.test.ts
+pnpm exec vp test run tests/languages/language-tests/moonbit.test.ts
 ```
 
 ### CI Environment Variables
@@ -282,13 +281,13 @@ tests/
 pnpm test
 
 # Run specific test file
-pnpm test path/to/test.ts
+pnpm exec vp test run path/to/test.ts
 
 # Run with coverage
-pnpm test --coverage
+pnpm coverage
 
 # Run in watch mode
-pnpm test --watch
+pnpm test:watch
 ```
 
 ### Writing Tests
@@ -296,7 +295,7 @@ pnpm test --watch
 Tests use Vitest. Example:
 
 ```typescript
-import { describe, it, expect } from "vitest";
+import { describe, it, expect } from "vite-plus/test";
 
 describe("MyFeature", () => {
   it("should work correctly", () => {
@@ -321,7 +320,7 @@ describe("MyFeature", () => {
 - **NEVER** add comments unless explicitly requested
 - **NEVER** create documentation files unless requested
 - **ALWAYS** run `pnpm build` before integration tests
-- **ALWAYS** run `pnpm lint` and `pnpm typecheck` before committing
+- **ALWAYS** run `pnpm check` before committing
 - **USE** `rg` (ripgrep) instead of `grep` for searching
 
 ### Git Commit Messages
@@ -366,8 +365,7 @@ chore: update dependencies
    ```bash
    pnpm build
    pnpm test
-   pnpm lint
-   pnpm typecheck
+   pnpm check
    ```
 
 5. **Commit and Push**
@@ -386,9 +384,7 @@ chore: update dependencies
 ### PR Review Checklist
 
 - [ ] Tests pass (`pnpm test`)
-- [ ] Linting passes (`pnpm lint`)
-- [ ] Type checking passes (`pnpm typecheck`)
-- [ ] Code is formatted (`pnpm format`)
+- [ ] Format, lint and types pass (`pnpm check`)
 - [ ] Documentation is updated (if needed)
 - [ ] Commit messages follow conventions
 

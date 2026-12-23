@@ -86,7 +86,7 @@ async function getProjectFiles(
 
     if (useGitignore) {
       // Use gitaware-glob which automatically respects .gitignore
-      const filesGen = await gitawareGlob(pattern, {
+      const filesGen = gitawareGlob(pattern, {
         cwd: root,
       });
       files = [];

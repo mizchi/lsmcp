@@ -20,12 +20,8 @@ updated: 2025-08-16T16:22:59.010Z
 - `pnpm coverage` - Generate test coverage report
 
 ## Code Quality
-- `pnpm typecheck` - Type check with tsgo (fast TypeScript checker)
-- `pnpm typecheck:tsc` - Type check with native TypeScript compiler
-- `pnpm lint` - Run oxlint in quiet mode
-- `pnpm lint:refactor` - Run oxlint with detailed output
-- `pnpm format` - Format code with Biome
-- `pnpm format:check` - Check formatting without changing files
+- `pnpm check` - Check format, lint and types
+- `pnpm check:fix` - Format and apply lint fixes
 
 ## Rust-specific (for examples/rust-project)
 - `cargo build` - Build the Rust project

@@ -2,7 +2,7 @@
  * Tests for onboarding tools
  */
 
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach } from "vite-plus/test";
 import { rmSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import {

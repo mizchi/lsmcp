@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import path from "path";
 import fs from "fs/promises";
 import { randomBytes } from "crypto";
