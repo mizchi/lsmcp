@@ -9,9 +9,13 @@ import { errorLog } from "../../../../src/utils/debugLog.ts";
 
 /**
  * Load index configuration from .lsmcp/config.json
- * Returns IndexConfig with defaults merged
+ * Returns IndexConfig with defaults merged. `active` is the configuration the
+ * server was started with; its ignorePatterns apply when the file has none.
  */
-export function loadIndexConfig(rootPath: string): IndexConfig {
+export function loadIndexConfig(
+  rootPath: string,
+  active?: Pick<IndexConfig, "ignorePatterns">,
+): IndexConfig {
   const configPath = join(rootPath, ".lsmcp", "config.json");
 
   // Import default config
@@ -35,7 +39,11 @@ export function loadIndexConfig(rootPath: string): IndexConfig {
       excludePatterns: ["callback", "temp", "tmp", "_", "^[a-z]$"],
       includeOnlyTopLevel: false,
     },
-    ignorePatterns: ["**/node_modules/**", "**/dist/**", "**/.git/**"],
+    ignorePatterns: active?.ignorePatterns ?? [
+      "**/node_modules/**",
+      "**/dist/**",
+      "**/.git/**",
+    ],
   };
 
   if (!existsSync(configPath)) {

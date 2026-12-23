@@ -171,7 +171,7 @@ export const getProjectOverviewTool: McpToolDef<
             "**/*.mts",
           ];
 
-          const config = loadIndexConfig(rootPath);
+          const config = loadIndexConfig(rootPath, context?.config);
           const files: string[] = [];
           for (const pattern of patterns) {
             for await (const file of glob(pattern, { cwd: rootPath })) {

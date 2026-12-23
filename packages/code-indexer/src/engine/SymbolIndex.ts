@@ -49,6 +49,7 @@ export class SymbolIndex extends EventEmitter {
     private symbolProvider: SymbolProvider,
     private fileSystem: Pick<FileSystemApi, "readFile" | "exists">,
     private cache?: SymbolCache,
+    private activeConfig?: Pick<IndexConfig, "ignorePatterns">,
   ) {
     super();
   }
@@ -113,7 +114,7 @@ export class SymbolIndex extends EventEmitter {
    * Initialize index with configuration
    */
   async initialize(): Promise<void> {
-    this.config = loadIndexConfig(this.rootPath);
+    this.config = loadIndexConfig(this.rootPath, this.activeConfig);
     debugLogWithPrefix(
       "SymbolIndex",
       "Loaded config:",

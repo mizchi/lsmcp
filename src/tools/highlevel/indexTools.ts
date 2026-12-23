@@ -122,7 +122,7 @@ export const searchSymbolsTool: McpToolDef<typeof searchSymbolSchema> = {
 
       // Determine pattern for initial indexing
       let pattern: string;
-      const config = loadIndexConfig(rootPath);
+      const config = loadIndexConfig(rootPath, context?.config);
 
       // Priority: 1. files from config, 2. files from context, 3. preset defaults, 4. empty (no auto-indexing)
       if (config?.files && config.files.length > 0) {
