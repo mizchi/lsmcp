@@ -33,7 +33,11 @@ describe("edits outside the project root", () => {
       join(dir, "project/tsconfig.json"),
       JSON.stringify({ files: ["main.ts", "../other.ts"] }),
     );
-    setup = await setupLSPForTesting(join(dir, "project"), "typescript");
+    // Until the project is loaded, the server would otherwise look for references
+    // in the open file only
+    setup = await setupLSPForTesting(join(dir, "project"), "typescript", {
+      tsserver: { useSyntaxServer: "never" },
+    });
   });
 
   beforeEach(async () => {
