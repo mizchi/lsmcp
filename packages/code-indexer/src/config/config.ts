@@ -4,7 +4,7 @@
 
 import { SymbolKind } from "vscode-languageserver-types";
 
-export interface SymbolFilterConfig {
+interface SymbolFilterConfig {
   // Exclude specific symbol kinds
   excludeKinds?: string[];
   // Exclude symbols matching these patterns
@@ -30,7 +30,7 @@ export interface IndexConfig {
 /**
  * Convert string symbol kind names to SymbolKind enum values
  */
-export function parseSymbolKinds(kinds: string[]): SymbolKind[] {
+function parseSymbolKinds(kinds: string[]): SymbolKind[] {
   const kindMap: Record<string, SymbolKind> = {
     File: SymbolKind.File,
     Module: SymbolKind.Module,

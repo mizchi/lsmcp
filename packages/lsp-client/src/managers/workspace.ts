@@ -4,16 +4,12 @@
 
 import { realpath } from "fs/promises";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "path";
-import { fileURLToPath } from "url";
 import type { WorkspaceEdit } from "../protocol/types/index.ts";
 import type { ApplyWorkspaceEditResponse } from "../protocol/types/responses.ts";
 import type { IFileSystem } from "../interfaces.ts";
 import { applyTextEdits } from "../utils/textEdits.ts";
+import { toFilePath } from "../utils/uri.ts";
 import type { DocumentManager } from "./document-manager.ts";
-
-function toPath(uri: string): string {
-  return uri.startsWith("file://") ? fileURLToPath(uri) : uri;
-}
 
 /** `path` with symlinks resolved as far as it exists */
 async function resolveLinks(path: string): Promise<string> {
@@ -43,7 +39,7 @@ export async function findEditOutsideRoot(
     if (!uri.startsWith("file://")) {
       return uri;
     }
-    const fromRoot = relative(root, await resolveLinks(toPath(uri)));
+    const fromRoot = relative(root, await resolveLinks(toFilePath(uri)));
     if (
       fromRoot === ".." ||
       fromRoot.startsWith(`..${sep}`) ||
@@ -82,11 +78,11 @@ export async function applyWorkspaceEdit(
       }
       const currentContent =
         documentManager.getDocumentText(uri) ??
-        (await fileSystemApi.readFile(toPath(uri)));
+        (await fileSystemApi.readFile(toFilePath(uri)));
       newContents.push([uri, applyTextEdits(currentContent, edits)]);
     }
     for (const [uri, content] of newContents) {
-      await fileSystemApi.writeFile(toPath(uri), content);
+      await fileSystemApi.writeFile(toFilePath(uri), content);
       if (documentManager.isDocumentOpen(uri)) {
         documentManager.updateDocument(uri, content, sendNotification);
       }

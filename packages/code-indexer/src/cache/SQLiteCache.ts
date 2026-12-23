@@ -4,7 +4,7 @@
 
 import type { SymbolCache, IndexedSymbol } from "../engine/types.ts";
 import { SymbolCacheManager } from "./SymbolCacheManager.ts";
-import type { SymbolEntry } from "../symbolIndex.ts";
+import type { SymbolEntry } from "../symbolEntry.ts";
 import { relative, join } from "path";
 import { statSync } from "fs";
 import { pathToFileURL } from "url";

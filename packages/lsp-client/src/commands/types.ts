@@ -41,13 +41,6 @@ export interface LSPCommand<TParams, TResult> {
 }
 
 /**
- * Interface for sending LSP requests
- */
-export interface LSPRequestSender {
-  sendRequest<T>(method: string, params: unknown): Promise<T>;
-}
-
-/**
  * Common parameter types
  */
 export interface TextDocumentPositionParams {
@@ -124,7 +117,7 @@ export function locationLinkToLocation(link: LocationLink): Location {
 /**
  * Type guards
  */
-export function isLocationLink(obj: unknown): obj is LocationLink {
+function isLocationLink(obj: unknown): obj is LocationLink {
   return (
     typeof obj === "object" &&
     obj !== null &&

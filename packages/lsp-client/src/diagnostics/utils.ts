@@ -1,7 +1,7 @@
 import type { Diagnostic } from "@internal/types";
 import type { LSPClient } from "../protocol/types/index.ts";
 
-export interface DiagnosticWaitOptions {
+interface DiagnosticWaitOptions {
   timeout?: number;
   pollInterval?: number;
   maxPolls?: number;

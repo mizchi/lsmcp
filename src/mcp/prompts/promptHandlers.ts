@@ -15,7 +15,7 @@ const projectPath = z
   .optional()
   .describe("Project root path (defaults to current working directory)");
 
-export const lsmcpOnboardingPrompt = createPrompt({
+const lsmcpOnboardingPrompt = createPrompt({
   name: "lsmcp_onboarding",
   description: "Guide for setting up lsmcp symbol indexing in your project",
   argsShape: { projectPath },
@@ -26,7 +26,7 @@ export const lsmcpOnboardingPrompt = createPrompt({
     }),
 });
 
-export const analyzeCodePrompt = createPrompt({
+const analyzeCodePrompt = createPrompt({
   name: "analyze_code",
   description: "Systematic code analysis workflow using LSP integration",
   argsShape: {
@@ -73,7 +73,7 @@ Pass "root": "${root}" to every tool below. File paths are relative to it.
   },
 });
 
-export const symbolSearchGuidePrompt = createPrompt({
+const symbolSearchGuidePrompt = createPrompt({
   name: "symbol_search_guide",
   description: "Guide for symbol search and navigation in indexed codebases",
   argsShape: {},

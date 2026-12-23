@@ -3,7 +3,7 @@ import type { LSPClient } from "../protocol/types/index.ts";
 /**
  * Options for LSP operations
  */
-export interface LSPOperationOptions<T> {
+interface LSPOperationOptions<T> {
   /** LSP client instance to use */
   client: LSPClient;
 
@@ -25,9 +25,6 @@ export interface LSPOperationOptions<T> {
   /** The actual LSP operation to perform */
   operation: (client: LSPClient) => Promise<T>;
 
-  /** Error context for better error messages */
-  errorContext?: any;
-
   /** Override server characteristics for this operation */
   serverCharacteristics?: any;
 }
@@ -41,8 +38,7 @@ export interface LSPOperationOptions<T> {
  *   client: myLspClient,
  *   fileUri: "file:///path/to/file.ts",
  *   fileContent: content,
- *   operation: (client) => client.getHover(fileUri, position),
- *   errorContext: { filePath: "file.ts", operation: "hover" }
+ *   operation: (client) => client.getHover(fileUri, position)
  * });
  * ```
  */
@@ -52,9 +48,7 @@ export async function withLSPOperation<T>(
   const { client } = options;
 
   if (!client) {
-    throw new Error(
-      `LSP client not provided for language: ${options.errorContext?.language || "unknown"}`,
-    );
+    throw new Error("LSP client not provided");
   }
 
   // Default characteristics
@@ -85,98 +79,16 @@ export async function withLSPOperation<T>(
   }
 
   // Execute the operation with timeout
-  const operationPromise = operation(client);
-
-  // Add timeout wrapper
+  let timer: NodeJS.Timeout | undefined;
   const timeoutPromise = new Promise<never>((_, reject) => {
-    setTimeout(() => {
+    timer = setTimeout(() => {
       reject(new Error(`LSP operation timed out after ${timeout}ms`));
     }, timeout);
   });
 
-  return Promise.race([operationPromise, timeoutPromise]);
-}
-
-/**
- * Options for batch LSP operations
- */
-export interface BatchLSPOperationOptions<T> {
-  /** LSP client instance to use */
-  client: LSPClient;
-
-  /** List of file URIs and contents */
-  files: Array<{
-    fileUri: string;
-    fileContent: string;
-  }>;
-
-  /** Language ID for all files */
-  languageId?: string;
-
-  /** Wait time after opening all documents (ms) */
-  waitTime?: number;
-
-  /** The batch operation to perform */
-  operation: (client: LSPClient) => Promise<T>;
-
-  /** Error context */
-  errorContext?: any;
-}
-
-/**
- * Executes an LSP operation on multiple files
- *
- * @example
- * ```typescript
- * const diagnostics = await withBatchLSPOperation({
- *   client: myLspClient,
- *   files: fileList.map(f => ({ fileUri: f.uri, fileContent: f.content })),
- *   operation: async (client) => {
- *     const results = [];
- *     for (const file of fileList) {
- *       results.push(await client.getDiagnostics(file.uri));
- *     }
- *     return results;
- *   }
- * });
- * ```
- */
-export async function withBatchLSPOperation<T>(
-  options: BatchLSPOperationOptions<T>,
-): Promise<T> {
-  const { client } = options;
-
-  if (!client) {
-    throw new Error(
-      `LSP client not provided for language: ${options.errorContext?.language || "unknown"}`,
-    );
+  try {
+    return await Promise.race([operation(client), timeoutPromise]);
+  } finally {
+    clearTimeout(timer);
   }
-
-  // Default characteristics
-  const defaultCharacteristics = {
-    documentOpenDelay: 100,
-  };
-
-  const characteristics = defaultCharacteristics;
-
-  const {
-    files,
-    languageId,
-    waitTime = characteristics.documentOpenDelay,
-    operation,
-  } = options;
-
-  // Open all documents
-  const actualLanguageId = languageId || client.languageId || "plaintext";
-  for (const { fileUri, fileContent } of files) {
-    client.openDocument(fileUri, fileContent, actualLanguageId);
-  }
-
-  // Wait for LSP to process all documents
-  if (waitTime > 0) {
-    await new Promise<void>((resolve) => setTimeout(resolve, waitTime));
-  }
-
-  // Execute the operation
-  return operation(client);
 }

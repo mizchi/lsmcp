@@ -5,21 +5,20 @@
 import { readFile } from "fs/promises";
 import { resolve, dirname, join } from "path";
 import { pathToFileURL } from "url";
-import type { SymbolEntry } from "../symbolIndex.ts";
-import type { LSPClient } from "@internal/lsp-client";
+import type { SymbolEntry } from "../symbolEntry.ts";
 import { existsSync } from "fs";
 import { errorLog } from "../../../../src/utils/debugLog.ts";
 
 /**
  * Import information extracted from source file
  */
-export interface ImportInfo {
+interface ImportInfo {
   source: string; // e.g., "neverthrow"
   specifiers: ImportSpecifier[];
   isTypeOnly?: boolean;
 }
 
-export interface ImportSpecifier {
+interface ImportSpecifier {
   imported: string; // Name in the source module
   local: string; // Local alias (or same as imported if no alias)
   isDefault?: boolean;
@@ -29,7 +28,7 @@ export interface ImportSpecifier {
 /**
  * Resolution result for a symbol
  */
-export interface SymbolResolution {
+interface SymbolResolution {
   symbol: SymbolEntry;
   sourceModule: string;
   resolvedPath: string;
@@ -258,107 +257,6 @@ export function resolveModulePath(
   }
 
   return null;
-}
-
-/**
- * Resolve a symbol from imports in a file
- */
-export async function resolveSymbolFromImports(
-  symbolName: string,
-  filePath: string,
-  projectRoot: string,
-  client: LSPClient,
-): Promise<SymbolResolution | null> {
-  try {
-    const sourceCode = await readFile(filePath, "utf-8");
-    const imports = parseImports(sourceCode);
-
-    // Find the import that contains this symbol
-    for (const importInfo of imports) {
-      const specifier = importInfo.specifiers.find(
-        (spec) => spec.local === symbolName,
-      );
-
-      if (specifier) {
-        // Resolve the module path
-        const modulePath = resolveModulePath(
-          importInfo.source,
-          filePath,
-          projectRoot,
-        );
-
-        if (modulePath) {
-          // Get symbols from the resolved module
-          const moduleUri = pathToFileURL(modulePath).toString();
-          const documentSymbols = await client.getDocumentSymbols(moduleUri);
-
-          if (Array.isArray(documentSymbols)) {
-            // Find the exported symbol
-            const targetName = specifier.isDefault
-              ? "default"
-              : specifier.imported;
-            const symbol = findSymbolByName(documentSymbols, targetName);
-
-            if (symbol) {
-              return {
-                symbol: convertToSymbolEntry(symbol, moduleUri),
-                sourceModule: importInfo.source,
-                resolvedPath: modulePath,
-              };
-            }
-          }
-        }
-      }
-    }
-
-    return null;
-  } catch (error) {
-    errorLog(`Failed to resolve symbol ${symbolName} from ${filePath}:`, error);
-    return null;
-  }
-}
-
-/**
- * Find a symbol by name in document symbols
- */
-function findSymbolByName(symbols: any[], name: string): any {
-  for (const symbol of symbols) {
-    if (symbol.name === name) {
-      return symbol;
-    }
-
-    // Search in children recursively
-    if (symbol.children) {
-      const found = findSymbolByName(symbol.children, name);
-      if (found) return found;
-    }
-  }
-
-  return null;
-}
-
-/**
- * Convert LSP DocumentSymbol to SymbolEntry
- */
-function convertToSymbolEntry(symbol: any, uri: string): SymbolEntry {
-  const entry: SymbolEntry = {
-    name: symbol.name,
-    kind: symbol.kind,
-    location: {
-      uri,
-      range: symbol.range || symbol.location?.range,
-    },
-    detail: symbol.detail,
-    deprecated: symbol.deprecated,
-  };
-
-  if (symbol.children && symbol.children.length > 0) {
-    entry.children = symbol.children.map((child: any) =>
-      convertToSymbolEntry(child, uri),
-    );
-  }
-
-  return entry;
 }
 
 /**

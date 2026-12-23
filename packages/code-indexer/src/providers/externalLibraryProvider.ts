@@ -5,14 +5,28 @@
 
 import { join, relative } from "path";
 import { readFile, stat } from "fs/promises";
-import { errorLog } from "../../../../src/utils/debugLog.ts";
+import {
+  debugLogWithPrefix,
+  errorLog,
+} from "../../../../src/utils/debugLog.ts";
 import { glob } from "glob";
 import { existsSync } from "fs";
 import type { DocumentSymbol } from "vscode-languageserver-types";
-import type { SymbolEntry, FileSymbols } from "../symbolIndex.ts";
+import type { SymbolEntry } from "../symbolEntry.ts";
 import { pathToFileURL } from "url";
 import type { LSPClient } from "@internal/lsp-client";
 import { withTemporaryDocument } from "@internal/lsp-client";
+
+// stdout carries the MCP protocol, so progress goes to the debug log
+function logProgress(message: string): void {
+  debugLogWithPrefix("externalLibraries", message);
+}
+
+interface FileSymbols {
+  uri: string;
+  lastModified: number;
+  symbols: SymbolEntry[];
+}
 
 export interface ExternalLibraryConfig {
   rootPath: string;
@@ -22,7 +36,7 @@ export interface ExternalLibraryConfig {
   maxFiles?: number;
 }
 
-export interface LibraryInfo {
+interface LibraryInfo {
   name: string;
   version?: string;
   mainTypings?: string;
@@ -49,12 +63,7 @@ export async function getNodeModulesDeclarations(
     return [];
   }
 
-  const defaultPatterns = [
-    "node_modules/**/*.d.ts",
-    "node_modules/@types/**/*.d.ts",
-  ];
-
-  const patterns = config?.includePatterns || defaultPatterns;
+  const patterns = config?.includePatterns || ["node_modules/**/*.d.ts"];
   const excludePatterns = config?.excludePatterns || [
     "**/node_modules/**/node_modules/**",
     "**/test/**",
@@ -78,7 +87,7 @@ export async function getNodeModulesDeclarations(
     allFiles.push(...files);
 
     if (allFiles.length > maxFiles) {
-      console.warn(`Reached maximum file limit (${maxFiles}), stopping scan`);
+      errorLog(`Reached maximum file limit (${maxFiles}), stopping scan`);
       return allFiles.slice(0, maxFiles);
     }
   }
@@ -244,20 +253,20 @@ export async function indexExternalLibraries(
 ): Promise<ExternalLibraryIndexResult> {
   const startTime = Date.now();
 
-  console.log("Scanning for TypeScript declaration files in node_modules...");
+  logProgress("Scanning for TypeScript declaration files in node_modules...");
   const declarationFiles = await getNodeModulesDeclarations(rootPath, config);
-  console.log(`Found ${declarationFiles.length} declaration files`);
+  logProgress(`Found ${declarationFiles.length} declaration files`);
 
-  console.log("Grouping files by library...");
+  logProgress("Grouping files by library...");
   const libraries = await groupFilesByLibrary(declarationFiles, rootPath);
-  console.log(`Found ${libraries.size} libraries with TypeScript declarations`);
+  logProgress(`Found ${libraries.size} libraries with TypeScript declarations`);
 
   const files: FileSymbols[] = [];
   let totalSymbols = 0;
   let processedFiles = 0;
 
   for (const [libraryName, libraryInfo] of libraries) {
-    console.log(
+    logProgress(
       `Indexing ${libraryName} (${libraryInfo.typingsFiles.length} files)...`,
     );
 
@@ -270,7 +279,7 @@ export async function indexExternalLibraries(
         processedFiles++;
 
         if (processedFiles % 100 === 0) {
-          console.log(
+          logProgress(
             `Progress: ${processedFiles}/${declarationFiles.length} files indexed`,
           );
         }
@@ -280,7 +289,7 @@ export async function indexExternalLibraries(
 
   const indexingTime = Date.now() - startTime;
 
-  console.log(
+  logProgress(
     `Indexing complete: ${totalSymbols} symbols from ${files.length} files in ${indexingTime}ms`,
   );
 

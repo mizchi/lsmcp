@@ -2,26 +2,6 @@
  * LSP Client context for dependency injection
  */
 
-import type { LSPClient } from "../core/client.ts";
-
-/**
- * LSP client context interface
- */
-export interface LSPClientContext {
-  client: LSPClient;
-  getLanguageId?: (filePath: string) => string | null;
-}
-
-/**
- * Create a new LSP client context
- */
-export function createLSPClientContext(client: LSPClient): LSPClientContext {
-  return {
-    client,
-    getLanguageId: getLanguageIdFromPath,
-  };
-}
-
 /**
  * Get language ID from file path
  */

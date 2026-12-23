@@ -2,7 +2,7 @@
  * Onboarding prompts for lsmcp symbol indexing
  */
 
-export interface OnboardingParams {
+interface OnboardingParams {
   system: string;
   rootPath: string;
 }

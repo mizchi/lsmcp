@@ -5,7 +5,7 @@ import type { McpToolDef } from "@internal/types";
 /**
  * Options for creating a tool with the factory
  */
-export interface CreateToolOptions<TSchema extends ZodType, TSuccess> {
+interface CreateToolOptions<TSchema extends ZodType, TSuccess> {
   /** Tool name as it appears in MCP */
   name: string;
 
@@ -42,7 +42,7 @@ export interface CreateToolOptions<TSchema extends ZodType, TSuccess> {
  * });
  * ```
  */
-export function createTool<TSchema extends ZodType, TSuccess>(
+function createTool<TSchema extends ZodType, TSuccess>(
   options: CreateToolOptions<TSchema, TSuccess>,
 ): McpToolDef<TSchema> {
   const { name, description, schema, handler, formatSuccess, formatError } =
@@ -83,10 +83,10 @@ export function createTool<TSchema extends ZodType, TSuccess>(
 /**
  * Specialized factory for LSP-based tools
  */
-export interface CreateLSPToolOptions<
-  TSchema extends ZodType,
-  TSuccess,
-> extends Omit<CreateToolOptions<TSchema, TSuccess>, "formatError"> {
+interface CreateLSPToolOptions<TSchema extends ZodType, TSuccess> extends Omit<
+  CreateToolOptions<TSchema, TSuccess>,
+  "formatError"
+> {
   /** Language ID for error context */
   language?: string;
 }

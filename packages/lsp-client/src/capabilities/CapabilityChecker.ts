@@ -4,7 +4,7 @@
 
 import type { ServerCapabilities } from "../protocol/types/index.ts";
 
-export interface ToolCapabilityRequirement {
+interface ToolCapabilityRequirement {
   toolName: string;
   requiredCapabilities: (keyof ServerCapabilities)[];
 }
@@ -197,50 +197,4 @@ export function createToolCapabilityMap(): Map<
   // (These need special handling)
 
   return map;
-}
-
-/**
- * Export functions for checking specific capabilities
- */
-export function supportsDefinition(capabilities?: ServerCapabilities): boolean {
-  return new CapabilityChecker(capabilities).hasCapability(
-    "definitionProvider",
-  );
-}
-
-export function supportsReferences(capabilities?: ServerCapabilities): boolean {
-  return new CapabilityChecker(capabilities).hasCapability(
-    "referencesProvider",
-  );
-}
-
-export function supportsHover(capabilities?: ServerCapabilities): boolean {
-  return new CapabilityChecker(capabilities).hasCapability("hoverProvider");
-}
-
-export function supportsCompletion(capabilities?: ServerCapabilities): boolean {
-  return new CapabilityChecker(capabilities).hasCapability(
-    "completionProvider",
-  );
-}
-
-export function supportsRename(capabilities?: ServerCapabilities): boolean {
-  return new CapabilityChecker(capabilities).hasCapability("renameProvider");
-}
-
-export function supportsFormatting(capabilities?: ServerCapabilities): boolean {
-  return new CapabilityChecker(capabilities).hasCapability(
-    "documentFormattingProvider",
-  );
-}
-
-export function supportsDiagnostics(
-  capabilities?: ServerCapabilities,
-): boolean {
-  const checker = new CapabilityChecker(capabilities);
-  // Either push or pull diagnostics
-  return (
-    checker.hasCapability("diagnosticProvider") ||
-    checker.hasCapability("textDocumentSync")
-  );
 }

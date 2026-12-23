@@ -22,7 +22,7 @@ import {
 import { createCodeActionCommand } from "../commands/codeAction.ts";
 import { createSignatureHelpCommand } from "../commands/signatureHelp.ts";
 
-export interface FeatureCommands {
+interface FeatureCommands {
   definition: ReturnType<typeof createDefinitionCommand>;
   references: ReturnType<typeof createReferencesCommand>;
   hover: ReturnType<typeof createHoverCommand>;

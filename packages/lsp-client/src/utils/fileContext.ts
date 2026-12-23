@@ -6,7 +6,7 @@ import type { FileSystemApi } from "./container-helpers.ts";
 /**
  * File context information for LSP operations
  */
-export interface FileContext {
+interface FileContext {
   /** Absolute path to the file */
   absolutePath: string;
   /** File URI in the format expected by LSP */

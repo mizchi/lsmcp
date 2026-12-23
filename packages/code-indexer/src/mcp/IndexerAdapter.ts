@@ -19,7 +19,7 @@ import {
  * Dependencies for indexer facade.
  * Callers pass plain deps; required fields will be picked if present.
  */
-export type IndexerDeps = {
+type IndexerDeps = {
   lspClient?: any;
   fileSystem?: any;
   fs?: any; // alias for compatibility
@@ -123,30 +123,6 @@ export function getOrCreateIndex(
   indexInstances.set(rootPath, index);
 
   return index;
-}
-
-/**
- * Clear index for a root path
- */
-export function clearIndex(rootPath: string): void {
-  const index = indexInstances.get(rootPath);
-  if (index) {
-    index.clear();
-    index.removeAllListeners();
-    indexInstances.delete(rootPath);
-  }
-}
-
-/**
- * Force clear index including cache
- */
-export async function forceClearIndex(rootPath: string): Promise<void> {
-  const index = indexInstances.get(rootPath);
-  if (index) {
-    await index.forceClear();
-    index.removeAllListeners();
-    indexInstances.delete(rootPath);
-  }
 }
 
 /**

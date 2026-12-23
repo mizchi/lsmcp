@@ -1,7 +1,7 @@
 import { getContentHash } from "./contentHash.ts";
 import type { FileSymbols } from "./types.ts";
 
-export interface FileDiffCheckResult {
+interface FileDiffCheckResult {
   hasChanged: boolean;
   contentHash: string;
   reason: "new" | "content-changed" | "unchanged";
@@ -119,12 +119,4 @@ export class ContentHashDiffChecker implements FileDiffChecker {
   }
 }
 
-/**
- * Factory function to create the default diff checker
- */
-export function createDiffChecker(): FileDiffChecker {
-  return new ContentHashDiffChecker();
-}
-
 // Export for backwards compatibility
-export const OptimizedDiffChecker = ContentHashDiffChecker;

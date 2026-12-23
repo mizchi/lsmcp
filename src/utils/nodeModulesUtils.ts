@@ -11,7 +11,7 @@ import { execSync } from "child_process";
  * @param projectRoot - Optional project root to search from (defaults to cwd)
  * @returns The full path to the binary, or null if not found
  */
-export function getNodeModulesBin(
+function getNodeModulesBin(
   binName: string,
   projectRoot?: string,
 ): string | null {

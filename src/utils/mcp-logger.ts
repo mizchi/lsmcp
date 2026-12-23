@@ -63,24 +63,6 @@ export function mcpError(...args: unknown[]): void {
   console.error("[MCP:ERROR]", ...args);
 }
 
-/**
- * Conditional MCP debug logging
- *
- * @param condition Boolean condition
- * @param args Arguments to log if condition is true
- *
- * @example
- * mcpConditionalDebug(tools.length > 50, "Large tool set:", tools.length);
- */
-export function mcpConditionalDebug(
-  condition: boolean,
-  ...args: unknown[]
-): void {
-  if (condition && isMcpDebugEnabled()) {
-    console.error("[MCP]", ...args);
-  }
-}
-
 // Backward compatibility with existing debugLog
 // export { mcpDebug as debugLog };
 // export { mcpDebugWithPrefix as debugLogWithPrefix };

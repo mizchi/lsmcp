@@ -28,17 +28,3 @@ export interface McpToolDef<TSchema extends ZodType> {
   schema: TSchema;
   execute: (args: z.infer<TSchema>, context?: McpContext) => Promise<string>;
 }
-
-/**
- * MCP Server configuration options
- */
-export interface McpServerOptions {
-  name: string;
-  version: string;
-  description?: string;
-  capabilities?: {
-    tools?: boolean;
-    resources?: boolean;
-    prompts?: boolean;
-  };
-}

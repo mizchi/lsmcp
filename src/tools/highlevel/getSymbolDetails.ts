@@ -10,7 +10,11 @@ import { pathToFileURL } from "url";
 import { join } from "path";
 import { readFile } from "fs/promises";
 import { existsSync } from "fs";
-import { withLSPOperation, resolveLineParameter } from "@internal/lsp-client";
+import {
+  withLSPOperation,
+  resolveLineParameter,
+  toFilePath,
+} from "@internal/lsp-client";
 import { findSymbolInLine } from "../../features/ts/utils/findSymbolInLine.ts";
 
 const schema = z.object({
@@ -197,11 +201,6 @@ async function getSymbolDetailsImpl(
         operation: async (client) => {
           return await client.getHover(fileUri, position);
         },
-        errorContext: {
-          operation: "get_hover",
-          relativePath: args.relativePath,
-          symbolName: args.symbol,
-        },
       });
 
       if (hoverResult) {
@@ -217,11 +216,6 @@ async function getSymbolDetailsImpl(
         operation: async (client) => {
           return await client.getDefinition(fileUri, position);
         },
-        errorContext: {
-          operation: "get_definition",
-          relativePath: args.relativePath,
-          symbolName: args.symbol,
-        },
       });
 
       if (definitionResult) {
@@ -235,7 +229,7 @@ async function getSymbolDetailsImpl(
           const uri = "targetUri" in def ? def.targetUri : def.uri;
           const range = "targetRange" in def ? def.targetRange : def.range;
 
-          const defPath = uri.replace("file://", "");
+          const defPath = toFilePath(uri);
           const defRelativePath = defPath.replace(rootPath + "/", "");
 
           result.definition = {
@@ -266,11 +260,6 @@ async function getSymbolDetailsImpl(
         operation: async (client) => {
           return await client.findReferences(fileUri, position);
         },
-        errorContext: {
-          operation: "get_references",
-          relativePath: args.relativePath,
-          symbolName: args.symbol,
-        },
       });
 
       if (referencesResult && referencesResult.length > 0) {
@@ -280,7 +269,7 @@ async function getSymbolDetailsImpl(
         const refsToShow = referencesResult.slice(0, 20);
 
         for (const ref of refsToShow) {
-          const refPath = ref.uri.replace("file://", "");
+          const refPath = toFilePath(ref.uri);
           const refRelativePath = refPath.replace(rootPath + "/", "");
 
           const refEntry: any = {

@@ -2,7 +2,7 @@
  * General helper utilities
  */
 
-export interface ServerCharacteristics {
+interface ServerCharacteristics {
   readinessCheckTimeout: number;
   supportsDidSave?: boolean;
   requiresFileWatching?: boolean;
@@ -50,8 +50,4 @@ export function getServerCharacteristics(
   };
 
   return defaults[languageId] || defaults.default;
-}
-
-export function isObject(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
 }

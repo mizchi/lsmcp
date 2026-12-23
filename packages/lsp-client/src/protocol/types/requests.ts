@@ -2,14 +2,7 @@
  * LSP Request parameter types
  */
 
-import {
-  DocumentUri,
-  Position,
-  Range,
-  FormattingOptions,
-  integer,
-  Diagnostic,
-} from "@internal/types";
+import { DocumentUri, Position, integer } from "@internal/types";
 
 // Base types
 export interface TextDocumentIdentifier {
@@ -21,7 +14,7 @@ export interface TextDocumentPositionParams {
   position: Position;
 }
 
-export interface TextDocumentItem {
+interface TextDocumentItem {
   uri: DocumentUri;
   languageId: string;
   version: integer;
@@ -32,22 +25,13 @@ export interface VersionedTextDocumentIdentifier extends TextDocumentIdentifier 
   version: integer;
 }
 
-// Reference params
-export interface ReferenceContext {
-  includeDeclaration: boolean;
-}
-
-export interface ReferenceParams extends TextDocumentPositionParams {
-  context: ReferenceContext;
-}
-
 // Initialize params
-export interface WorkspaceFolder {
+interface WorkspaceFolder {
   uri: DocumentUri;
   name: string;
 }
 
-export interface ClientCapabilities {
+interface ClientCapabilities {
   textDocument?: {
     synchronization?: {
       dynamicRegistration?: boolean;
@@ -100,7 +84,7 @@ export interface DidOpenTextDocumentParams {
   textDocument: TextDocumentItem;
 }
 
-export interface TextDocumentContentChangeEvent {
+interface TextDocumentContentChangeEvent {
   text: string;
 }
 
@@ -111,39 +95,4 @@ export interface DidChangeTextDocumentParams {
 
 export interface DidCloseTextDocumentParams {
   textDocument: TextDocumentIdentifier;
-}
-
-// Code action params
-export interface CodeActionContext {
-  diagnostics: Diagnostic[];
-  only?: string[];
-}
-
-export interface CodeActionParams {
-  textDocument: TextDocumentIdentifier;
-  range: Range;
-  context: CodeActionContext;
-}
-
-// Formatting params
-export interface DocumentFormattingParams {
-  textDocument: TextDocumentIdentifier;
-  options: FormattingOptions;
-}
-
-export interface DocumentRangeFormattingParams {
-  textDocument: TextDocumentIdentifier;
-  range: Range;
-  options: FormattingOptions;
-}
-
-// Rename params
-export interface RenameParams extends TextDocumentPositionParams {
-  newName: string;
-}
-
-// Workspace edit params
-export interface ApplyWorkspaceEditParams {
-  label?: string;
-  edit: import("@internal/types").WorkspaceEdit;
 }

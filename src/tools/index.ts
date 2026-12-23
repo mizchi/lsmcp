@@ -1,13 +1,3 @@
-export * from "./editor/regexEditTools.ts";
-export * from "./editor/rangeEditTools.ts";
-export * from "./memory/memoryTools.ts";
-// Internal tools - not exported
-export * from "./highlevel/fileSystemTools.ts";
-export * from "./highlevel/symbolTools.ts";
-export * from "./highlevel/indexTools.ts";
-export * from "./highlevel/externalLibraryTools.ts";
-export * from "./highlevel/symbolResolverTools.ts";
-
 // Re-export all tools as a collection
 import type { McpToolDef } from "@internal/types";
 import { replaceRegexTool } from "./editor/regexEditTools.ts";
@@ -21,7 +11,6 @@ import {
 // Internal tools - not exported as MCP tools
 import { listDirTool } from "./highlevel/fileSystemTools.ts";
 import { getSymbolsOverviewTool } from "./highlevel/symbolTools.ts";
-// indexFilesTool removed - using internal indexing functions
 import {
   indexExternalLibrariesToolDef,
   getTypescriptDependenciesToolDef,
@@ -50,9 +39,6 @@ const coreTools = {
 
   // Symbol overview tools
   getSymbolsOverview: getSymbolsOverviewTool,
-  // querySymbols removed - functionality now in search_symbols tool
-
-  // Index tools removed - indexing is now automatic
 };
 
 // Language-specific tools
@@ -78,10 +64,6 @@ export function getSerenityTools(config?: {
     go?: { enabled: boolean };
     python?: { enabled: boolean };
   };
-  memoryAdvanced?: boolean;
-  experiments?: {
-    memory?: boolean;
-  };
 }): Record<string, McpToolDef<any>> {
   const tools = { ...coreTools };
 
@@ -91,18 +73,6 @@ export function getSerenityTools(config?: {
   }
 
   // Future: Add other language-specific tools based on config
-
-  // Add advanced memory tools if enabled (support both old and new config)
-  // const memoryEnabled = config?.experiments?.memory || config?.memoryAdvanced;
-  // if (memoryEnabled) {
-  //   const advancedMemoryTools = getAdvancedMemoryToolsIfEnabled({
-  //     ...config,
-  //     memoryAdvanced: memoryEnabled,
-  //   });
-  //   for (const tool of advancedMemoryTools) {
-  //     (tools as any)[tool.name] = tool;
-  //   }
-  // }
 
   return tools;
 }
@@ -116,10 +86,6 @@ export function getSerenityToolsList(config?: {
     rust?: { enabled: boolean };
     go?: { enabled: boolean };
     python?: { enabled: boolean };
-  };
-  memoryAdvanced?: boolean;
-  experiments?: {
-    memory?: boolean;
   };
 }): McpToolDef<any>[] {
   const tools = getSerenityTools(config);

@@ -42,7 +42,7 @@ const CAPABILITY_SPECIAL_CASES: Record<
 /**
  * Check if a tool is supported by the server capabilities
  */
-export function isToolSupportedByCapabilities(
+function isToolSupportedByCapabilities(
   toolName: string,
   capabilities: ServerCapabilities | undefined,
 ): boolean {
@@ -75,7 +75,7 @@ export function isToolSupportedByCapabilities(
  * Filter tools based on server capabilities
  * This should be called after the LSP server is initialized
  */
-export function filterToolsByCapabilities(
+function filterToolsByCapabilities(
   tools: McpToolDef<any>[],
   capabilities: ServerCapabilities | undefined,
 ): McpToolDef<any>[] {

@@ -202,12 +202,6 @@ async function getHover(
           character: symbolPosition,
         })) as HoverResult | null;
       },
-      errorContext: {
-        operation: "get_hover",
-        relativePath: request.relativePath,
-        symbolName: request.textTarget,
-        line: request.line,
-      },
     });
 
     return formatHoverResult(result, request, targetLine, symbolPosition);

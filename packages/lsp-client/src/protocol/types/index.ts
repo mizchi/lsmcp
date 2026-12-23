@@ -15,10 +15,4 @@ export * from "./responses.ts";
 export * from "./notifications.ts";
 
 // Re-export client types from @internal/types
-export type {
-  LSPClient,
-  LSPClientConfig,
-  LSPClientState,
-  HoverContents,
-  DocumentDiagnosticReport,
-} from "@internal/types";
+export type { LSPClient, DocumentDiagnosticReport } from "@internal/types";

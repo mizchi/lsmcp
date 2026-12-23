@@ -49,16 +49,13 @@ export {
   CodeAction,
   Command,
   CompletionItem,
-  CompletionList,
   Diagnostic,
   DocumentSymbol,
   DocumentUri,
   FormattingOptions,
   Hover,
-  integer,
   Location,
   LocationLink,
-  MarkedString,
   MarkupContent,
   Position,
   Range,
@@ -68,4 +65,4 @@ export {
 } from "@internal/types";
 
 // Type aliases need to be exported separately
-export type { Definition, SignatureHelp } from "@internal/types";
+export type { SignatureHelp } from "@internal/types";

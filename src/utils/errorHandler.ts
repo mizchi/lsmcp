@@ -1,4 +1,3 @@
-import { debug } from "./mcpHelpers.ts";
 import {
   LSMCPError,
   ErrorCode,
@@ -7,13 +6,6 @@ import {
 } from "../domain/errors/index.ts";
 
 export type { ErrorContext };
-
-export function getErrorMessage(error: unknown): string {
-  if (error instanceof Error) {
-    return error.message;
-  }
-  return String(error);
-}
 
 export function formatError(error: unknown, context?: ErrorContext): string {
   if (error instanceof LSMCPError) {
@@ -105,12 +97,6 @@ function handleKnownError(
   }
 
   return null;
-}
-
-export function debugLog(message: string, ...args: unknown[]): void {
-  if (process.env.DEBUG) {
-    debug(`[DEBUG] ${message}`, ...args);
-  }
 }
 
 if (import.meta.vitest) {

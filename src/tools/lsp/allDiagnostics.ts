@@ -299,6 +299,3 @@ export async function getAllDiagnostics(
     files: fileDiagnostics,
   };
 }
-
-// Note: createAllDiagnosticsTool has been removed
-// getAllDiagnostics is now only used internally by getProjectDiagnostics
