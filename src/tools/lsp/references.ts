@@ -15,7 +15,7 @@ function readFileWithMetadata(root: string, filePath: string) {
     const fileContent = readFileSync(absolutePath, "utf-8");
     const fileUri = pathToFileURL(absolutePath).toString();
     return { fileContent, fileUri, absolutePath };
-  } catch (error) {
+  } catch {
     throw new Error(`File not found: ${filePath}`);
   }
 }
@@ -119,7 +119,7 @@ async function findReferencesWithLSP(
       let refContent: string;
       try {
         refContent = readFileSync(refPath, "utf-8");
-      } catch (error) {
+      } catch {
         // Skip references in files we can't read
         continue;
       }

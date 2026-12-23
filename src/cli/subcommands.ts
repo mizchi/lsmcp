@@ -292,7 +292,7 @@ export async function indexCommand(
   // Find all files matching patterns
   const allFiles: string[] = [];
   for (const pattern of config.files) {
-    const filesGen = await glob(pattern, {
+    const filesGen = glob(pattern, {
       cwd: projectRoot,
     });
     for await (const file of filesGen) {

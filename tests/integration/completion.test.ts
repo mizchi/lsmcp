@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { spawn } from "child_process";
 import { createCompletionHandler } from "@internal/lsp-client";
 import { pathToFileURL } from "url";

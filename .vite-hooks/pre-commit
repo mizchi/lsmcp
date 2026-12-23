@@ -1,0 +1,2 @@
+# Format, lint and type check. Fix what can be fixed with `pnpm check:fix`.
+pnpm check

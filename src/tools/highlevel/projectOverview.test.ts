@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vite-plus/test";
 import * as IndexerAdapter from "@internal/code-indexer";
 import * as fs from "fs/promises";
 import * as path from "path";

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { join } from "path";
 import { hlsAdapter } from "../../../src/presets/hls.ts";
 import { testLspConnection } from "../testHelpers.ts";
@@ -148,7 +148,7 @@ describe("Haskell Language Server Adapter", () => {
           // Check if we got the User type definition
           expect(definitionText).toMatch(/data\s+User/);
         }
-      } catch (error) {
+      } catch {
         // If the first approach fails, try with the type definition line
         const userDefResult = await client.callTool({
           name: "lsp_get_definitions",

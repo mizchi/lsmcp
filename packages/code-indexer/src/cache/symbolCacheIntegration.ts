@@ -35,7 +35,7 @@ export async function cacheSymbolsFromIndex(
   const stats = statSync(filePath);
   const lastModified = stats.mtimeMs;
 
-  await manager.cacheSymbols(relativePath, fileSymbols.symbols, lastModified);
+  manager.cacheSymbols(relativePath, fileSymbols.symbols, lastModified);
 }
 
 /**
@@ -149,7 +149,7 @@ function convertCachedToSymbolEntries(
  * Clear all caches and close connections
  */
 export function closeAllCaches(): void {
-  for (const [_, manager] of cacheManagers) {
+  for (const manager of cacheManagers.values()) {
     manager.close();
   }
   cacheManagers.clear();

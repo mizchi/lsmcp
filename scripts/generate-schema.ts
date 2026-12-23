@@ -1,4 +1,4 @@
-#!/usr/bin/env tsx
+#!/usr/bin/env vpx
 /**
  * Generate JSON Schema from Zod schema
  */

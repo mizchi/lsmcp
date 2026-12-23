@@ -1,4 +1,4 @@
-import { describe, test } from "vitest";
+import { describe, test } from "vite-plus/test";
 import {
   ContentHashDiffChecker,
   OptimizedDiffChecker,
@@ -10,6 +10,9 @@ function bench(name: string, fn: () => void): void {
     await bench(name, fn).run();
   });
 }
+
+// Results are stored here so that the engine does not drop the measured code
+export let sink: unknown;
 
 describe("FileDiffDetector Benchmarks", () => {
   const smallContent = "const x = 1;";
@@ -269,7 +272,7 @@ describe("Baseline Operations", () => {
   bench("string comparison - small", () => {
     const a = "3f41cbb303012f33212c92326b27f6cc604fd414e20315cb10f2be7f1f6bb83c";
     const b = "3f41cbb303012f33212c92326b27f6cc604fd414e20315cb10f2be7f1f6bb83c";
-    a === b;
+    sink = a === b;
   });
   
   bench("object property access", () => {
@@ -279,6 +282,6 @@ describe("Baseline Operations", () => {
       contentHash: "hash",
       gitHash: undefined,
     };
-    obj.contentHash;
+    sink = obj.contentHash;
   });
 });

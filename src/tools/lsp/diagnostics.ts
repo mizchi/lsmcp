@@ -118,7 +118,7 @@ export async function getDiagnosticsWithLSPV2(
     if (!documentWasOpen) {
       try {
         client.closeDocument(fileUri);
-      } catch (cleanupError) {
+      } catch {
         // Ignore cleanup errors
       }
     }

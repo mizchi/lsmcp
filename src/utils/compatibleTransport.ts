@@ -45,7 +45,7 @@ export function createProtocolVersionTransform(): Transform {
               // Push the original line
               this.push(line + "\n");
             }
-          } catch (error) {
+          } catch {
             // If not valid JSON, forward as-is
             this.push(line + "\n");
           }

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { ChildProcess, spawn } from "child_process";
 import { createHoverTool } from "../../../../src/tools/lsp/hover.ts";
 import { createReferencesTool } from "../../../../src/tools/lsp/references.ts";

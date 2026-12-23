@@ -325,7 +325,7 @@ export async function doctorCommand(
       const resolved = resolveAdapterCommand(adapter, projectRoot);
       command = resolved.command;
       installed = true; // If resolveAdapterCommand succeeds, the command is available
-    } catch (error) {
+    } catch {
       // Try direct command check as fallback
       if (adapter.bin) {
         command = adapter.bin;

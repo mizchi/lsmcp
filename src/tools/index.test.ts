@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect } from "vite-plus/test";
 import { getSerenityTools, getSerenityToolsList } from "./index.ts";
 
 describe("Configurable Language Features", () => {

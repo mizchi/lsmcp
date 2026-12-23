@@ -33,7 +33,7 @@ export const replaceRegexTool: McpToolDef<typeof replaceRegexSchema> = {
     relativePath,
     regex,
     repl,
-    allowMultipleOccurrences = false,
+    allowMultipleOccurrences,
   }) => {
     try {
       const absolutePath = resolve(root, relativePath);

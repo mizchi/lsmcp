@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach } from "vite-plus/test";
 import { spawn } from "child_process";
 import { createLSPClient } from "@internal/lsp-client";
 import { tsgoAdapter } from "../../src/presets/tsgo.ts";

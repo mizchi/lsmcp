@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach } from "vite-plus/test";
 import { mkdtempSync, mkdirSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
@@ -42,7 +42,7 @@ describe("ConfigLoader with Preset Language Features", () => {
     });
 
     it("should enable Rust features for rust-analyzer preset", async () => {
-      const result = await loader.loadFromPreset("rust-analyzer", {
+      const result = loader.loadFromPreset("rust-analyzer", {
         applyDefaults: true,
       });
 
@@ -52,7 +52,7 @@ describe("ConfigLoader with Preset Language Features", () => {
     });
 
     it("should not enable any language features for pyright preset", async () => {
-      const result = await loader.loadFromPreset("pyright", {
+      const result = loader.loadFromPreset("pyright", {
         applyDefaults: true,
       });
 
@@ -62,7 +62,7 @@ describe("ConfigLoader with Preset Language Features", () => {
     });
 
     it("should not enable any language features for gopls preset", async () => {
-      const result = await loader.loadFromPreset("gopls", {
+      const result = loader.loadFromPreset("gopls", {
         applyDefaults: true,
       });
 
@@ -143,7 +143,7 @@ describe("ConfigLoader with Preset Language Features", () => {
 
   describe("Direct preset loading", () => {
     it("should load preset with language features directly", async () => {
-      const result = await loader.loadFromPreset("tsgo", {
+      const result = loader.loadFromPreset("tsgo", {
         applyDefaults: false,
       });
       const tsgoPreset = result.config;
@@ -157,7 +157,7 @@ describe("ConfigLoader with Preset Language Features", () => {
     });
 
     it("should load rust-analyzer preset with Rust features", async () => {
-      const result = await loader.loadFromPreset("rust-analyzer", {
+      const result = loader.loadFromPreset("rust-analyzer", {
         applyDefaults: false,
       });
       const rustPreset = result.config;

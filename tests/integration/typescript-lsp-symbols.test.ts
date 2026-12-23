@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect } from "vite-plus/test";
 import { spawn } from "child_process";
 import * as path from "path";
 import { fileURLToPath } from "url";
@@ -76,7 +76,7 @@ describe("TypeScript LSP Symbol Kinds", () => {
       console.log("Opening document with URI:", fileUri);
       console.log("File content length:", fileContent.length);
 
-      await lspClient.openDocument(fileUri, fileContent, "typescript");
+      lspClient.openDocument(fileUri, fileContent, "typescript");
 
       // Wait a bit for the server to process
       await new Promise((resolve) => setTimeout(resolve, 2000));

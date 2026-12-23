@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { createDeleteSymbolTool } from "../../../../src/tools/lsp/deleteSymbol.ts";
 import fs from "fs/promises";
 import path from "path";

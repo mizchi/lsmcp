@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vite-plus/test";
 import { EventEmitter } from "events";
 import type { ChildProcess } from "child_process";
 import { ConnectionHandler } from "./connection.ts";

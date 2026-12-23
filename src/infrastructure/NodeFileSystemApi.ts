@@ -9,7 +9,7 @@ import {
   realpath,
 } from "node:fs/promises";
 import { existsSync } from "node:fs";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import type { FileSystemApi } from "@internal/types";
 
 export class NodeFileSystemApi implements FileSystemApi {
@@ -23,7 +23,6 @@ export class NodeFileSystemApi implements FileSystemApi {
     encoding?: BufferEncoding,
   ): Promise<void> {
     // Ensure parent directory exists
-    const { dirname } = await import("node:path");
     const dir = dirname(path);
     await mkdir(dir, { recursive: true }).catch(() => {}); // Ignore error if dir exists
 

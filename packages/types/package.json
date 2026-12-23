@@ -15,9 +15,6 @@
     "./constants/diagnostics": "./src/constants/diagnostics.ts",
     "./constants/indexer": "./src/constants/indexer.ts"
   },
-  "scripts": {
-    "typecheck": "tsc --noEmit"
-  },
   "dependencies": {
     "vscode-languageserver-types": "^3.18.6",
     "zod": "^4.6.7"

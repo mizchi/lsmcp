@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { join } from "path";
 import { spawn } from "child_process";
 import { fsharpAdapter } from "../../../src/presets/fsharp.ts";
@@ -92,7 +92,7 @@ describe("F# Adapter", () => {
       const uri = `file://${testFilePath}`;
 
       // Open the document first to ensure it's loaded
-      await client.openDocument(uri, content, "fsharp");
+      client.openDocument(uri, content, "fsharp");
 
       // Wait a bit for the document to be processed
       await new Promise((resolve) => setTimeout(resolve, 1000));

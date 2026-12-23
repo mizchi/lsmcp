@@ -170,7 +170,6 @@ function convertSymbols(
 export function addSymbolToIndices(
   state: SymbolIndexState,
   symbol: SymbolEntry,
-  fileUri: string,
 ): void {
   // Name index
   if (!state.symbolIndex.has(symbol.name)) {
@@ -195,7 +194,7 @@ export function addSymbolToIndices(
   // Process children recursively
   if (symbol.children) {
     for (const child of symbol.children) {
-      addSymbolToIndices(state, child, fileUri);
+      addSymbolToIndices(state, child);
     }
   }
 }
@@ -231,35 +230,9 @@ function updateIndices(
   // Clear old entries for this file
   clearFileFromIndices(state, uri);
 
-  // Add to indices
-  const addToIndex = (symbol: SymbolEntry) => {
-    // Name index
-    if (!state.symbolIndex.has(symbol.name)) {
-      state.symbolIndex.set(symbol.name, []);
-    }
-    state.symbolIndex.get(symbol.name)!.push(symbol);
-
-    // Kind index
-    if (!state.kindIndex.has(symbol.kind)) {
-      state.kindIndex.set(symbol.kind, []);
-    }
-    state.kindIndex.get(symbol.kind)!.push(symbol);
-
-    // Container index
-    if (symbol.containerName) {
-      if (!state.containerIndex.has(symbol.containerName)) {
-        state.containerIndex.set(symbol.containerName, []);
-      }
-      state.containerIndex.get(symbol.containerName)!.push(symbol);
-    }
-
-    // Process children
-    if (symbol.children) {
-      symbol.children.forEach(addToIndex);
-    }
-  };
-
-  symbols.forEach(addToIndex);
+  for (const symbol of symbols) {
+    addSymbolToIndices(state, symbol);
+  }
 }
 
 /**
@@ -812,7 +785,7 @@ export async function indexExternalLibrariesForState(
 
     // Update other indices
     for (const symbol of externalSymbols) {
-      addSymbolToIndices(state, symbol, fileSymbols.uri);
+      addSymbolToIndices(state, symbol);
     }
   }
 
@@ -828,7 +801,7 @@ export async function indexExternalLibrariesForState(
  */
 function extractLibraryName(uri: string): string {
   // Use cross-platform regex pattern for node_modules path
-  const match = uri.match(/node_modules[\/\\](@[^\/\\]+[\/\\][^\/\\]+|[^\/\\]+)/);
+  const match = uri.match(/node_modules[/\\](@[^/\\]+[/\\][^/\\]+|[^/\\]+)/);
   if (match) {
     // Normalize the library name to use forward slashes
     return match[1].replace(/\\/g, '/');

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vite-plus/test";
 import { replaceRangeTool } from "./rangeEditTools.ts";
 import { readFile, writeFile } from "node:fs/promises";
 import * as codeIndexer from "@internal/code-indexer";

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll } from "vitest";
+import { describe, it, expect, beforeAll } from "vite-plus/test";
 import { parseImports, resolveModulePath } from "./symbolResolver.ts";
 import { readFile } from "fs/promises";
 import { resolve } from "path";

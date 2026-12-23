@@ -44,7 +44,7 @@ async function handleDeleteSymbol(
     relativePath,
     line,
     textTarget,
-    removeReferences = true,
+    removeReferences,
   }: z.infer<typeof schema>,
   client: LSPClient,
 ): Promise<DeleteSymbolResult> {

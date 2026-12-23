@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect } from "vite-plus/test";
 import { getFilesRecursively } from "./symbolTools.ts";
 import { resolve, relative } from "node:path";
 import { stat } from "node:fs/promises";

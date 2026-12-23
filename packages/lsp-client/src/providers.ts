@@ -55,7 +55,7 @@ export class LSPSymbolProvider implements SymbolProvider {
         // Always close document
         this.client.closeDocument(uri);
       }
-    } catch (error) {
+    } catch {
       // Return empty array for files that can't be processed
       // This prevents cascading failures during incremental updates
       return [];

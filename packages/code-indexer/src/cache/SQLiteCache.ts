@@ -64,7 +64,7 @@ export class SQLiteCache implements SymbolCache {
     // Convert IndexedSymbol to SymbolEntry format for caching
     const symbolEntries = this.convertIndexedToSymbolEntries(symbols);
 
-    await this.manager.cacheSymbols(relativePath, symbolEntries, lastModified);
+    this.manager.cacheSymbols(relativePath, symbolEntries, lastModified);
   }
 
   async clear(): Promise<void> {

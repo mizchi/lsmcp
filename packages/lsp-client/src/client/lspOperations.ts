@@ -73,7 +73,6 @@ export async function withLSPOperation<T>(
     waitTime = characteristics.documentOpenDelay,
     timeout = characteristics.operationTimeout,
     operation,
-    errorContext: _errorContext = {},
   } = options;
 
   // Open document with proper language ID
@@ -165,7 +164,6 @@ export async function withBatchLSPOperation<T>(
     languageId,
     waitTime = characteristics.documentOpenDelay,
     operation,
-    errorContext: _errorContext = {},
   } = options;
 
   // Open all documents

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { type ChildProcess, spawn } from "child_process";
 import { existsSync } from "fs";
 import fs from "fs/promises";

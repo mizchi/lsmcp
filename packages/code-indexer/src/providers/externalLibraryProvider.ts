@@ -126,7 +126,7 @@ export async function groupFilesByLibrary(
 
   for (const file of files) {
     const relativePath = relative(nodeModulesPath, file);
-    const parts = relativePath.split(/[\/\\]/);
+    const parts = relativePath.split(/[/\\]/);
 
     let libraryName: string;
     let libraryPath: string;

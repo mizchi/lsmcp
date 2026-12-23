@@ -2,7 +2,7 @@
  * Tests for multi-language external library providers
  */
 
-import { describe, it, expect, beforeAll } from "vitest";
+import { describe, it, expect, beforeAll } from "vite-plus/test";
 import { RustExternalLibraryProvider } from "./rustExternalLibraryProviderImpl.ts";
 import { GoExternalLibraryProvider } from "./goExternalLibraryProviderImpl.ts";
 import {

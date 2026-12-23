@@ -12,10 +12,8 @@ updates:
       development:
         patterns:
           - "@types/*"
-          - "vitest*"
-          - "tsx"
-          - "tsdown"
-          - "@biomejs/*"
+          - "@vitest/*"
+          - "vite-plus"
       production:
         patterns:
           - "@modelcontextprotocol/*"

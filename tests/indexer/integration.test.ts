@@ -2,7 +2,7 @@
  * Integration tests for indexer
  */
 
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vite-plus/test";
 import { SymbolIndex, MemoryCache } from "@internal/code-indexer";
 import { createLSPSymbolProvider, type LSPClient } from "@internal/lsp-client";
 import { SymbolKind } from "vscode-languageserver-types";
@@ -154,10 +154,8 @@ describe("Indexer Integration", () => {
 
   it("should handle multiple files", async () => {
     // Mock different symbols for different files
-    let callCount = 0;
     vi.mocked(mockLSPClient.getDocumentSymbols).mockImplementation(
       async (uri: string) => {
-        callCount++;
         if (uri.includes("file1")) {
           return [
             {

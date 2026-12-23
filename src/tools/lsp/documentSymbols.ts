@@ -172,7 +172,7 @@ async function handleGetDocumentSymbols(
           result += `${name} [${kind}]\n\n`;
         }
       }
-    } catch (err) {
+    } catch {
       // Fallback: just list symbol names
       result += "Error formatting symbols. Raw symbol names:\n";
       for (const symbol of symbols) {

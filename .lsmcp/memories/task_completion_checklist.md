@@ -8,9 +8,7 @@ updated: 2025-08-16T16:23:31.971Z
 When completing any coding task in the lsmcp project, ensure you:
 
 ## 1. Code Quality Checks
-- [ ] Run `pnpm typecheck` to ensure no TypeScript errors
-- [ ] Run `pnpm lint` to check for linting issues
-- [ ] Run `pnpm format` to ensure consistent formatting
+- [ ] Run `pnpm check` to check format, lint and types
 
 ## 2. Testing
 - [ ] Run `pnpm test:unit` for unit tests

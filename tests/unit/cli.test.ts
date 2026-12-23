@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect } from "vite-plus/test";
 import { parseArgs } from "util";
 import { parseFilePatterns } from "../../src/utils/filePatternParser.ts";
 

@@ -2,7 +2,7 @@
  * Tests for memory database functionality
  */
 
-import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vite-plus/test";
 import { MemoryDatabase } from "./memoryDatabase.ts";
 import { mkdtempSync, rmSync } from "fs";
 import { tmpdir } from "os";
