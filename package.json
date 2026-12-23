@@ -8,7 +8,7 @@
     "url": "git+https://github.com/mizchi/lsmcp.git"
   },
   "engines": {
-    "node": ">=22.0.0"
+    "node": ">=24.0.0"
   },
   "exports": {
     ".": "./dist/lsmcp.js",
@@ -66,7 +66,7 @@
     "@internal/lsp-client": "workspace:*",
     "@internal/types": "workspace:*",
     "@modelcontextprotocol/sdk": "^1.32.3",
-    "@types/node": "^22.20.8",
+    "@types/node": "^24.19.5",
     "@typescript/native-preview": "7.0.0-dev.20260707.2",
     "@vitest/coverage-v8": "^5.1.2",
     "conventional-changelog": "^8.1.3",
