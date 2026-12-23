@@ -145,7 +145,7 @@ export class SymbolIndex extends EventEmitter {
       // Load symbols for each cached file
       for (const filePath of cachedFiles) {
         const cachedSymbols = await this.cache.get(filePath);
-        if (cachedSymbols && cachedSymbols.length > 0) {
+        if (cachedSymbols) {
           const uri = pathToFileURL(filePath).toString();
           // Store without re-caching
           this.storeSymbols(uri, cachedSymbols);

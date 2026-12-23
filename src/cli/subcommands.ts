@@ -297,10 +297,7 @@ export async function indexCommand(
     }
     // Nothing is left to index: forget what earlier runs cached
     try {
-      const cache = new SQLiteCache(projectRoot);
-      for (const file of await cache.getAllFiles()) {
-        cache.delete(file);
-      }
+      new SQLiteCache(projectRoot).clear();
     } catch (error) {
       errorLog(`Failed to clear the symbol cache: ${error}`);
     }
@@ -373,6 +370,9 @@ export async function indexCommand(
       };
 
       cache = new SQLiteCache(projectRoot);
+      if (forceFullIndex) {
+        cache.clear();
+      }
       index = new SymbolIndex(
         projectRoot,
         createLSPSymbolProvider(lspClient, fileContentProvider),

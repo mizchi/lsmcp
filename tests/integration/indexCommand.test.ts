@@ -83,11 +83,11 @@ describe("lsmcp index", () => {
     expect(await lsmcp("index")).toContain("No existing cache found");
   });
 
-  it("should index a changed file when its cached rows cannot be deleted", async () => {
+  it("should index a changed file when the cache cannot be written", async () => {
     await lsmcp("index");
     const db = new DatabaseSync(join(root, ".lsmcp/cache/symbols.db"));
     db.exec(
-      "CREATE TRIGGER locked BEFORE DELETE ON symbols BEGIN SELECT RAISE(ABORT, 'locked'); END",
+      "CREATE TRIGGER locked BEFORE INSERT ON files BEGIN SELECT RAISE(ABORT, 'locked'); END",
     );
     db.close();
     await write("changed", "beta", "delta");
@@ -96,6 +96,36 @@ describe("lsmcp index", () => {
     expect(output).toContain("Detected 1 files to update, 0 files to remove");
     expect(output).toContain("Total symbols: 4");
     expect(output).toContain("src/changed.ts: locked");
+  });
+
+  it("should report the same totals from the cache", async () => {
+    await writeFile(join(root, "src/constant.ts"), "export const one = 1;\n");
+    await writeFile(
+      join(root, "src/twice.ts"),
+      "class A { run() { function x() {} } }\nclass B { run() {} }\nfunction o(a: string): void;\nfunction o(a: any) {}\n",
+    );
+    const totals = (output: string) => output.match(/Total .*/g);
+    const first = totals(await lsmcp("index"));
+    expect(first).toContain("Total files: 5");
+
+    const second = await lsmcp("index");
+    expect(second).toContain("Index is up to date");
+    expect(totals(second)).toEqual(first);
+  });
+
+  it("should apply a new symbolFilter with --full", async () => {
+    await lsmcp("index");
+    await writeFile(
+      join(root, ".lsmcp/config.json"),
+      JSON.stringify({
+        preset: "typescript",
+        files: ["src/**/*.ts"],
+        symbolFilter: { excludePatterns: ["alpha"] },
+      }),
+    );
+    const output = await lsmcp("index", "--full");
+    expect(output).toContain("Total files: 3");
+    expect(output).toContain("Total symbols: 2");
   });
 
   it("should report a file that cannot be read", async () => {
