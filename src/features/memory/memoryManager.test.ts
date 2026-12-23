@@ -173,6 +173,32 @@ This is the actual content`;
       expect(deleted).toBe(false);
     });
   });
+
+  it("should reject names that lead out of the memories directory", async () => {
+    await manager.ensureMemoriesDir();
+    const outside = join(testDir, "README.md");
+    await fs.writeFile(outside, "keep");
+
+    for (const name of [
+      "../../README",
+      "..\\..\\README",
+      "a/../../../README",
+    ]) {
+      await expect(manager.readMemory(name)).rejects.toThrow("Invalid memory");
+      await expect(manager.writeMemory(name, "x")).rejects.toThrow(
+        "Invalid memory",
+      );
+      await expect(manager.deleteMemory(name)).rejects.toThrow(
+        "Invalid memory",
+      );
+    }
+    expect(await fs.readFile(outside, "utf-8")).toBe("keep");
+  });
+
+  it("should accept dots in names", async () => {
+    await manager.writeMemory("v1.0..notes", "content");
+    expect((await manager.readMemory("v1.0..notes"))?.content).toBe("content");
+  });
 });
 
 describe("MemoryManager module", () => {

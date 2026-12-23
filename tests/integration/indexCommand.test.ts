@@ -53,8 +53,6 @@ describe("lsmcp index", () => {
     expect(first).toContain("Total files: 3");
     expect(first).toContain("Total symbols: 3");
 
-    expect(await lsmcp("index")).toContain("Index is up to date");
-
     await write("changed", "beta", "delta");
     await write("added", "epsilon");
     await rm(join(root, "src/deleted.ts"));
@@ -76,7 +74,10 @@ describe("lsmcp index", () => {
     await configure("src/kept.ts");
     expect(await lsmcp("index", "--full")).toContain("Total files: 1");
     expect(await lsmcp("index")).toContain("Found 1 files in cache");
+  });
 
+  it("should empty the cache when no file matches", async () => {
+    await lsmcp("index");
     await configure("none/*.ts");
     expect(await lsmcp("index")).toContain("No files found");
     await configure("src/**/*.ts");

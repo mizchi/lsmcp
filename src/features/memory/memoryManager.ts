@@ -16,6 +16,13 @@ export class MemoryManager {
     this.memoriesPath = join(rootPath, ".lsmcp", "memories");
   }
 
+  private getMemoryPath(name: string): string {
+    if (/[/\\]/.test(name)) {
+      throw new Error(`Invalid memory name '${name}': it must not be a path`);
+    }
+    return join(this.memoriesPath, `${name}.md`);
+  }
+
   async ensureMemoriesDir(): Promise<void> {
     if (!existsSync(this.memoriesPath)) {
       await mkdir(this.memoriesPath, { recursive: true });
@@ -30,7 +37,7 @@ export class MemoryManager {
 
   async readMemory(name: string): Promise<SerenityMemory | null> {
     await this.ensureMemoriesDir();
-    const filePath = join(this.memoriesPath, `${name}.md`);
+    const filePath = this.getMemoryPath(name);
 
     try {
       const content = await readFile(filePath, "utf-8");
@@ -65,7 +72,7 @@ export class MemoryManager {
 
   async writeMemory(name: string, content: string): Promise<void> {
     await this.ensureMemoriesDir();
-    const filePath = join(this.memoriesPath, `${name}.md`);
+    const filePath = this.getMemoryPath(name);
 
     const now = new Date().toISOString();
     const existingMemory = await this.readMemory(name);
@@ -81,7 +88,7 @@ updated: ${now}
   }
 
   async deleteMemory(name: string): Promise<boolean> {
-    const filePath = join(this.memoriesPath, `${name}.md`);
+    const filePath = this.getMemoryPath(name);
 
     try {
       await unlink(filePath);
