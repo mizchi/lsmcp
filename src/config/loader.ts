@@ -113,7 +113,7 @@ export interface ConfigSources {
 /**
  * Load options for the configuration loader
  */
-export interface LoadOptions {
+interface LoadOptions {
   /** Root directory for resolving relative paths */
   rootPath?: string;
   /** Whether to validate the configuration */
@@ -128,7 +128,7 @@ export type { ExtendedLSMCPConfig } from "./schema.ts";
 /**
  * Result from loading configuration
  */
-export interface LoadResult {
+interface LoadResult {
   /** The loaded configuration */
   config: ExtendedLSMCPConfig;
   /** Source of the configuration */

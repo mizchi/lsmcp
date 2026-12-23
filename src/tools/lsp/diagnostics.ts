@@ -6,6 +6,7 @@ import {
   log,
   LogLevel,
   waitForDiagnosticsWithRetry,
+  toFileUri,
 } from "@internal/lsp-client";
 import { createLSPTool } from "./toolFactory.ts";
 import { DiagnosticResultBuilder } from "@internal/types";
@@ -49,7 +50,7 @@ interface GetDiagnosticsSuccess {
 /**
  * Enhanced diagnostics with better error handling and debugging
  */
-export async function getDiagnosticsWithLSPV2(
+async function getDiagnosticsWithLSPV2(
   request: GetDiagnosticsRequest,
   lspClient?: LSPClient,
 ): Promise<Result<GetDiagnosticsSuccess, string>> {
@@ -64,7 +65,7 @@ export async function getDiagnosticsWithLSPV2(
     const path = await import("path");
     const absolutePath = path.resolve(request.root, request.relativePath);
     const fileContent = await fs.readFile(absolutePath, "utf-8");
-    const fileUri = `file://${absolutePath}`;
+    const fileUri = toFileUri(absolutePath);
 
     // Get client from parameter or global state
 

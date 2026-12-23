@@ -7,7 +7,7 @@ import type { ChildProcess } from "child_process";
 import { spawn } from "child_process";
 // import { resolve } from "path";  // Currently unused
 
-export interface TypescriptClientInstance {
+interface TypescriptClientInstance {
   client: LSPClient;
   process: ChildProcess;
 }

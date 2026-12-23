@@ -5,7 +5,7 @@
 import { z } from "zod";
 
 // Server characteristics schema
-export const serverCharacteristicsSchema = z.object({
+const serverCharacteristicsSchema = z.object({
   /** Time to wait after opening a document before sending requests (ms) */
   documentOpenDelay: z
     .number()
@@ -59,10 +59,8 @@ export const serverCharacteristicsSchema = z.object({
     .describe("Whether the server supports pull diagnostics"),
 });
 
-export type ServerCharacteristics = z.infer<typeof serverCharacteristicsSchema>;
-
 // Server capabilities schema
-export const serverCapabilitiesSchema = z.object({
+const serverCapabilitiesSchema = z.object({
   supportsRename: z.boolean().optional(),
   supportsReferences: z.boolean().optional(),
   supportsDefinition: z.boolean().optional(),
@@ -79,7 +77,7 @@ export const serverCapabilitiesSchema = z.object({
   supportsSemanticTokens: z.boolean().optional(),
 });
 
-export type ServerCapabilities = z.infer<typeof serverCapabilitiesSchema>;
+type ServerCapabilities = z.infer<typeof serverCapabilitiesSchema>;
 
 // Individual binary find strategy types
 const venvItemSchema = z.object({
@@ -152,20 +150,19 @@ const globalItemSchema = z.object({
   ...probedFields,
 });
 
-export const binFindStrategyItemSchema: z.ZodType<BinFindStrategyItem> = z.lazy(
-  () =>
-    z.discriminatedUnion("type", [
-      venvItemSchema,
-      nodeModulesItemSchema,
-      globalItemSchema,
-      uvItemSchema,
-      npxItemSchema,
-      pathItemSchema,
-    ]),
+const binFindStrategyItemSchema: z.ZodType<BinFindStrategyItem> = z.lazy(() =>
+  z.discriminatedUnion("type", [
+    venvItemSchema,
+    nodeModulesItemSchema,
+    globalItemSchema,
+    uvItemSchema,
+    npxItemSchema,
+    pathItemSchema,
+  ]),
 );
 
 // Binary find strategy schema
-export const binFindStrategySchema = z.object({
+const binFindStrategySchema = z.object({
   /** Ordered list of strategies to try */
   strategies: z
     .array(binFindStrategyItemSchema)
@@ -181,7 +178,7 @@ export const binFindStrategySchema = z.object({
 export type BinFindStrategy = z.infer<typeof binFindStrategySchema>;
 
 // LSP client config base schema (common fields)
-export const lspClientConfigBaseSchema = z.object({
+const lspClientConfigBaseSchema = z.object({
   /** Adapter ID */
   id: z.string().optional().describe("Adapter ID"),
 
@@ -234,12 +231,12 @@ export const lspClientConfigBaseSchema = z.object({
 });
 
 // LSP client config type (no runtime-only fields anymore)
-export const lspClientConfigSchema = lspClientConfigBaseSchema;
+const lspClientConfigSchema = lspClientConfigBaseSchema;
 
 export type LspClientConfig = z.infer<typeof lspClientConfigBaseSchema>;
 
 // Preset schema
-export const presetSchema = lspClientConfigSchema.extend({
+const presetSchema = lspClientConfigSchema.extend({
   /** Unique identifier */
   presetId: z.string().describe("Unique preset identifier"),
 
@@ -419,57 +416,12 @@ export interface ExtendedLSMCPConfig extends LSMCPConfig {
 }
 
 // Default symbol filter configuration
-export const DEFAULT_SYMBOL_FILTER = {
-  excludeKinds: [
-    "Variable",
-    "Constant",
-    "String",
-    "Number",
-    "Boolean",
-    "Array",
-    "Object",
-    "Key",
-    "Null",
-  ],
-  excludePatterns: ["callback", "temp", "tmp", "_", "^[a-z]$"],
-  includeOnlyTopLevel: false,
-};
 
 // Default configuration
-export const DEFAULT_CONFIG: LSMCPConfig = {
-  files: [], // No default files - must be specified by preset or config
-  settings: {
-    autoIndex: false,
-    indexConcurrency: 5,
-    autoIndexDelay: 500,
-    enableWatchers: true,
-    memoryLimit: 1024,
-  },
-  symbolFilter: DEFAULT_SYMBOL_FILTER,
-  ignorePatterns: ["**/node_modules/**", "**/dist/**", "**/.git/**"],
-  experiments: {
-    memory: false, // Default to disabled
-  },
-};
 
 /**
  * Validate config against schema
  */
 export function validateConfig(config: unknown): LSMCPConfig {
   return configSchema.parse(config);
-}
-
-/**
- * Create config from preset
- */
-export function createConfigFromPreset(
-  preset: string,
-  indexPatterns?: string[],
-): LSMCPConfig {
-  return {
-    ...DEFAULT_CONFIG,
-    preset,
-    files: indexPatterns || [], // No default files - must be specified
-    symbolFilter: DEFAULT_SYMBOL_FILTER,
-  };
 }

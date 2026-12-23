@@ -5,7 +5,7 @@
 import { z } from "zod";
 
 // Base schemas for common LSP parameters
-export const lspSchemas = {
+const lspSchemas = {
   root: z.string().describe("Root directory for resolving relative paths"),
 
   relativePath: z.string().describe("File path (relative to root)"),
@@ -61,52 +61,7 @@ export const fileLocationSchema = z.object({
   relativePath: lspSchemas.relativePath,
 });
 
-export const symbolLocationSchema = z.object({
-  root: lspSchemas.root,
-  relativePath: lspSchemas.relativePath,
-  line: lspSchemas.line,
-  symbolName: lspSchemas.symbolName,
-});
-
-export const definitionSchema = symbolLocationSchema.extend({
-  before: lspSchemas.before.optional(),
-  after: lspSchemas.after.optional(),
-  includeBody: lspSchemas.includeBody.optional(),
-});
-
-export const hoverSchema = z.object({
-  root: lspSchemas.root,
-  relativePath: lspSchemas.relativePath,
-  line: lspSchemas.line.optional(),
-  character: lspSchemas.character.optional(),
-  column: lspSchemas.column.optional(),
-  textTarget: lspSchemas.textTarget.optional(),
-});
-
-export const diagnosticsSchema = z.object({
-  root: lspSchemas.root,
-  relativePath: lspSchemas.relativePath,
-  forceRefresh: lspSchemas.forceRefresh.optional(),
-  timeout: lspSchemas.timeout.optional(),
-});
-
 // Formatting options schema
-export const formattingOptionsSchema = z.object({
-  tabSize: z.number().default(2).describe("Number of spaces for indentation"),
-  insertSpaces: z
-    .boolean()
-    .default(true)
-    .describe("Use spaces instead of tabs"),
-  trimTrailingWhitespace: z
-    .boolean()
-    .default(true)
-    .describe("Trim trailing whitespace"),
-  insertFinalNewline: z
-    .boolean()
-    .default(true)
-    .describe("Insert final newline"),
-  trimFinalNewlines: z.boolean().default(true).describe("Trim final newlines"),
-});
 
 // Re-export commonSchemas for backward compatibility
 export const commonSchemas = lspSchemas;

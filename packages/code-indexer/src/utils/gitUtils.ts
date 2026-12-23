@@ -10,7 +10,7 @@ import { Result, ok, err } from "neverthrow";
 import { debugLogWithPrefix } from "../../../../src/utils/debugLog.ts";
 
 // Error types
-export type GitError =
+type GitError =
   | { type: "NOT_GIT_REPO"; message: string }
   | { type: "INVALID_HASH"; message: string }
   | { type: "HASH_NOT_FOUND"; message: string; hash: string }

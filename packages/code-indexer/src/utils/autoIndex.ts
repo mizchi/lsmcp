@@ -48,15 +48,3 @@ async function performAutoIndex(rootPath: string): Promise<void> {
     errorLog("Auto-index error:", error);
   }
 }
-
-/**
- * Force immediate index update without waiting
- */
-export async function forceAutoIndex(rootPath: string): Promise<void> {
-  if (updateTimer) {
-    clearTimeout(updateTimer);
-    updateTimer = null;
-  }
-
-  await performAutoIndex(rootPath);
-}

@@ -2,6 +2,7 @@
  * LSP server runner functions
  */
 
+import packageJson from "../package.json" with { type: "json" };
 import { debug as debugLog } from "./utils/mcpHelpers.ts";
 import type { McpToolDef, McpContext } from "@internal/types";
 import { ErrorContext, formatError } from "./utils/errorHandler.ts";
@@ -15,12 +16,8 @@ import { highLevelTools, onboardingToolsList } from "./tools/toolLists.ts";
 import { getSerenityToolsList } from "./tools/index.ts";
 import { createGetSymbolDetailsTool } from "./tools/highlevel/indexTools.ts";
 import { adapterCandidates } from "./presets/utils.ts";
-import {
-  spawnFirstWorking,
-  spawnServer,
-  splitCommand,
-} from "./utils/binFinder.ts";
-import { PresetRegistry, type ExtendedLSMCPConfig } from "./config/loader.ts";
+import { spawnFirstWorking } from "./utils/binFinder.ts";
+import { type ExtendedLSMCPConfig } from "./config/loader.ts";
 import type { LspClientConfig } from "./config/schema.ts";
 import { promptHandlers } from "./mcp/prompts/promptHandlers.ts";
 
@@ -111,7 +108,7 @@ export async function runLanguageServerWithConfig(
       await import("./utils/mcpServerHelpers.ts");
     const server = createMcpServerManager({
       name: `lsmcp (${config.name})`,
-      version: "0.1.0",
+      version: packageJson.version,
     });
 
     // Set context in server
@@ -133,12 +130,6 @@ export async function runLanguageServerWithConfig(
     const serenityToolsConfig: any = {};
     if (config.languageFeatures) {
       serenityToolsConfig.languageFeatures = config.languageFeatures;
-    }
-    // Support both old memoryAdvanced and new experiments.memory
-    const memoryEnabled =
-      (config as any).experiments?.memory || (config as any).memoryAdvanced;
-    if (memoryEnabled) {
-      serenityToolsConfig.memoryAdvanced = memoryEnabled;
     }
     const serenityTools = getSerenityToolsList(
       Object.keys(serenityToolsConfig).length > 0
@@ -194,270 +185,6 @@ export async function runLanguageServerWithConfig(
       operation: "MCP server startup",
       language: config.id,
       details: { command: `${config.bin} ${config.args?.join(" ") || ""}` },
-    };
-    errorLog(formatError(error as Error, context));
-    process.exit(1);
-  }
-}
-
-export async function runLanguageServer(
-  language: string,
-  positionals: string[] = [],
-  customEnv: Record<string, string | undefined> | undefined,
-  presetRegistry: PresetRegistry,
-) {
-  debugLog(
-    `[lsmcp] runLanguageServer called with language: ${language}, args: ${JSON.stringify(
-      positionals,
-    )}`,
-  );
-
-  // Check if this came from a preset
-  const preset = presetRegistry.get(language);
-  if (!preset) {
-    const supported = Array.from(presetRegistry.list());
-    errorLog(`Error: Language '${language}' is not supported.`);
-    errorLog(
-      `Supported languages: ${supported.map((c) => c.presetId).join(", ")}`,
-    );
-    errorLog("Or use --bin option to specify a custom LSP server.");
-    process.exit(1);
-  }
-
-  // Convert preset to adapter-like structure for compatibility
-  const adapter = preset as any;
-
-  const candidates = adapterCandidates(adapter, process.cwd());
-  let fullCommand = "";
-
-  try {
-    const projectRoot = process.cwd();
-    const initOptions = adapter?.initializationOptions as
-      | Record<string, unknown>
-      | undefined;
-    const serverCharacteristics = adapter?.serverCharacteristics;
-
-    // Convert ServerCharacteristics to IServerCharacteristics (with required fields)
-    const serverChars = serverCharacteristics
-      ? {
-          documentOpenDelay: serverCharacteristics.documentOpenDelay ?? 100,
-          operationTimeout: serverCharacteristics.operationTimeout ?? 30000,
-          supportsIncrementalSync:
-            serverCharacteristics.supportsIncrementalSync,
-          supportsPullDiagnostics:
-            serverCharacteristics.supportsPullDiagnostics,
-        }
-      : undefined;
-
-    const { createAndInitializeLSPClient } =
-      await import("@internal/lsp-client");
-    const { lspProcess, lspClient } = await spawnFirstWorking(
-      candidates,
-      { cwd: projectRoot, env: { ...process.env, ...customEnv } },
-      (lspProcess, { command, args }) => {
-        debugLog(
-          `[lsmcp] Using LSP command '${command}' for language '${language}'`,
-        );
-        fullCommand =
-          args.length > 0 ? `${command} ${args.join(" ")}` : command;
-        return createAndInitializeLSPClient(
-          projectRoot,
-          lspProcess,
-          language,
-          initOptions,
-          serverChars,
-        );
-      },
-    );
-
-    // Create file system API using Node.js implementation
-    const { NodeFileSystemApi } =
-      await import("./infrastructure/NodeFileSystemApi.ts");
-    const fileSystemApi = new NodeFileSystemApi();
-
-    // Create MCP context
-    const mcpContext: McpContext = {
-      lspClient: lspClient, // Direct LSPClient instance
-      fs: fileSystemApi,
-      config: { ...preset },
-    };
-
-    // Start MCP server
-    const { createMcpServerManager } =
-      await import("./utils/mcpServerHelpers.ts");
-    const server = createMcpServerManager({
-      name: `lsmcp (${language})`,
-      version: "0.1.0",
-    });
-
-    // Set context in server
-    server.setContext(mcpContext);
-
-    // Create capability filter
-    const capabilityFilter = createCapabilityFilter();
-
-    // Create LSP tools with the adapter
-    const lspTools = createLSPTools(lspClient);
-
-    // Register all tools (filtered by unsupported list AND capabilities)
-    let filteredLspTools = filterUnsupportedTools(lspTools, adapter?.disable);
-
-    // Apply capability-based filtering
-    filteredLspTools = capabilityFilter.filterTools(filteredLspTools);
-
-    // Get Serenity tools based on config
-    // Note: For adapters, we need to check if languageFeatures is available
-    const adapterLanguageFeatures = (adapter as any)?.languageFeatures;
-    const serenityTools = getSerenityToolsList(
-      adapterLanguageFeatures
-        ? { languageFeatures: adapterLanguageFeatures }
-        : undefined,
-    );
-
-    const allTools: McpToolDef<any>[] = [
-      ...filteredLspTools,
-      ...highLevelTools, // Analysis tools are always available
-      ...serenityTools, // Serenity tools for symbol editing and memory (config-based)
-      ...onboardingToolsList, // Onboarding tools for symbol indexing
-    ];
-    server.registerTools(allTools);
-
-    // Register prompts with the server
-    server.registerPrompts(promptHandlers);
-
-    // Start the server
-    await server.start();
-    debugLog(`lsmcp MCP server connected for language: ${language}`);
-
-    // Handle LSP process errors
-    lspProcess.on("error", (error) => {
-      const context: ErrorContext = {
-        operation: "LSP server process",
-        language,
-        details: { command: fullCommand },
-      };
-      errorLog(formatError(error, context));
-      process.exit(1);
-    });
-
-    lspProcess.on("exit", (code) => {
-      if (code !== 0) {
-        errorLog(`LSP server exited with code ${code}`);
-        process.exit(code || 1);
-      }
-    });
-  } catch (error) {
-    const context: ErrorContext = {
-      operation: "MCP server startup",
-      language,
-      details: { command: fullCommand },
-    };
-    errorLog(formatError(error as Error, context));
-    process.exit(1);
-  }
-}
-
-export async function runCustomLspServer(
-  bin: string,
-  customEnv?: Record<string, string | undefined>,
-): Promise<void> {
-  debugLog(`[lsmcp] Using custom LSP command: ${bin}`);
-
-  try {
-    // Parse the custom command
-    const projectRoot = process.cwd();
-    const [cmd, ...cmdArgs] = splitCommand(bin);
-
-    // Spawn LSP server process
-    const lspProcess = spawnServer(cmd, cmdArgs, {
-      cwd: projectRoot,
-      env: {
-        ...process.env,
-        ...customEnv,
-      },
-    });
-
-    // Create and initialize LSP client
-    const { createAndInitializeLSPClient } =
-      await import("@internal/lsp-client");
-    const lspClient = await createAndInitializeLSPClient(
-      projectRoot,
-      lspProcess,
-      undefined,
-      undefined,
-      undefined,
-    );
-
-    // Create file system API using Node.js implementation
-    const { NodeFileSystemApi } =
-      await import("./infrastructure/NodeFileSystemApi.ts");
-    const fileSystemApi = new NodeFileSystemApi();
-
-    // Create MCP context
-    const mcpContext: McpContext = {
-      lspClient: lspClient, // Direct LSPClient instance
-      fs: fileSystemApi,
-      config: {},
-    };
-
-    // Start MCP server
-    const { createMcpServerManager } =
-      await import("./utils/mcpServerHelpers.ts");
-    const server = createMcpServerManager({
-      name: `lsmcp (custom)`,
-      version: "0.1.0",
-    });
-
-    // Set context in server
-    server.setContext(mcpContext);
-
-    // Create capability filter
-    const capabilityFilter = createCapabilityFilter();
-
-    // Create LSP tools with the adapter
-    const lspTools = createLSPTools(lspClient);
-
-    // Register all LSP tools (filtered by capabilities) and analysis tools
-    const filteredLspTools = capabilityFilter.filterTools(lspTools);
-    // Get Serenity tools based on config
-    // Note: adapter/resolved doesn't have languageFeatures yet - using undefined
-    const serenityTools = getSerenityToolsList(undefined);
-
-    const allTools: McpToolDef<any>[] = [
-      ...filteredLspTools,
-      ...highLevelTools, // Analysis tools are always available
-      ...serenityTools, // Serenity tools for symbol editing and memory (config-based)
-      ...onboardingToolsList, // Onboarding tools for symbol indexing
-    ];
-    server.registerTools(allTools);
-
-    // Register prompts with the server
-    server.registerPrompts(promptHandlers);
-
-    // Start the server
-    await server.start();
-    debugLog(`lsmcp MCP server connected for custom LSP: ${bin}`);
-
-    // Handle LSP process errors
-    lspProcess.on("error", (error) => {
-      const context: ErrorContext = {
-        operation: "LSP server process",
-        details: { command: bin },
-      };
-      errorLog(formatError(error, context));
-      process.exit(1);
-    });
-
-    lspProcess.on("exit", (code) => {
-      if (code !== 0) {
-        errorLog(`LSP server exited with code ${code}`);
-        process.exit(code || 1);
-      }
-    });
-  } catch (error) {
-    const context: ErrorContext = {
-      operation: "MCP server startup",
-      details: { command: bin },
     };
     errorLog(formatError(error as Error, context));
     process.exit(1);

@@ -203,5 +203,3 @@ export function createGetSymbolsOverviewTool(
     },
   };
 }
-
-// Removed createQuerySymbolsTool - functionality now in search_symbols tool

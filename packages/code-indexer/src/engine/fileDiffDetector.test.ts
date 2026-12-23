@@ -1,7 +1,6 @@
 import { describe, it, expect, beforeEach } from "vite-plus/test";
 import {
   ContentHashDiffChecker,
-  OptimizedDiffChecker,
   type FileDiffChecker,
 } from "./fileDiffDetector.ts";
 import { createTestFileSymbols } from "./testHelpers.ts";
@@ -102,37 +101,6 @@ describe("ContentHashDiffChecker", () => {
   });
 });
 
-describe("OptimizedDiffChecker", () => {
-  let checker: ContentHashDiffChecker; // OptimizedDiffChecker is now an alias
-
-  beforeEach(() => {
-    checker = new OptimizedDiffChecker();
-  });
-
-  describe("checkFile", () => {
-    it("should currently delegate to ContentHashDiffChecker", () => {
-      const content = "const x = 1;";
-      const result = checker.checkFile(content, undefined);
-
-      expect(result.hasChanged).toBe(true);
-      expect(result.reason).toBe("new");
-      expect(result.contentHash).toBeDefined();
-    });
-
-    it("should handle unchanged files", () => {
-      const content = "const x = 1;";
-      const existingFile = createTestFileSymbols({
-        contentHash: "749b17640bf18d96c509f518d6f1a4b41d8cdc60", // SHA1 hash
-      });
-
-      const result = checker.checkFile(content, existingFile);
-
-      expect(result.hasChanged).toBe(false);
-      expect(result.reason).toBe("unchanged");
-    });
-  });
-});
-
 describe("FileDiffChecker Performance", () => {
   it("should handle many small files efficiently", () => {
     const checker = new ContentHashDiffChecker();
@@ -165,7 +133,6 @@ describe("FileDiffChecker Performance", () => {
 describe("FileDiffChecker Contract", () => {
   const testImplementations: Array<[string, () => FileDiffChecker]> = [
     ["ContentHashDiffChecker", () => new ContentHashDiffChecker()],
-    ["OptimizedDiffChecker", () => new ContentHashDiffChecker()], // Alias
   ];
 
   testImplementations.forEach(([name, createChecker]) => {

@@ -11,7 +11,6 @@ import {
   updateIndexIncremental,
   indexFiles,
 } from "@internal/code-indexer";
-// Remove getLSPClient - no longer needed
 import { loadIndexConfig } from "@internal/code-indexer";
 import { glob } from "gitaware-glob";
 import { debugLogWithPrefix } from "../../utils/debugLog.ts";

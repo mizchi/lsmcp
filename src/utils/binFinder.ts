@@ -286,7 +286,7 @@ export function quoteForCmd(token: string): string {
  * Spawn a language server. npm bins are `.cmd` shims on Windows, which can
  * only be started through a shell; the shell joins tokens without quoting.
  */
-export function spawnServer(
+function spawnServer(
   command: string,
   args: string[],
   options: SpawnOptions,

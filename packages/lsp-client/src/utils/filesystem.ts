@@ -85,17 +85,3 @@ export const nodeFileSystemApi: IFileSystem = {
 };
 
 // Additional file system utilities not in IFileSystem interface
-export async function stat(filePath: string): Promise<{
-  isFile: boolean;
-  isDirectory: boolean;
-  size: number;
-  mtime: Date;
-}> {
-  const stats = await fs.promises.stat(filePath);
-  return {
-    isFile: stats.isFile(),
-    isDirectory: stats.isDirectory(),
-    size: stats.size,
-    mtime: stats.mtime,
-  };
-}

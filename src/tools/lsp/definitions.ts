@@ -3,7 +3,12 @@ import { z } from "zod";
 import { commonSchemas } from "@internal/types";
 import { err, ok, type Result } from "neverthrow";
 import type { McpToolDef } from "@internal/types";
-import { debug, validateLineAndSymbol } from "@internal/lsp-client";
+import {
+  debug,
+  validateLineAndSymbol,
+  toFilePath,
+  toFileUri,
+} from "@internal/lsp-client";
 import { readFileSync } from "fs";
 import path from "path";
 import { pathToFileURL } from "url";
@@ -203,12 +208,7 @@ async function getDefinitionsWithLSP(
       let defPath = "";
       if (location.uri) {
         debug("[lspGetDefinitions] Processing location URI:", location.uri);
-        // Remove file:// prefix and handle both file:// and file:/// formats
-        defPath = location.uri.replace(/^file:\/\/\/?/, "/");
-        // For Windows paths, handle file:///C:/ format
-        if (defPath.match(/^\/[A-Za-z]:\//)) {
-          defPath = defPath.substring(1);
-        }
+        defPath = toFilePath(location.uri);
         debug("[lspGetDefinitions] Resolved path:", defPath);
       } else {
         debug("[lspGetDefinitions] Location has no URI:", location);
@@ -260,7 +260,7 @@ async function getDefinitionsWithLSP(
         // Try to get the full body of the symbol using document symbols
         try {
           // Get document symbols for the definition file
-          const defFileUri = `file://${defPath}`;
+          const defFileUri = toFileUri(defPath);
           const symbols = await client.getDocumentSymbols(defFileUri);
 
           // Find the symbol at the definition position
@@ -342,13 +342,6 @@ async function getDefinitionsWithLSP(
   } catch (error) {
     return err(error instanceof Error ? error.message : String(error));
   }
-}
-
-export async function getDefinitions(
-  request: GetDefinitionsRequest,
-  client: LSPClient,
-): Promise<Result<GetDefinitionsSuccess, string>> {
-  return getDefinitionsWithLSP(request, client);
 }
 
 /**

@@ -10,7 +10,6 @@ import type {
   IServerCharacteristicsProvider,
   IServerCharacteristics,
 } from "../interfaces.ts";
-import { errorLog } from "../../../../src/utils/debugLog.ts";
 
 // Default logger (no-op)
 export class DefaultLogger implements ILogger {
@@ -29,20 +28,6 @@ export class DefaultLogger implements ILogger {
 }
 
 // Console logger for debugging
-export class ConsoleLogger implements ILogger {
-  debug(...args: any[]): void {
-    console.debug(...args);
-  }
-  info(...args: any[]): void {
-    console.info(...args);
-  }
-  warn(...args: any[]): void {
-    console.warn(...args);
-  }
-  error(...args: any[]): void {
-    errorLog(...args);
-  }
-}
 
 // Default error handler
 export class DefaultErrorHandler implements IErrorHandler {

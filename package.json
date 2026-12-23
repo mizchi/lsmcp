@@ -58,7 +58,6 @@
     "gitaware-glob": "^0.2.0",
     "glob": "^15.0.9",
     "minimatch": "^11.0.21",
-    "uuid": "^14.0.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {

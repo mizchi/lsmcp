@@ -2,7 +2,7 @@ import { readFile, writeFile, readdir, unlink, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { existsSync } from "node:fs";
 // Define SerenityMemory type locally
-export interface SerenityMemory {
+interface SerenityMemory {
   name: string;
   content: string;
   createdAt: Date;

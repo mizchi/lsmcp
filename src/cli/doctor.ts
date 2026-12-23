@@ -12,7 +12,7 @@ import type { Preset } from "../config/schema.ts";
 import { registerBuiltinAdapters } from "../config/presets.ts";
 import { findMoonBitManifest } from "../utils/projectDetector.ts";
 
-export interface DoctorResult {
+interface DoctorResult {
   projectRoot: string;
   detectedLanguages: DetectedLanguage[];
   availableServers: AvailableServer[];
@@ -20,14 +20,14 @@ export interface DoctorResult {
   claudeCodeCommands: string[];
 }
 
-export interface DetectedLanguage {
+interface DetectedLanguage {
   name: string;
   reason: string;
   files: string[];
   preset?: string;
 }
 
-export interface AvailableServer {
+interface AvailableServer {
   preset: string;
   name: string;
   installed: boolean;
@@ -35,7 +35,7 @@ export interface AvailableServer {
   installCommand?: string;
 }
 
-export interface McpConfiguration {
+interface McpConfiguration {
   preset: string;
   claudeCommand: string;
 }

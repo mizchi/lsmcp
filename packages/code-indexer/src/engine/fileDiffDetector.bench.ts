@@ -1,8 +1,5 @@
 import { describe, test } from "vite-plus/test";
-import {
-  ContentHashDiffChecker,
-  OptimizedDiffChecker,
-} from "./fileDiffDetector.ts";
+import { ContentHashDiffChecker } from "./fileDiffDetector.ts";
 import { createTestFileSymbols } from "./testHelpers.ts";
 
 function bench(name: string, fn: () => void): void {
@@ -82,30 +79,6 @@ describe("FileDiffDetector Benchmarks", () => {
     });
   });
 
-  describe("OptimizedDiffChecker", () => {
-    const checker = new OptimizedDiffChecker();
-
-    bench("new file - small content", () => {
-      checker.checkFile(smallContent, undefined);
-    });
-
-    bench("new file - medium content", () => {
-      checker.checkFile(mediumContent, undefined);
-    });
-
-    bench("new file - large content (100KB)", () => {
-      checker.checkFile(largeContent, undefined);
-    });
-
-    bench("unchanged file - small content", () => {
-      checker.checkFile(smallContent, existingFileUnchanged);
-    });
-
-    bench("changed file - small content", () => {
-      checker.checkFile(smallContent, existingFileChanged);
-    });
-  });
-
   describe("Batch Processing", () => {
     const checker = new ContentHashDiffChecker();
     const files = Array.from({ length: 100 }, (_, i) => `const x = ${i};`);
@@ -136,30 +109,6 @@ describe("FileDiffDetector Benchmarks", () => {
 
     bench("special characters content hashing", () => {
       checker.checkFile(specialCharsContent, undefined);
-    });
-  });
-
-  describe("Comparison: ContentHashDiffChecker vs OptimizedDiffChecker", () => {
-    const contentChecker = new ContentHashDiffChecker();
-    const optimizedChecker = new OptimizedDiffChecker();
-    const testContent = mediumContent;
-
-    bench("ContentHashDiffChecker - mixed operations", () => {
-      // New file
-      contentChecker.checkFile(testContent, undefined);
-      // Unchanged file
-      contentChecker.checkFile(smallContent, existingFileUnchanged);
-      // Changed file
-      contentChecker.checkFile(testContent, existingFileChanged);
-    });
-
-    bench("OptimizedDiffChecker - mixed operations", () => {
-      // New file
-      optimizedChecker.checkFile(testContent, undefined);
-      // Unchanged file
-      optimizedChecker.checkFile(smallContent, existingFileUnchanged);
-      // Changed file
-      optimizedChecker.checkFile(testContent, existingFileChanged);
     });
   });
 

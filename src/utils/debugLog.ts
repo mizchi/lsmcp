@@ -9,12 +9,7 @@
  * since stdout is used for MCP protocol communication.
  */
 
-import {
-  mcpDebug,
-  mcpDebugWithPrefix,
-  mcpError,
-  mcpConditionalDebug,
-} from "./mcp-logger.ts";
+import { mcpDebug, mcpDebugWithPrefix, mcpError } from "./mcp-logger.ts";
 
 /**
  * Debug logging function that respects LSMCP_DEBUG environment variable
@@ -56,19 +51,3 @@ export function debugLogWithPrefix(prefix: string, ...args: unknown[]): void {
 export function errorLog(...args: unknown[]): void {
   mcpError(...args);
 }
-
-/**
- * Conditional debug logging - only logs if condition is true and LSMCP_DEBUG=1
- *
- * @param condition Boolean condition
- * @param args Arguments to log if condition is true
- *
- * @example
- * conditionalDebug(files.length > 100, "Large file set detected:", files.length);
- */
-export function conditionalDebug(condition: boolean, ...args: unknown[]): void {
-  mcpConditionalDebug(condition, ...args);
-}
-
-// Re-export for backward compatibility with existing debug utilities
-export { debugLog as debug };

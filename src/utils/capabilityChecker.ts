@@ -2,6 +2,7 @@
  * LSP capability checker utility
  */
 
+import { toFileUri } from "@internal/lsp-client";
 import type { ServerCapabilities } from "vscode-languageserver-protocol";
 import { spawn } from "child_process";
 import { debugLogWithPrefix } from "./debugLog.ts";
@@ -95,7 +96,7 @@ async function getCapabilitiesFromLSP(
         params: {
           processId: process.pid,
           rootPath: process.cwd(),
-          rootUri: `file://${process.cwd()}`,
+          rootUri: toFileUri(process.cwd()),
           capabilities: {},
           trace: "off",
         },

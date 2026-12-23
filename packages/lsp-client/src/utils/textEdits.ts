@@ -40,37 +40,3 @@ export function applyTextEdits(text: string, edits: TextEdit[]): string {
   }
   return result + text.slice(copiedUpTo);
 }
-
-export function positionToOffset(text: string, position: Position): number {
-  const lines = text.split("\n");
-  let offset = 0;
-
-  for (let i = 0; i < position.line && i < lines.length; i++) {
-    offset += lines[i].length + 1; // +1 for newline
-  }
-
-  if (position.line < lines.length) {
-    offset += Math.min(position.character, lines[position.line].length);
-  }
-
-  return offset;
-}
-
-export function offsetToPosition(text: string, offset: number): Position {
-  const lines = text.split("\n");
-  let currentOffset = 0;
-  let line = 0;
-
-  while (
-    line < lines.length &&
-    currentOffset + lines[line].length + 1 <= offset
-  ) {
-    currentOffset += lines[line].length + 1;
-    line++;
-  }
-
-  return {
-    line,
-    character: offset - currentOffset,
-  };
-}

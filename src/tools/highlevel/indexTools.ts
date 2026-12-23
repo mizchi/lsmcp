@@ -19,13 +19,8 @@ import {
   getSymbolKindName,
   parseSymbolKind,
 } from "@internal/code-indexer";
-// Remove getLSPClient - no longer needed
 import { loadIndexConfig } from "@internal/code-indexer";
 import { getAdapterDefaultPattern } from "@internal/code-indexer";
-
-// Index management tools removed - now using internal functions from @internal/code-indexer
-
-// indexFilesTool removed - replaced by automatic indexing in search and overview tools
 
 // Symbol query tools
 
@@ -340,10 +335,6 @@ Examples:
     return output;
   },
 };
-
-// clearIndexTool removed - now using internal functions from @internal/code-indexer directly
-
-// updateIndexIncrementalTool removed - functionality is now internal to search and overview tools
 
 import { getProjectOverviewTool } from "./projectOverview.ts";
 import { createGetSymbolDetailsTool } from "./getSymbolDetails.ts";

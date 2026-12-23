@@ -117,10 +117,6 @@ async function handleGetDocumentSymbols(
     let symbols: any[];
     try {
       symbols = await client.getDocumentSymbols(fileUri);
-      console.log(
-        `[DEBUG] Document symbols for ${relativePath}:`,
-        JSON.stringify(symbols, null, 2),
-      );
     } catch (error) {
       debugLogWithPrefix(
         "DEBUG",

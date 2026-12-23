@@ -130,9 +130,19 @@ export default defineConfig({
     },
     overrides: [
       {
+        // stdout carries the MCP protocol
+        files: ["src/**/*.ts", "packages/*/src/**/*.ts"],
+        rules: { "no-console": ["error", { allow: ["error", "warn"] }] },
+      },
+      {
+        // Commands that print their result and exit
+        files: ["src/cli/**/*.ts"],
+        rules: { "no-console": "off" },
+      },
+      {
         // expect(mock.method) and method stubs
         files: ["**/*.test.ts", "tests/**/*.ts"],
-        rules: { "typescript/unbound-method": "off" },
+        rules: { "typescript/unbound-method": "off", "no-console": "off" },
       },
     ],
   },

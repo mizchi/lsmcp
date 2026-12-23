@@ -9,14 +9,14 @@ import { fixFSharpSymbolPositions } from "./utils/fsharp-position-fix.ts";
 /**
  * Symbol provider interface required by code-indexer
  */
-export interface SymbolProvider {
+interface SymbolProvider {
   getDocumentSymbols(uri: string): Promise<DocumentSymbol[]>;
 }
 
 /**
  * LSP implementation of SymbolProvider
  */
-export class LSPSymbolProvider implements SymbolProvider {
+class LSPSymbolProvider implements SymbolProvider {
   constructor(
     private client: LSPClient,
     private fileContentProvider: (uri: string) => Promise<string>,

@@ -112,15 +112,6 @@ function readFileWithUri(
   }
 }
 
-export function readFileWithMetadata(root: string, relativePath: string) {
-  const {
-    content: fileContent,
-    uri: fileUri,
-    absolutePath,
-  } = readFileWithUri(root, relativePath);
-  return { fileContent, fileUri, absolutePath };
-}
-
 /**
  * Common LSP operation wrapper for opening document, executing operation, and closing
  */

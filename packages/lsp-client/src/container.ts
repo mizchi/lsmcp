@@ -19,7 +19,7 @@ import {
   DefaultServerCharacteristicsProvider,
 } from "./utils/defaults.ts";
 
-export interface IDependencyContainer {
+interface IDependencyContainer {
   logger: ILogger;
   errorHandler: IErrorHandler;
   fileSystem?: IFileSystem;
@@ -116,19 +116,3 @@ class DependencyContainer implements IDependencyContainer {
 
 // Global singleton instance
 export const container = new DependencyContainer();
-
-/**
- * Configure the global container
- */
-export function configureLSPClient(
-  config: Partial<IDependencyContainer>,
-): void {
-  container.configure(config);
-}
-
-/**
- * Reset the global container to defaults
- */
-export function resetLSPClientConfiguration(): void {
-  container.reset();
-}

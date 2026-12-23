@@ -42,22 +42,3 @@ export interface IServerCharacteristicsProvider {
     overrides?: Partial<IServerCharacteristics>,
   ): IServerCharacteristics;
 }
-
-// LSP Client Config interface
-export interface ILspClientConfig {
-  id: string;
-  name: string;
-  command: string[];
-  baseLanguage: string;
-  bin: string; // Required for spawn
-  args?: string[];
-  initializationOptions?: any;
-  serverCharacteristics?: IServerCharacteristics;
-  doctor?: () => Promise<{ ok: boolean; message?: string }>;
-  unsupported?: string[]; // List of unsupported LSP features
-}
-
-// Result builder interface
-export interface IDiagnosticResultBuilder {
-  build(): any;
-}

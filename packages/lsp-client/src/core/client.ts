@@ -38,7 +38,7 @@ import type { IFileSystem, IServerCharacteristics } from "../interfaces.ts";
 import type { ChildProcess } from "child_process";
 
 // Internal LSP Client implementation interface
-export interface InternalLSPClient {
+interface InternalLSPClient {
   languageId: string;
   rootPath: string;
   fileSystemApi: IFileSystem;

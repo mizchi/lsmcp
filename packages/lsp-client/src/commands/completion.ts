@@ -8,7 +8,7 @@ import { isCompletionList } from "./types.ts";
 import type { LSPClient } from "../protocol/types/index.ts";
 
 // Advanced completion handler options
-export interface AdvancedCompletionHandlerOptions {
+interface AdvancedCompletionHandlerOptions {
   includeAutoImport?: boolean;
   resolve?: boolean;
 }
@@ -68,7 +68,7 @@ export function createCompletionResolveCommand(): LSPCommand<
 /**
  * Completion handler interface
  */
-export interface CompletionHandler {
+interface CompletionHandler {
   /**
    * Get completion items at a specific position
    */

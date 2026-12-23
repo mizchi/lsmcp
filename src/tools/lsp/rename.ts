@@ -1,7 +1,7 @@
 import type { LSPClient } from "@internal/lsp-client";
 import { z } from "zod";
 import { err, ok, type Result } from "neverthrow";
-import { applyTextEdits } from "@internal/lsp-client";
+import { applyTextEdits, toFilePath, toFileUri } from "@internal/lsp-client";
 // Helper functions
 function parseLineNumber(content: string, line: number | string): number {
   if (typeof line === "number") {
@@ -90,7 +90,7 @@ async function performRenameWithoutLine(
     // Read file content
     const absolutePath = path.resolve(request.root, request.relativePath);
     const fileContent = readFileSync(absolutePath, "utf-8");
-    const fileUri = `file://${absolutePath}`;
+    const fileUri = toFileUri(absolutePath);
     // const lines = fileContent.split("\n");  // Currently unused
 
     // Find target text in file
@@ -122,7 +122,7 @@ async function performRenameWithLine(
     // Read file content
     const absolutePath = path.resolve(request.root, request.relativePath);
     const fileContent = readFileSync(absolutePath, "utf-8");
-    const fileUri = `file://${absolutePath}`;
+    const fileUri = toFileUri(absolutePath);
 
     // Parse line parameter
     const targetLine = parseLineNumber(fileContent, request.line!);
@@ -167,7 +167,7 @@ async function performRenameAtPosition(
       if (file !== path.resolve(request.root, request.relativePath)) {
         try {
           const content = readFileSync(file, "utf-8");
-          client.openDocument(`file://${file}`, content);
+          client.openDocument(toFileUri(file), content);
         } catch (e) {
           debug(`[lspRenameSymbol] Failed to open file: ${file}`, e);
         }
@@ -236,7 +236,7 @@ async function performRenameAtPosition(
     for (const file of projectFiles) {
       if (file !== path.resolve(request.root, request.relativePath)) {
         try {
-          client.closeDocument(`file://${file}`);
+          client.closeDocument(toFileUri(file));
         } catch {
           // Ignore close errors
         }
@@ -263,7 +263,7 @@ async function applyWorkspaceEdit(
   if (workspaceEdit.changes) {
     for (const uri of Object.keys(workspaceEdit.changes)) {
       if (!uri) continue;
-      const filePath = uri.replace("file://", "");
+      const filePath = toFilePath(uri);
       const content = readFileSync(filePath, "utf-8");
       allFileContents.set(filePath, content.split("\n"));
     }
@@ -272,7 +272,7 @@ async function applyWorkspaceEdit(
   if (workspaceEdit.documentChanges) {
     for (const change of workspaceEdit.documentChanges) {
       if ("textDocument" in change && change.textDocument?.uri) {
-        const filePath = change.textDocument.uri.replace("file://", "");
+        const filePath = toFilePath(change.textDocument.uri);
         if (!allFileContents.has(filePath)) {
           const content = readFileSync(filePath, "utf-8");
           allFileContents.set(filePath, content.split("\n"));
@@ -285,7 +285,7 @@ async function applyWorkspaceEdit(
   if (workspaceEdit.changes) {
     for (const [uri, edits] of Object.entries(workspaceEdit.changes)) {
       if (!uri) continue;
-      const filePath = uri.replace("file://", "");
+      const filePath = toFilePath(uri);
       const lines = allFileContents.get(filePath);
       if (!lines) continue;
       const fileChanges = processTextEdits(filePath, lines, edits);
@@ -308,7 +308,7 @@ async function applyWorkspaceEdit(
         "edits" in change &&
         change.textDocument?.uri
       ) {
-        const filePath = change.textDocument.uri.replace("file://", "");
+        const filePath = toFilePath(change.textDocument.uri);
         const lines = allFileContents.get(filePath);
         if (!lines) continue;
         const edits = change.edits.map(requirePlainEdit);

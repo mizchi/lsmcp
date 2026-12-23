@@ -5,7 +5,11 @@ import { err, ok, type Result } from "neverthrow";
 import { readFileSync } from "fs";
 import path from "path";
 import type { ErrorContext } from "@internal/lsp-client";
-import { formatError, validateLineAndSymbol } from "@internal/lsp-client";
+import {
+  formatError,
+  validateLineAndSymbol,
+  toFilePath,
+} from "@internal/lsp-client";
 import { pathToFileURL } from "url";
 
 // Helper functions
@@ -115,7 +119,7 @@ async function findReferencesWithLSP(
     const references: Reference[] = [];
 
     for (const location of locations) {
-      const refPath = location.uri?.replace("file://", "") || "";
+      const refPath = toFilePath(location.uri);
       let refContent: string;
       try {
         refContent = readFileSync(refPath, "utf-8");
@@ -168,13 +172,6 @@ async function findReferencesWithLSP(
     };
     return err(formatError(error, context));
   }
-}
-
-export async function findReferences(
-  request: FindReferencesRequest,
-  client: LSPClient,
-): Promise<Result<FindReferencesSuccess, string>> {
-  return findReferencesWithLSP(request, client);
 }
 
 /**

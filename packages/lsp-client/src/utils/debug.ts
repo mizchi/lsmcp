@@ -20,18 +20,4 @@ export function debugLog(message: string, data?: any): void {
 }
 
 // Re-export error handling utilities from main utils
-export {
-  formatError,
-  getErrorMessage,
-} from "../../../../src/utils/errorHandler.ts";
-export type { ErrorContext } from "../../../../src/utils/errorHandler.ts";
-
-export function isErrorWithCode(
-  error: unknown,
-): error is Error & { code: number } {
-  return (
-    error instanceof Error &&
-    "code" in error &&
-    typeof (error as any).code === "number"
-  );
-}
+export { formatError } from "../../../../src/utils/errorHandler.ts";

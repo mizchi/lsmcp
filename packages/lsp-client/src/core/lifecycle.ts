@@ -2,6 +2,7 @@
  * LSP Client lifecycle management
  */
 
+import { toFileUri } from "../utils/uri.ts";
 import type {
   InitializeParams,
   InitializeResult,
@@ -51,10 +52,10 @@ export class LifecycleManager {
       },
       locale: "en",
       rootPath: this.state.rootPath,
-      rootUri: `file://${this.state.rootPath}`,
+      rootUri: toFileUri(this.state.rootPath),
       workspaceFolders: [
         {
-          uri: `file://${this.state.rootPath}`,
+          uri: toFileUri(this.state.rootPath),
           name: this.state.rootPath.split("/").pop() || "workspace",
         },
       ],

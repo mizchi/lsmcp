@@ -33,7 +33,7 @@ const ACKNOWLEDGED_SERVER_REQUESTS = new Set([
 /** Dynamic registrations this client can honour: notifications it would send if the event happened. */
 const HONOURED_REGISTRATIONS = new Set(["workspace/didChangeConfiguration"]);
 
-export type ApplyEditHandler = (
+type ApplyEditHandler = (
   edit: WorkspaceEdit,
 ) => Promise<ApplyWorkspaceEditResponse>;
 

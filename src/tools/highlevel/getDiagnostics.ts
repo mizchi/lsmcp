@@ -7,7 +7,7 @@ import type { McpContext } from "@internal/types";
 import type { LSPClient } from "@internal/lsp-client";
 import { getAllDiagnostics } from "../lsp/allDiagnostics.ts";
 
-export interface DiagnosticsOptions {
+interface DiagnosticsOptions {
   root?: string;
   relativePath?: string;
   pattern?: string;
