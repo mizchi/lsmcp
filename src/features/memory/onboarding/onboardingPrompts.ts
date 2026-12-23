@@ -24,7 +24,7 @@ System: ${system}
 
 ### 2. Index the Codebase
 - Run \`search_symbols\` { "kind": ["Class", "Function"], "root": "${rootPath}" }
-- The first call builds the index from the files configured for the current preset, and later calls update its TypeScript and JavaScript files incrementally from git changes; files of other languages are indexed only once
+- The first call builds the index from the files configured for the current preset, and later calls update it incrementally from git changes
 - To index other files, set "files" in .lsmcp/config.json, e.g. { "files": ["src/**/*.ts"] }
 
 ### 3. Verify Index Success
