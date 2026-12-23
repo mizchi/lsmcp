@@ -1,164 +1,97 @@
-/**
- * SQLite cache implementation using SymbolCacheManager
- */
-
-import type { SymbolCache, IndexedSymbol } from "../engine/types.ts";
-import { SymbolCacheManager } from "./SymbolCacheManager.ts";
-import type { SymbolEntry } from "../symbolEntry.ts";
-import { relative, join } from "path";
-import { statSync } from "fs";
-import { pathToFileURL } from "url";
+import { mkdirSync, statSync } from "node:fs";
+import { join, relative } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { SYMBOL_CACHE_SCHEMA_VERSION } from "@internal/types";
 import { debugLogWithPrefix } from "../../../../src/utils/debugLog.ts";
+import type { IndexedSymbol, SymbolCache } from "../engine/types.ts";
 
+/**
+ * Keeps the symbol tree of each file in .lsmcp/cache/symbols.db
+ */
 export class SQLiteCache implements SymbolCache {
-  private manager: SymbolCacheManager;
-  private needsReindexing: boolean;
+  private db: DatabaseSync;
 
   constructor(private rootPath: string) {
-    this.manager = new SymbolCacheManager(rootPath);
-    this.needsReindexing = this.manager.wasSchemaUpdated();
-
-    if (this.needsReindexing) {
-      debugLogWithPrefix(
-        "SQLiteCache",
-        `Schema updated to version ${this.manager.getSchemaVersion()}, full reindexing required`,
-      );
-    }
+    const cacheDir = join(rootPath, ".lsmcp", "cache");
+    mkdirSync(cacheDir, { recursive: true });
+    this.db = new DatabaseSync(join(cacheDir, "symbols.db"));
+    this.createTables();
   }
 
-  async get(filePath: string): Promise<IndexedSymbol[] | null> {
-    // If schema was updated, always return null to force re-indexing
-    if (this.needsReindexing) {
-      return null;
+  private createTables(): void {
+    this.db.exec(`
+      CREATE TABLE IF NOT EXISTS schema_version (
+        version INTEGER PRIMARY KEY,
+        updated_at INTEGER NOT NULL
+      );
+    `);
+    const { version } = this.db
+      .prepare("SELECT MAX(version) AS version FROM schema_version")
+      .get() as { version: number | null };
+
+    if ((version ?? 0) < SYMBOL_CACHE_SCHEMA_VERSION) {
+      debugLogWithPrefix(
+        "SQLiteCache",
+        `Updating schema from version ${version} to ${SYMBOL_CACHE_SCHEMA_VERSION}`,
+      );
+      // Version 2 and older had one row for each symbol in "symbols"
+      this.db.exec(`
+        DROP TABLE IF EXISTS symbols;
+        DROP TABLE IF EXISTS files;
+        INSERT INTO schema_version (version, updated_at)
+        VALUES (${SYMBOL_CACHE_SCHEMA_VERSION}, ${Date.now()});
+      `);
     }
 
+    this.db.exec(`
+      CREATE TABLE IF NOT EXISTS files (
+        projectRoot TEXT NOT NULL,
+        filePath TEXT NOT NULL,
+        lastModified REAL NOT NULL,
+        symbols TEXT NOT NULL,
+        PRIMARY KEY (projectRoot, filePath)
+      );
+    `);
+  }
+
+  /** The symbols of a file, or null if it is not cached or was modified */
+  async get(filePath: string): Promise<IndexedSymbol[] | null> {
     try {
-      const relativePath = relative(this.rootPath, filePath);
-      const stats = statSync(filePath);
-      const cachedSymbols = this.manager.getSymbolsByFile(relativePath);
-
-      if (cachedSymbols.length === 0) {
+      const row = this.db
+        .prepare(
+          "SELECT lastModified, symbols FROM files WHERE projectRoot = ? AND filePath = ?",
+        )
+        .get(this.rootPath, relative(this.rootPath, filePath)) as
+        | { lastModified: number; symbols: string }
+        | undefined;
+      if (!row || statSync(filePath).mtimeMs > row.lastModified) {
         return null;
       }
-
-      // Check if cache is still valid
-      const cacheTime = cachedSymbols[0].lastModified;
-      if (stats.mtimeMs > cacheTime) {
-        // File has been modified, invalidate cache
-        this.manager.invalidateFile(relativePath);
-        return null;
-      }
-
-      // Convert cached symbols to IndexedSymbol format
-      return this.convertCachedToIndexedSymbols(cachedSymbols, filePath);
+      return JSON.parse(row.symbols);
     } catch {
       return null;
     }
   }
 
   async set(filePath: string, symbols: IndexedSymbol[]): Promise<void> {
-    const relativePath = relative(this.rootPath, filePath);
-    const stats = statSync(filePath);
-    const lastModified = stats.mtimeMs;
-
-    // Convert IndexedSymbol to SymbolEntry format for caching
-    const symbolEntries = this.convertIndexedToSymbolEntries(symbols);
-
-    this.manager.cacheSymbols(relativePath, symbolEntries, lastModified);
+    this.db
+      .prepare(
+        "INSERT OR REPLACE INTO files (projectRoot, filePath, lastModified, symbols) VALUES (?, ?, ?, ?)",
+      )
+      .run(
+        this.rootPath,
+        relative(this.rootPath, filePath),
+        statSync(filePath).mtimeMs,
+        JSON.stringify(symbols),
+      );
   }
 
-  private convertIndexedToSymbolEntries(
-    symbols: IndexedSymbol[],
-  ): SymbolEntry[] {
-    return symbols.map((symbol) => ({
-      name: symbol.name,
-      kind: symbol.kind,
-      location: symbol.location,
-      containerName: symbol.containerName,
-      deprecated: symbol.deprecated,
-      detail: symbol.detail,
-      children: symbol.children
-        ? this.convertIndexedToSymbolEntries(symbol.children)
-        : undefined,
-    }));
-  }
-
-  private convertCachedToIndexedSymbols(
-    cachedSymbols: any[],
-    absolutePath: string,
-  ): IndexedSymbol[] {
-    const uri = pathToFileURL(absolutePath).toString();
-    const symbolMap = new Map<string, IndexedSymbol>();
-    const rootSymbols: IndexedSymbol[] = [];
-
-    // First pass: create all symbols
-    for (const cached of cachedSymbols) {
-      const symbol: IndexedSymbol = {
-        name: cached.namePath.split("/").pop() || cached.namePath,
-        kind: cached.kind,
-        location: {
-          uri,
-          range: {
-            start: {
-              line: cached.startLine,
-              character: cached.startCharacter,
-            },
-            end: {
-              line: cached.endLine,
-              character: cached.endCharacter,
-            },
-          },
-        },
-        containerName: cached.containerName,
-      };
-
-      symbolMap.set(cached.namePath, symbol);
-    }
-
-    // Second pass: build hierarchy
-    for (const cached of cachedSymbols) {
-      const symbol = symbolMap.get(cached.namePath)!;
-
-      if (cached.containerName) {
-        // Find parent symbol
-        const parentPath = cached.namePath.substring(
-          0,
-          cached.namePath.lastIndexOf("/"),
-        );
-        const parent = symbolMap.get(parentPath);
-
-        if (parent) {
-          if (!parent.children) {
-            parent.children = [];
-          }
-          parent.children.push(symbol);
-        } else {
-          rootSymbols.push(symbol);
-        }
-      } else {
-        rootSymbols.push(symbol);
-      }
-    }
-
-    return rootSymbols;
-  }
-
-  /**
-   * Get all cached file paths
-   */
   async getAllFiles(): Promise<string[]> {
     try {
-      const relativeFiles = this.manager.getAllFiles();
-
-      // Convert relative paths to absolute paths
-      const absoluteFiles = relativeFiles.map((relativePath) => {
-        if (relativePath.startsWith("/")) {
-          return relativePath;
-        }
-        return join(this.rootPath, relativePath);
-      });
-
-      return absoluteFiles;
+      const rows = this.db
+        .prepare("SELECT filePath FROM files WHERE projectRoot = ?")
+        .all(this.rootPath) as { filePath: string }[];
+      return rows.map((row) => join(this.rootPath, row.filePath));
     } catch (error) {
       debugLogWithPrefix(
         "SQLiteCache",
@@ -168,7 +101,15 @@ export class SQLiteCache implements SymbolCache {
     }
   }
 
+  clear(): void {
+    this.db
+      .prepare("DELETE FROM files WHERE projectRoot = ?")
+      .run(this.rootPath);
+  }
+
   delete(filePath: string): void {
-    this.manager.invalidateFile(relative(this.rootPath, filePath));
+    this.db
+      .prepare("DELETE FROM files WHERE projectRoot = ? AND filePath = ?")
+      .run(this.rootPath, relative(this.rootPath, filePath));
   }
 }

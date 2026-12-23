@@ -3,7 +3,7 @@
  */
 
 // Cache constants
-export const SYMBOL_CACHE_SCHEMA_VERSION = 2;
+export const SYMBOL_CACHE_SCHEMA_VERSION = 3;
 
 // Token compression
 
