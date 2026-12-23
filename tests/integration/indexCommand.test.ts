@@ -77,7 +77,7 @@ describe("lsmcp index", () => {
   });
 
   it("should empty the cache when no file matches", async () => {
-    await lsmcp("index");
+    expect(await lsmcp("index")).toContain("Total symbols: 3");
     await configure("none/*.ts");
     expect(await lsmcp("index")).toContain("No files found");
     await configure("src/**/*.ts");
