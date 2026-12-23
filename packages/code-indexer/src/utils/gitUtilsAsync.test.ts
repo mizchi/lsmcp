@@ -81,7 +81,7 @@ describe("gitUtils (async)", () => {
       const largeOutput = Array.from(
         { length: 20000 },
         (_, i) => `file${i}.ts`,
-      ).join("\n");
+      ).join("\0");
 
       // First call checks hash exists
       const mockProc1 = new MockProcess();
@@ -194,7 +194,7 @@ describe("gitUtils (async)", () => {
       setTimeout(() => {
         mockProc.stdout.emit(
           "data",
-          Buffer.from("file1.ts\nfile2.js\nfile3.tsx\n"),
+          Buffer.from("file1.ts\0file2.js\0file3.tsx\0"),
         );
         mockProc.emit("close", 0);
       }, 10);
@@ -227,7 +227,7 @@ describe("gitUtils (async)", () => {
       const largeOutput = Array.from(
         { length: 10000 },
         (_, i) => `file${i}.ts`,
-      ).join("\n");
+      ).join("\0");
       const mockProc = new MockProcess();
       vi.mocked(spawn).mockReturnValue(mockProc as any);
 

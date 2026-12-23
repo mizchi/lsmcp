@@ -51,7 +51,8 @@ export interface IndexStats {
  * Symbol provider interface
  */
 export interface SymbolProvider {
-  getDocumentSymbols(uri: string): Promise<any[]>;
+  /** The symbols of a file, or null when they could not be found out */
+  getDocumentSymbols(uri: string): Promise<any[] | null>;
 }
 
 /**

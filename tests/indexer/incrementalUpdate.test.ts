@@ -151,6 +151,28 @@ describe("Incremental Index Updates", () => {
       expect(result.updated).toEqual(["src/main.py", "src/new.py"]);
     });
 
+    it("should keep the symbols of a file when the provider fails", async () => {
+      vi.mocked(gitUtils.getGitHashAsync).mockResolvedValue(ok("abc123"));
+      vi.mocked(gitUtils.getModifiedFilesAsync).mockResolvedValue(ok(["a.ts"]));
+      const range = {
+        start: { line: 0, character: 0 },
+        end: { line: 5, character: 0 },
+      };
+      mockSymbolProvider.getDocumentSymbols.mockResolvedValue([
+        { name: "Kept", kind: SymbolKind.Class, range, selectionRange: range },
+      ]);
+      await symbolIndex.indexFiles(["a.ts"]);
+
+      mockFileSystem.readFile.mockResolvedValue("changed");
+      mockSymbolProvider.getDocumentSymbols.mockResolvedValue(null);
+      await symbolIndex.updateIncremental();
+      expect(symbolIndex.querySymbols({ name: "Kept" })).toHaveLength(1);
+
+      mockSymbolProvider.getDocumentSymbols.mockResolvedValue([]);
+      await symbolIndex.updateIncremental();
+      expect(symbolIndex.querySymbols({ name: "Kept" })).toHaveLength(0);
+    });
+
     it("should handle deleted files", async () => {
       // Setup git mocks - set up the sequence correctly
       vi.mocked(gitUtils.getGitHashAsync)

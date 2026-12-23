@@ -10,7 +10,8 @@ import { fixFSharpSymbolPositions } from "./utils/fsharp-position-fix.ts";
  * Symbol provider interface required by code-indexer
  */
 interface SymbolProvider {
-  getDocumentSymbols(uri: string): Promise<DocumentSymbol[]>;
+  /** The symbols of a file, or null when they could not be found out */
+  getDocumentSymbols(uri: string): Promise<DocumentSymbol[] | null>;
 }
 
 /**
@@ -23,7 +24,7 @@ class LSPSymbolProvider implements SymbolProvider {
     private languageId?: string,
   ) {}
 
-  async getDocumentSymbols(uri: string): Promise<DocumentSymbol[]> {
+  async getDocumentSymbols(uri: string): Promise<DocumentSymbol[] | null> {
     try {
       // Get file content
       const content = await this.fileContentProvider(uri);
@@ -56,9 +57,8 @@ class LSPSymbolProvider implements SymbolProvider {
         this.client.closeDocument(uri);
       }
     } catch {
-      // Return empty array for files that can't be processed
-      // This prevents cascading failures during incremental updates
-      return [];
+      // Not an exception, which would report every such file as an error
+      return null;
     }
   }
 }
