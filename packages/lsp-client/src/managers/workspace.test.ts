@@ -5,7 +5,7 @@ import { join } from "path";
 import { pathToFileURL } from "url";
 import { applyWorkspaceEdit } from "./workspace.ts";
 import { DocumentManager } from "./document-manager.ts";
-import { nodeFileSystemApi } from "../utils/filesystem.ts";
+import { nodeFileSystemApi } from "../../../../src/infrastructure/NodeFileSystemApi.ts";
 
 const dirs: string[] = [];
 afterEach(() => {

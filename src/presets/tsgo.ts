@@ -22,17 +22,9 @@ export const tsgoAdapter: Preset = {
     defaultArgs: ["--lsp", "--stdio"],
   },
   files: ["**/*.ts", "**/*.tsx", "**/*.d.ts"],
-  disable: ["get_code_actions", "rename_symbol", "delete_symbol"],
   needsDiagnosticDeduplication: true,
 
-  serverCharacteristics: {
-    documentOpenDelay: 500,
-    readinessCheckTimeout: 200,
-    initialDiagnosticsTimeout: 1000,
-    requiresProjectInit: false,
-    sendsInitialDiagnostics: false,
-    operationTimeout: 5000,
-  },
+  serverCharacteristics: { readinessCheckTimeout: 200 },
 
   // Initialize with TypeScript preferences
   initializationOptions: {

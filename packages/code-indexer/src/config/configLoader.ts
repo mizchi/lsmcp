@@ -19,10 +19,6 @@ export function loadIndexConfig(rootPath: string): IndexConfig {
     files: [], // No default files - must be specified by preset or config
     settings: {
       indexConcurrency: 5,
-      autoIndex: false,
-      autoIndexDelay: 500,
-      enableWatchers: true,
-      memoryLimit: 1024,
     },
     symbolFilter: {
       excludeKinds: [
@@ -39,7 +35,6 @@ export function loadIndexConfig(rootPath: string): IndexConfig {
       excludePatterns: ["callback", "temp", "tmp", "_", "^[a-z]$"],
       includeOnlyTopLevel: false,
     },
-    ignorePatterns: ["**/node_modules/**", "**/dist/**", "**/.git/**"],
   };
 
   if (!existsSync(configPath)) {
@@ -62,7 +57,6 @@ export function loadIndexConfig(rootPath: string): IndexConfig {
         ...defaultConfig.symbolFilter,
         ...userConfig.symbolFilter,
       },
-      ignorePatterns: userConfig.ignorePatterns ?? defaultConfig.ignorePatterns,
     };
   } catch (error) {
     errorLog(
@@ -72,39 +66,4 @@ export function loadIndexConfig(rootPath: string): IndexConfig {
     // Return defaults on error
     return defaultConfig;
   }
-}
-
-/**
- * Get default index pattern from config or fallback
- */
-export function getDefaultIndexPattern(rootPath: string): string {
-  const config = loadIndexConfig(rootPath);
-
-  if (config?.files && config.files.length > 0) {
-    // Join multiple patterns with comma (will be handled by glob)
-    // Convert array patterns to a single glob pattern
-    return config.files.join(",");
-  }
-
-  // Default fallback
-  return "**/*.{ts,tsx,js,jsx}";
-}
-
-/**
- * Get default concurrency from config or fallback
- */
-export function getDefaultConcurrency(rootPath: string): number {
-  const config = loadIndexConfig(rootPath);
-  return config?.settings?.indexConcurrency ?? 5;
-}
-
-/**
- * Get ignored patterns from config
- */
-export function getIgnorePatterns(rootPath: string): string[] {
-  const config = loadIndexConfig(rootPath);
-  // loadIndexConfig always returns a value with defaults
-  return (
-    config.ignorePatterns ?? ["**/node_modules/**", "**/dist/**", "**/.git/**"]
-  );
 }

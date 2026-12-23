@@ -21,7 +21,4 @@ export const moonbitAdapter: Preset = {
       { type: "global", names: ["moonbit-lsp"] },
     ],
   },
-  disable: [
-    // "get_hover", // May be slow/timeout on some files
-  ],
 };

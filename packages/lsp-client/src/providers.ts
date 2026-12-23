@@ -2,7 +2,7 @@
  * LSP-based symbol provider for code indexing
  */
 
-import type { LSPClient } from "./protocol/types/index.ts";
+import type { LSPClient } from "./core/client.ts";
 import type { DocumentSymbol } from "@internal/types";
 import { fixFSharpSymbolPositions } from "./utils/fsharp-position-fix.ts";
 

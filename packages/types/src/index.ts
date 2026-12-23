@@ -3,14 +3,9 @@
 // LSP types
 export * from "./lsp/index.ts";
 
-// Re-export specific type aliases that might not be picked up by export *
-export type { SignatureHelp } from "./lsp/index.ts";
-
 // Domain types
 export * from "./domain/index.ts";
 
-// Common types
-export * from "./common/logger.ts";
 export * from "./constants/indexer.ts";
 
 // Validators (Zod schemas) - but avoid conflicts

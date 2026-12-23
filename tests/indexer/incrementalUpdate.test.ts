@@ -12,7 +12,6 @@ import { ok } from "neverthrow";
 vi.mock("../../packages/code-indexer/src/utils/gitUtils.ts", () => ({
   getGitHashAsync: vi.fn(),
   getModifiedFilesAsync: vi.fn(),
-  getFileGitHash: vi.fn(),
   getUntrackedFilesAsync: vi.fn(),
 }));
 
@@ -34,13 +33,11 @@ describe("Incremental Index Updates", () => {
     mockFileSystem = {
       readFile: vi.fn().mockResolvedValue("test content"),
       exists: vi.fn().mockResolvedValue(true),
-      stat: vi.fn().mockResolvedValue({ mtime: new Date() }),
     };
 
     mockCache = {
       get: vi.fn().mockResolvedValue(null),
       set: vi.fn(),
-      clear: vi.fn(),
     };
 
     // Create index
@@ -84,7 +81,6 @@ describe("Incremental Index Updates", () => {
       vi.mocked(gitUtils.getModifiedFilesAsync).mockResolvedValue(
         ok(["src/file1.ts", "src/file2.ts"]),
       );
-      vi.mocked(gitUtils.getFileGitHash).mockResolvedValue(ok("file123"));
 
       // Mock symbol provider to return symbols
       mockSymbolProvider.getDocumentSymbols.mockResolvedValue([
@@ -135,62 +131,6 @@ describe("Incremental Index Updates", () => {
 
       expect(result.updated).toHaveLength(0);
       expect(result.removed).toContain("deleted.ts");
-    });
-  });
-
-  describe("needsReindex", () => {
-    it("should return true for unindexed files", async () => {
-      const needsReindex = await symbolIndex.needsReindex("new-file.ts");
-      expect(needsReindex).toBe(true);
-    });
-
-    it("should return true for modified files", async () => {
-      // Index a file first
-      mockSymbolProvider.getDocumentSymbols.mockResolvedValue([]);
-      await symbolIndex.indexFile("test.ts");
-
-      // Mock file system to return newer mtime
-      mockFileSystem.stat.mockResolvedValue({
-        mtime: new Date(Date.now() + 10000), // 10 seconds in future
-      });
-
-      const needsReindex = await symbolIndex.needsReindex("test.ts");
-      expect(needsReindex).toBe(true);
-    });
-
-    it("should return false for unchanged files", async () => {
-      // First index a file
-      mockSymbolProvider.getDocumentSymbols.mockResolvedValue([
-        {
-          name: "TestSymbol",
-          kind: SymbolKind.Function,
-          range: {
-            start: { line: 0, character: 0 },
-            end: { line: 1, character: 0 },
-          },
-          selectionRange: {
-            start: { line: 0, character: 0 },
-            end: { line: 0, character: 10 },
-          },
-        },
-      ]);
-
-      // Mock git to return a hash
-      vi.mocked(gitUtils.getFileGitHash).mockResolvedValue(ok("abc123"));
-
-      // Index the file first
-      await symbolIndex.indexFile("test.ts");
-
-      // File hasn't changed - same git hash
-      vi.mocked(gitUtils.getFileGitHash).mockResolvedValue(ok("abc123"));
-
-      // Mock stat to return any time (doesn't matter since git hash is same)
-      mockFileSystem.stat.mockResolvedValue({
-        mtime: new Date(),
-      });
-
-      const needsReindex = await symbolIndex.needsReindex("test.ts");
-      expect(needsReindex).toBe(false);
     });
   });
 });

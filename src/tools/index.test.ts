@@ -59,18 +59,10 @@ describe("Configurable Language Features", () => {
       expect(tools.searchExternalLibrarySymbols).toBeUndefined();
     });
 
-    it("should handle multiple language configs (future-proofing)", () => {
+    it("should add only the TypeScript tools when enabled", () => {
       const tools = getSerenityTools({
-        languageFeatures: {
-          typescript: { enabled: true },
-          rust: { enabled: false },
-          go: { enabled: false },
-          python: { enabled: false },
-        },
+        languageFeatures: { typescript: { enabled: true } },
       });
-
-      // Only TypeScript tools should be present
-      expect(tools.indexExternalLibraries).toBeDefined();
 
       // Count total tools
       const toolCount = Object.keys(tools).length;

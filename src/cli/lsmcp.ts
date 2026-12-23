@@ -9,7 +9,7 @@
 import { parseArgs } from "node:util";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { debug as debugLog } from "../utils/mcpHelpers.ts";
+import { debugLog, errorLog } from "../utils/debugLog.ts";
 import {
   ConfigLoader as LspConfigLoader,
   globalPresetRegistry,
@@ -17,20 +17,15 @@ import {
 } from "../config/loader.ts";
 import type { Preset } from "../config/schema.ts";
 
-// Import modular components
-import { registerBuiltinAdapters } from "../config/presets.ts";
 import { showHelp, showListWithConfigLoader, showNoArgsHelp } from "./help.ts";
-import { errorLog } from "../utils/debugLog.ts";
 import { runLanguageServerWithConfig } from "../lspServerRunner.ts";
 import { splitCommand } from "../utils/binFinder.ts";
+import { getAllAvailableTools } from "../tools/getAllTools.ts";
 import { parseFilePatterns } from "../utils/filePatternParser.ts";
 
 // Initialize configuration system
 const adapterRegistry = globalPresetRegistry;
 const lspConfigLoader = new LspConfigLoader(process.cwd());
-
-// Register all adapters
-registerBuiltinAdapters(adapterRegistry);
 
 // Import subcommands
 import { initCommand, indexCommand } from "./subcommands.ts";
@@ -116,20 +111,13 @@ async function main() {
       process.cwd(),
       values.preset,
       adapterRegistry,
-      lspConfigLoader,
       values["auto-index"],
     );
     process.exit(0);
   }
 
   if (subcommand === "index") {
-    await indexCommand(
-      process.cwd(),
-      false,
-      lspConfigLoader,
-      adapterRegistry,
-      values.full,
-    );
+    await indexCommand(process.cwd(), false, adapterRegistry, values.full);
     process.exit(0);
   }
 
@@ -246,20 +234,6 @@ async function mainWithConfigLoader() {
     if (hasConfigFile && !hasExplicitConfig) {
       debugLog("[lsmcp] Loading config from .lsmcp/config.json");
       lspSources.configFile = configPath;
-    } else if (!hasConfigFile && !hasExplicitConfig && !values.files) {
-      // Auto-detect environment
-      const { detectEnvironment, formatEnvironmentGuide } =
-        await import("../utils/environmentDetector.ts");
-      const detected = detectEnvironment(process.cwd());
-
-      if (detected) {
-        errorLog(formatEnvironmentGuide(detected));
-        errorLog("");
-        errorLog("Or run with explicit preset:");
-        errorLog(`  lsmcp --preset ${detected.preset}`);
-        errorLog("");
-        process.exit(1);
-      }
     }
 
     if (values.preset) {
@@ -329,8 +303,7 @@ async function mainWithConfigLoader() {
     }
 
     // Load LSP configuration
-    const result = await lspConfigLoader.load(lspSources);
-    const config = result.config; // Extended config includes preset properties
+    const config = await lspConfigLoader.load(lspSources);
 
     // Display final configuration details
     debugLog(`[lsmcp] ===== Final Configuration =====`);
@@ -361,7 +334,7 @@ async function mainWithConfigLoader() {
     debugLog(`[lsmcp] ================================`);
 
     // Start LSP server with resolved configuration
-    await runLanguageServerWithConfig(config, positionals);
+    await runLanguageServerWithConfig(config);
   } catch (error) {
     errorLog(
       `Configuration error: ${
@@ -384,15 +357,11 @@ async function listTools(presetName?: string, disableList?: string) {
     : [];
 
   try {
-    // If no preset specified, try to load from config file
-    let config: any = null;
-
     if (!presetName) {
       // Check for .lsmcp/config.json
       const configPath = join(process.cwd(), ".lsmcp", "config.json");
       if (existsSync(configPath)) {
-        const result = await lspConfigLoader.load({ configFile: configPath });
-        config = result.config;
+        await lspConfigLoader.load({ configFile: configPath });
         console.log(`Loading tools from: ${configPath}\n`);
       } else {
         // No preset and no config - show all tools
@@ -402,62 +371,16 @@ async function listTools(presetName?: string, disableList?: string) {
         );
       }
     } else {
-      // Load preset configuration
-      const result = await lspConfigLoader.load({ preset: presetName });
-      config = result.config;
+      await lspConfigLoader.load({ preset: presetName });
       console.log(`Preset: ${presetName}\n`);
     }
 
-    // Import tool lists
-    const { getAllAvailableTools } = await import("../tools/getAllTools.ts");
-    const { filterUnsupportedTools } = await import("../utils/toolFilters.ts");
-
-    // Get all available tools
-    const allTools = await getAllAvailableTools(config);
-
-    // Apply filtering based on preset's disable list and user's disable list
-    let filteredTools = allTools;
-
-    // Apply preset's disable list
-    if (config?.disable && config.disable.length > 0) {
-      filteredTools = filterUnsupportedTools(filteredTools, config.disable);
-      console.log(`Preset disabled tools: ${config.disable.join(", ")}\n`);
-    }
-
-    // Apply user's disable list
+    const allTools = getAllAvailableTools();
+    const filteredTools = allTools.filter(
+      (tool) => !disabledTools.includes(tool.name),
+    );
     if (disabledTools.length > 0) {
-      filteredTools = filterUnsupportedTools(filteredTools, disabledTools);
       console.log(`User disabled tools: ${disabledTools.join(", ")}\n`);
-    }
-
-    // If preset has capabilities, filter by them
-    if (presetName && config) {
-      // Try to get capabilities for the preset
-      try {
-        const { getCapabilitiesForPreset } =
-          await import("../utils/capabilityChecker.ts");
-        const capabilities = await getCapabilitiesForPreset(config);
-
-        if (capabilities) {
-          const { filterToolsByCapabilities } =
-            await import("../utils/toolFilters.ts");
-          const beforeCount = filteredTools.length;
-          filteredTools = filterToolsByCapabilities(
-            filteredTools,
-            capabilities,
-          );
-          const removedCount = beforeCount - filteredTools.length;
-
-          if (removedCount > 0) {
-            console.log(
-              `Filtered ${removedCount} tools based on LSP capabilities\n`,
-            );
-          }
-        }
-      } catch (error) {
-        // Capabilities check failed - continue without filtering
-        debugLog(`Failed to get capabilities: ${error}`);
-      }
     }
 
     // Group tools by category with ordered display

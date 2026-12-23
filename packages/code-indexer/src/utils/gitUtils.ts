@@ -5,7 +5,7 @@
 
 import { spawn } from "child_process";
 import { existsSync } from "fs";
-import { join, relative } from "path";
+import { join } from "path";
 import { Result, ok, err } from "neverthrow";
 import { debugLogWithPrefix } from "../../../../src/utils/debugLog.ts";
 
@@ -289,51 +289,6 @@ export async function getUntrackedFilesAsync(
       type: "COMMAND_FAILED",
       message,
       command: "git ls-files --others",
-    });
-  }
-}
-
-/**
- * Get file's last commit hash (async)
- */
-export async function getFileGitHash(
-  rootPath: string,
-  filePath: string,
-): Promise<Result<string | null, GitError>> {
-  try {
-    const relPath = relative(rootPath, filePath);
-    const output = await executeGitCommand(
-      "git",
-      ["log", "-1", "--format=%H", "--", relPath],
-      rootPath,
-    );
-
-    return ok(output.trim() || null);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-
-    // If file is not tracked or has no commits, this is not an error
-    if (
-      message.includes("fatal: your current branch") ||
-      message.includes("does not have any commits yet")
-    ) {
-      return ok(null);
-    }
-
-    debugLogWithPrefix("gitUtils", `getFileGitHash error: ${message}`);
-
-    if (message.includes("timed out")) {
-      return err({
-        type: "TIMEOUT",
-        message: `Git command timed out`,
-        timeout: 30000,
-      });
-    }
-
-    return err({
-      type: "COMMAND_FAILED",
-      message,
-      command: "git log",
     });
   }
 }

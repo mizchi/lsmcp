@@ -2,13 +2,13 @@
 import { join } from "path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import type { LspClientConfig } from "../../src/config/schema.ts";
+import type { Preset } from "../../src/config/schema.ts";
 
 /**
  * Test helper to verify MCP server connection and tools
  */
 export async function testMcpConnection(
-  adapter: LspClientConfig,
+  adapter: Preset,
   projectPath: string,
   testFile?: string, // Optional: specify the test file to use
 ): Promise<{
@@ -33,17 +33,7 @@ export async function testMcpConnection(
   try {
     // Build the command to start lsmcp
     const lsmcpPath = join(process.cwd(), "dist", "lsmcp.js");
-    const args: string[] = [];
-
-    // Add preset or config
-    if ("presetId" in adapter) {
-      args.push("-p", adapter.presetId as string);
-    } else if (adapter.bin) {
-      args.push("--bin", adapter.bin);
-      if (adapter.files) {
-        args.push("--files", adapter.files.join(","));
-      }
-    }
+    const args = ["-p", adapter.presetId];
 
     // Create MCP client transport
     const transport = new StdioClientTransport({

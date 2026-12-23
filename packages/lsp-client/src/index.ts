@@ -13,10 +13,7 @@ export {
   type LSPClient,
 } from "./core/client.ts";
 
-export type {
-  LSPClientConfig,
-  LSPProcessState as LSPClientState,
-} from "./core/state.ts";
+export type { LSPClientConfig } from "./core/state.ts";
 
 // ============================================================================
 // Essential Protocol Types
@@ -55,43 +52,23 @@ export {
 } from "vscode-languageserver-protocol";
 
 // ============================================================================
-// Language Support
+// Helpers for the tools and the indexer
 // ============================================================================
-export { getLanguageIdFromPath } from "./client/context.ts";
-
-// ============================================================================
-// Symbol Provider (for code-indexer integration)
-// ============================================================================
+export { getLanguageIdFromPath } from "./utils/language.ts";
 export { createLSPSymbolProvider } from "./providers.ts";
-
-// ============================================================================
-// Temporary exports for internal use (will be removed in future refactoring)
-// ============================================================================
 export { debug } from "./utils/debug.ts";
 export { toFilePath, toFileUri } from "./utils/uri.ts";
 export { applyTextEdits } from "./utils/textEdits.ts";
-export {
-  CapabilityChecker,
-  createToolCapabilityMap,
-} from "./capabilities/CapabilityChecker.ts";
 export { withTemporaryDocument } from "./utils/documentManager.ts";
 export { validateLineAndSymbol } from "./utils/validation.ts";
-export { resolveLineParameter } from "./utils/container-helpers.ts";
-export type { ErrorContext } from "./utils/container-helpers.ts";
-export { formatError } from "./utils/container-helpers.ts";
+export {
+  resolveLineIndexOrThrow,
+  resolveLineParameter,
+} from "./utils/lineResolver.ts";
+export { type ErrorContext, formatError } from "./utils/formatError.ts";
 export { loadFileContext } from "./utils/fileContext.ts";
 export { withLSPOperation } from "./client/lspOperations.ts";
-export { createCompletionHandler } from "./commands/completion.ts";
-export { defaultLog as log, LogLevel } from "./utils/logger.ts";
-export {
-  waitForDiagnosticsWithRetry,
-  isLargeFile,
-} from "./diagnostics/utils.ts";
-export { resolveLineIndexOrThrow } from "./utils/lineResolver.ts";
-export { createAdvancedCompletionHandler } from "./commands/completion.ts";
-export {
-  createTypescriptLSPClient,
-  openDocument,
-  stopLSPClient,
-  waitForDocumentProcessed,
-} from "./utils/typescript-helpers.ts";
+export { DEFAULT_READINESS_DELAY } from "./core/lifecycle.ts";
+export { logError } from "./utils/logger.ts";
+export { waitForDiagnosticsWithRetry } from "./diagnostics/utils.ts";
+export { filterCompletionItems } from "./commands/completion.ts";

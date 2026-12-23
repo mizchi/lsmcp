@@ -189,7 +189,6 @@ describe("ExternalLibraryProvider", () => {
         process: lspProcess,
         languageId: typescriptAdapter.id,
         initializationOptions: typescriptAdapter.initializationOptions,
-        serverCharacteristics: typescriptAdapter.serverCharacteristics,
       });
 
       await lspClient.start();
@@ -227,7 +226,6 @@ describe("ExternalLibraryProvider", () => {
         process: lspProcess,
         languageId: typescriptAdapter.id,
         initializationOptions: typescriptAdapter.initializationOptions,
-        serverCharacteristics: typescriptAdapter.serverCharacteristics,
       });
 
       await lspClient.start();

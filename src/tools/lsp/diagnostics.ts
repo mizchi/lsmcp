@@ -3,8 +3,7 @@ import { z } from "zod";
 import { err, ok, type Result } from "neverthrow";
 import {
   getLanguageIdFromPath,
-  log,
-  LogLevel,
+  logError,
   waitForDiagnosticsWithRetry,
   toFileUri,
 } from "@internal/lsp-client";
@@ -107,10 +106,7 @@ async function getDiagnosticsWithLSPV2(
     attempts = Math.max(3, Math.floor((Date.now() - startTime) / 100));
 
     // Build result
-    const builder = new DiagnosticResultBuilder(
-      request.root,
-      request.relativePath,
-    );
+    const builder = new DiagnosticResultBuilder(request.relativePath);
     builder.addLSPDiagnostics(diagnostics);
 
     const totalTime = Date.now() - startTime;
@@ -138,11 +134,9 @@ async function getDiagnosticsWithLSPV2(
     const totalTime = Date.now() - startTime;
     const errorMessage = error instanceof Error ? error.message : String(error);
 
-    log(
-      LogLevel.ERROR,
+    logError(
       "DiagnosticsV2",
       `Failed after ${totalTime}ms: ${errorMessage}`,
-      undefined,
       error instanceof Error ? error : undefined,
     );
 

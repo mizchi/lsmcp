@@ -1,7 +1,7 @@
 import path from "path";
 import { pathToFileURL } from "url";
-import { ErrorContext, formatError } from "./container-helpers.ts";
-import type { FileSystemApi } from "./container-helpers.ts";
+import type { FileSystemApi } from "@internal/types";
+import { type ErrorContext, formatError } from "./formatError.ts";
 
 /**
  * File context information for LSP operations

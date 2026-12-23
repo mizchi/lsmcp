@@ -115,7 +115,6 @@ export const searchSymbolsTool: McpToolDef<typeof searchSymbolSchema> = {
 
       // Check if LSP client is initialized
       // Get or create index
-      // Pass context which includes fs (FileSystemApi) and lspClient
       const index = getOrCreateIndex(rootPath, context);
       if (!index) {
         return `Error: Failed to create symbol index. LSP client may not be properly initialized.`;
@@ -199,19 +198,7 @@ export const searchSymbolsTool: McpToolDef<typeof searchSymbolSchema> = {
 
       // Perform initial indexing
       const startTime = Date.now();
-      await index.indexFiles(files, concurrency, {
-        onProgress: (progress: any) => {
-          if (
-            progress.completed % 10 === 0 ||
-            progress.completed === progress.total
-          ) {
-            debugLogWithPrefix(
-              "search_symbol_from_index",
-              `Progress: ${progress.completed}/${progress.total} files`,
-            );
-          }
-        },
-      });
+      await index.indexFiles(files, concurrency);
 
       const stats = index.getStats();
       const duration = Date.now() - startTime;

@@ -4,13 +4,9 @@
 
 import { ChildProcess } from "child_process";
 import { EventEmitter } from "events";
-import type {
-  ServerCapabilities,
-  Diagnostic,
-  DocumentUri,
-} from "../protocol/types/index.ts";
-import type { IFileSystem } from "../interfaces.ts";
-import { nodeFileSystemApi } from "../utils/filesystem.ts";
+import type { ServerCapabilities } from "../protocol/types/index.ts";
+import type { FileSystemApi } from "@internal/types";
+import { nodeFileSystemApi } from "../../../../src/infrastructure/NodeFileSystemApi.ts";
 
 export interface LSPProcessState {
   process: ChildProcess | null;
@@ -27,12 +23,10 @@ export interface LSPProcessState {
   chunks: Buffer[];
   bufferedBytes: number;
   contentLength: number;
-  diagnostics: Map<DocumentUri, Diagnostic[]>;
   eventEmitter: EventEmitter;
   rootPath: string;
   languageId: string;
-  serverCharacteristics?: Record<string, any>;
-  fileSystemApi: IFileSystem;
+  fileSystemApi: FileSystemApi;
   serverCapabilities?: ServerCapabilities;
 }
 
@@ -40,10 +34,8 @@ export interface LSPClientConfig {
   process: ChildProcess;
   rootPath: string;
   languageId?: string;
-  serverCharacteristics?: Record<string, any>;
-  fileSystemApi?: IFileSystem;
-  clientName?: string;
-  clientVersion?: string;
+  /** Pause after the handshake (ms), instead of the language's default */
+  readinessDelay?: number;
   initializationOptions?: Record<string, unknown>;
 }
 
@@ -55,15 +47,9 @@ export function createInitialState(config: LSPClientConfig): LSPProcessState {
     chunks: [],
     bufferedBytes: 0,
     contentLength: -1,
-    diagnostics: new Map(),
     eventEmitter: new EventEmitter(),
     rootPath: config.rootPath,
     languageId: config.languageId || "plaintext",
-    serverCharacteristics: config.serverCharacteristics,
-    fileSystemApi: config.fileSystemApi || createDefaultFileSystemApi(),
+    fileSystemApi: nodeFileSystemApi,
   };
-}
-
-function createDefaultFileSystemApi(): IFileSystem {
-  return nodeFileSystemApi;
 }

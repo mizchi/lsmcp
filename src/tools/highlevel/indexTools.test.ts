@@ -696,9 +696,6 @@ describe("searchSymbolsTool", () => {
       expect(mockIndex.indexFiles).toHaveBeenCalledWith(
         ["file1.ts", "file2.ts"],
         5,
-        expect.objectContaining({
-          onProgress: expect.any(Function),
-        }),
       );
 
       // Verify search was performed after indexing
@@ -777,13 +774,7 @@ describe("searchSymbolsTool", () => {
       });
 
       // Verify config concurrency was used
-      expect(mockIndex.indexFiles).toHaveBeenCalledWith(
-        ["src/file.js"],
-        10,
-        expect.objectContaining({
-          onProgress: expect.any(Function),
-        }),
-      );
+      expect(mockIndex.indexFiles).toHaveBeenCalledWith(["src/file.js"], 10);
     });
 
     it("should handle no results", async () => {

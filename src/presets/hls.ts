@@ -37,12 +37,5 @@ export const hlsAdapter: Preset = {
       checkProject: true,
     },
   },
-  serverCharacteristics: {
-    documentOpenDelay: 3000,
-    readinessCheckTimeout: 5000,
-    initialDiagnosticsTimeout: 10000,
-    requiresProjectInit: true,
-    sendsInitialDiagnostics: true,
-    operationTimeout: 20000,
-  },
+  serverCharacteristics: { readinessCheckTimeout: 5000 },
 };

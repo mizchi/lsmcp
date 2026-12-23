@@ -24,9 +24,7 @@ export class SymbolCacheManager {
   private db: DatabaseSync;
   private insertStmt: StatementSync;
   private selectByFileStmt: StatementSync;
-  private selectByNameStmt: StatementSync;
   private deleteByFileStmt: StatementSync;
-  private searchStmt: StatementSync;
   private schemaUpdated = false;
 
   constructor(private rootPath: string) {
@@ -57,20 +55,9 @@ export class SymbolCacheManager {
       ORDER BY startLine, startCharacter
     `);
 
-    this.selectByNameStmt = this.db.prepare(`
-      SELECT * FROM symbols 
-      WHERE namePath = ? AND projectRoot = ?
-    `);
-
     this.deleteByFileStmt = this.db.prepare(`
       DELETE FROM symbols 
       WHERE filePath = ? AND projectRoot = ?
-    `);
-
-    this.searchStmt = this.db.prepare(`
-      SELECT * FROM symbols 
-      WHERE projectRoot = ? AND namePath GLOB ?
-      ORDER BY filePath, startLine
     `);
   }
 
@@ -105,66 +92,39 @@ export class SymbolCacheManager {
         this.db.exec(`DROP TABLE IF EXISTS symbols;`);
       }
 
-      // Create symbols table with new schema
-      this.db.exec(`
-        CREATE TABLE IF NOT EXISTS symbols (
-          id INTEGER PRIMARY KEY AUTOINCREMENT,
-          filePath TEXT NOT NULL,
-          namePath TEXT NOT NULL,
-          kind INTEGER NOT NULL,
-          containerName TEXT,
-          startLine INTEGER NOT NULL,
-          startCharacter INTEGER NOT NULL,
-          endLine INTEGER NOT NULL,
-          endCharacter INTEGER NOT NULL,
-          lastModified INTEGER NOT NULL,
-          projectRoot TEXT NOT NULL,
-          UNIQUE(filePath, namePath, startLine, startCharacter, projectRoot)
-        );
-        
-        CREATE INDEX IF NOT EXISTS idx_symbols_file 
-        ON symbols(filePath, projectRoot);
-        
-        CREATE INDEX IF NOT EXISTS idx_symbols_name 
-        ON symbols(namePath, projectRoot);
-        
-        CREATE INDEX IF NOT EXISTS idx_symbols_project 
-        ON symbols(projectRoot);
-      `);
-
       // Update schema version
       this.db.exec(`
         INSERT INTO schema_version (version, updated_at) 
         VALUES (${SYMBOL_CACHE_SCHEMA_VERSION}, ${Date.now()})
       `);
-    } else {
-      // Schema is up to date, just ensure tables exist
-      this.db.exec(`
-        CREATE TABLE IF NOT EXISTS symbols (
-          id INTEGER PRIMARY KEY AUTOINCREMENT,
-          filePath TEXT NOT NULL,
-          namePath TEXT NOT NULL,
-          kind INTEGER NOT NULL,
-          containerName TEXT,
-          startLine INTEGER NOT NULL,
-          startCharacter INTEGER NOT NULL,
-          endLine INTEGER NOT NULL,
-          endCharacter INTEGER NOT NULL,
-          lastModified INTEGER NOT NULL,
-          projectRoot TEXT NOT NULL,
-          UNIQUE(filePath, namePath, startLine, startCharacter, projectRoot)
-        );
-        
-        CREATE INDEX IF NOT EXISTS idx_symbols_file 
-        ON symbols(filePath, projectRoot);
-        
-        CREATE INDEX IF NOT EXISTS idx_symbols_name 
-        ON symbols(namePath, projectRoot);
-        
-        CREATE INDEX IF NOT EXISTS idx_symbols_project 
-        ON symbols(projectRoot);
-      `);
     }
+
+    // Create the symbols table if needed
+    this.db.exec(`
+      CREATE TABLE IF NOT EXISTS symbols (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        filePath TEXT NOT NULL,
+        namePath TEXT NOT NULL,
+        kind INTEGER NOT NULL,
+        containerName TEXT,
+        startLine INTEGER NOT NULL,
+        startCharacter INTEGER NOT NULL,
+        endLine INTEGER NOT NULL,
+        endCharacter INTEGER NOT NULL,
+        lastModified INTEGER NOT NULL,
+        projectRoot TEXT NOT NULL,
+        UNIQUE(filePath, namePath, startLine, startCharacter, projectRoot)
+      );
+      
+      CREATE INDEX IF NOT EXISTS idx_symbols_file 
+      ON symbols(filePath, projectRoot);
+      
+      CREATE INDEX IF NOT EXISTS idx_symbols_name 
+      ON symbols(namePath, projectRoot);
+      
+      CREATE INDEX IF NOT EXISTS idx_symbols_project 
+      ON symbols(projectRoot);
+    `);
   }
 
   cacheSymbols(
@@ -230,53 +190,8 @@ export class SymbolCacheManager {
     return rows;
   }
 
-  getSymbolsByName(namePath: string): CachedSymbol[] {
-    const rows = this.selectByNameStmt.all(
-      namePath,
-      this.rootPath,
-    ) as unknown as CachedSymbol[];
-    return rows;
-  }
-
-  searchSymbols(pattern: string): CachedSymbol[] {
-    // Convert user pattern to GLOB pattern
-    const globPattern = pattern
-      .replace(/\*/g, "*") // Keep wildcards
-      .replace(/\?/g, "?"); // Keep single char wildcards
-
-    const rows = this.searchStmt.all(
-      this.rootPath,
-      globPattern,
-    ) as unknown as CachedSymbol[];
-    return rows;
-  }
-
   invalidateFile(filePath: string): void {
     this.deleteByFileStmt.run(filePath, this.rootPath);
-  }
-
-  clearCache(): void {
-    this.db.exec("DELETE FROM symbols WHERE projectRoot = ?");
-    this.db
-      .prepare("DELETE FROM symbols WHERE projectRoot = ?")
-      .run(this.rootPath);
-  }
-
-  getStats(): { totalSymbols: number; totalFiles: number } {
-    const symbolCount = this.db
-      .prepare("SELECT COUNT(*) as count FROM symbols WHERE projectRoot = ?")
-      .get(this.rootPath) as { count: number };
-
-    const fileCount = this.db
-      .prepare(
-        "SELECT COUNT(DISTINCT filePath) as count FROM symbols WHERE projectRoot = ?",
-      )
-      .get(this.rootPath) as { count: number };
-
-    return {
-      totalSymbols: symbolCount.count,
-      totalFiles: fileCount.count,
-    };
   }
 
   getAllFiles(): string[] {
@@ -285,10 +200,6 @@ export class SymbolCacheManager {
       .all(this.rootPath) as { filePath: string }[];
 
     return rows.map((row) => row.filePath);
-  }
-
-  close(): void {
-    this.db.close();
   }
 
   wasSchemaUpdated(): boolean {

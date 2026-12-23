@@ -6,27 +6,24 @@
 import { EventEmitter } from "events";
 import { pathToFileURL } from "url";
 import { resolve } from "path";
+import type { FileSystemApi } from "@internal/types";
 import type {
   IndexedSymbol,
   FileSymbols,
   SymbolQuery,
   IndexStats,
   SymbolProvider,
-  FileSystem,
   SymbolCache,
-  IndexEvent,
+  IndexErrorEvent,
 } from "./types.ts";
 import { SymbolKind } from "vscode-languageserver-types";
 import {
   getGitHashAsync,
   getModifiedFilesAsync,
-  getFileGitHash,
   getUntrackedFilesAsync,
 } from "../utils/gitUtils.ts";
-import {
-  ContentHashDiffChecker,
-  type FileDiffChecker,
-} from "./fileDiffDetector.ts";
+import { getContentHash } from "./contentHash.ts";
+import { loadIndexConfig } from "../config/configLoader.ts";
 import { shouldExcludeSymbol, type IndexConfig } from "../config/config.ts";
 import { debugLogWithPrefix } from "../../../../src/utils/debugLog.ts";
 
@@ -42,21 +39,18 @@ export class SymbolIndex extends EventEmitter {
     lastUpdated: new Date(),
   };
   private config?: IndexConfig;
-  private diffChecker: FileDiffChecker;
 
   constructor(
     private rootPath: string,
     private symbolProvider: SymbolProvider,
-    private fileSystem: FileSystem,
+    private fileSystem: Pick<FileSystemApi, "readFile" | "exists">,
     private cache?: SymbolCache,
-    diffChecker?: FileDiffChecker,
   ) {
     super();
-    this.diffChecker = diffChecker || new ContentHashDiffChecker();
   }
 
   /**
-   * Index a single file
+   * Index a single file. A failure is emitted as "indexError".
    */
   async indexFile(filePath: string): Promise<void> {
     const absolutePath = resolve(this.rootPath, filePath);
@@ -67,34 +61,16 @@ export class SymbolIndex extends EventEmitter {
       // Read file content first (we need it for content hash)
       const content = await this.fileSystem.readFile(absolutePath);
 
-      // Use diff checker to determine if file needs reindexing
-      const existingFile = this.fileIndex.get(uri);
-      const diffResult = this.diffChecker.checkFile(content, existingFile);
-
-      if (!diffResult.hasChanged) {
-        // Content hasn't changed, skip reindexing
-        this.emit("fileIndexed", {
-          type: "fileIndexed",
-          uri,
-          symbolCount: existingFile!.symbols.length,
-          fromCache: true,
-        } as IndexEvent);
-        return;
+      const contentHash = getContentHash(content);
+      if (this.fileIndex.get(uri)?.contentHash === contentHash) {
+        return; // Content hasn't changed
       }
-
-      const contentHash = diffResult.contentHash;
 
       // Try cache
       if (this.cache) {
         const cachedSymbols = await this.cache.get(absolutePath);
         if (cachedSymbols) {
-          this.storeSymbols(uri, cachedSymbols, undefined, contentHash);
-          this.emit("fileIndexed", {
-            type: "fileIndexed",
-            uri,
-            symbolCount: cachedSymbols.length,
-            fromCache: true,
-          } as IndexEvent);
+          this.storeSymbols(uri, cachedSymbols, contentHash);
           return;
         }
       }
@@ -109,14 +85,8 @@ export class SymbolIndex extends EventEmitter {
       // Convert symbols
       const symbols = this.convertSymbols(rawSymbols, uri);
 
-      // Get git hash for the file
-      const gitHashResult = await getFileGitHash(this.rootPath, absolutePath);
-      const gitHash = gitHashResult.isOk()
-        ? (gitHashResult.value ?? undefined)
-        : undefined;
-
-      // Store in index with content hash (already calculated above)
-      this.storeSymbols(uri, symbols, gitHash, contentHash);
+      // Store in index with content hash
+      this.storeSymbols(uri, symbols, contentHash);
 
       // Update cache
       if (this.cache) {
@@ -127,19 +97,11 @@ export class SymbolIndex extends EventEmitter {
       this.stats.indexingTime += Date.now() - startTime;
       this.stats.lastUpdated = new Date();
       this.updateStats();
-
-      this.emit("fileIndexed", {
-        type: "fileIndexed",
-        uri,
-        symbolCount: symbols.length,
-        fromCache: false,
-      } as IndexEvent);
     } catch (error) {
       this.emit("indexError", {
-        type: "indexError",
         uri,
         error: error instanceof Error ? error : new Error(String(error)),
-      } as IndexEvent);
+      } satisfies IndexErrorEvent);
     }
   }
 
@@ -147,10 +109,7 @@ export class SymbolIndex extends EventEmitter {
    * Initialize index with configuration
    */
   async initialize(): Promise<void> {
-    // Use synchronous config loader
-    const { loadIndexConfig: loadConfig } =
-      await import("../config/configLoader.ts");
-    this.config = loadConfig(this.rootPath);
+    this.config = loadIndexConfig(this.rootPath);
     debugLogWithPrefix(
       "SymbolIndex",
       "Loaded config:",
@@ -164,14 +123,14 @@ export class SymbolIndex extends EventEmitter {
   /**
    * Load existing index from cache
    */
-  async loadIndexFromCache(): Promise<void> {
+  private async loadIndexFromCache(): Promise<void> {
     if (!this.cache) {
       return;
     }
 
     try {
       // Get all cached files
-      const cachedFiles = await (this.cache as any).getAllFiles?.();
+      const cachedFiles = await this.cache.getAllFiles?.();
 
       if (!cachedFiles || cachedFiles.length === 0) {
         debugLogWithPrefix("SymbolIndex", "No cached files found");
@@ -189,7 +148,7 @@ export class SymbolIndex extends EventEmitter {
         if (cachedSymbols && cachedSymbols.length > 0) {
           const uri = pathToFileURL(filePath).toString();
           // Store without re-caching
-          this.storeSymbols(uri, cachedSymbols, undefined, undefined);
+          this.storeSymbols(uri, cachedSymbols);
         }
       }
 
@@ -209,63 +168,25 @@ export class SymbolIndex extends EventEmitter {
   /**
    * Index multiple files
    */
-  async indexFiles(
-    filePaths: string[],
-    concurrency = 5,
-    options?: {
-      onProgress?: (progress: { current: number; total: number }) => void;
-      skipFailures?: boolean;
-    },
-  ): Promise<void> {
+  async indexFiles(filePaths: string[], concurrency = 5): Promise<void> {
     // Load configuration if not already loaded
     if (!this.config) {
       await this.initialize();
     }
 
-    this.emit("indexingStarted", {
-      type: "indexingStarted",
-      fileCount: filePaths.length,
-    } as IndexEvent);
-
     const startTime = Date.now();
-    const totalFiles = filePaths.length;
-    let processedFiles = 0;
-    let failedFiles = 0;
+    const total = filePaths.length;
 
     // Process in chunks
-    for (let i = 0; i < filePaths.length; i += concurrency) {
+    for (let i = 0; i < total; i += concurrency) {
       const chunk = filePaths.slice(i, i + concurrency);
-
-      const promises = chunk.map(async (file) => {
-        try {
-          await this.indexFile(file);
-          processedFiles++;
-        } catch (error) {
-          failedFiles++;
-          debugLogWithPrefix(
-            "SymbolIndex",
-            `Failed to index ${file}: ${error instanceof Error ? error.message : String(error)}`,
-          );
-          if (!options?.skipFailures) {
-            throw error;
-          }
-        }
-      });
-
-      await Promise.all(promises);
-
-      // Report progress
-      if (options?.onProgress) {
-        options.onProgress({ current: processedFiles, total: totalFiles });
-      }
+      await Promise.all(chunk.map((file) => this.indexFile(file)));
 
       // Add a small delay between batches to prevent overwhelming the system
-      if (i + concurrency < filePaths.length) {
+      if (i + concurrency < total) {
         await new Promise((resolve) => setTimeout(resolve, 20));
       }
     }
-
-    const duration = Date.now() - startTime;
 
     // Save current git hash
     const gitHashResult = await getGitHashAsync(this.rootPath);
@@ -275,13 +196,8 @@ export class SymbolIndex extends EventEmitter {
 
     debugLogWithPrefix(
       "SymbolIndex",
-      `Indexed ${processedFiles}/${totalFiles} files in ${duration}ms (${failedFiles} failures)`,
+      `Indexed ${total} files in ${Date.now() - startTime}ms`,
     );
-
-    this.emit("indexingCompleted", {
-      type: "indexingCompleted",
-      duration,
-    } as IndexEvent);
   }
 
   /**
@@ -301,10 +217,6 @@ export class SymbolIndex extends EventEmitter {
     this.fileIndex.delete(uri);
 
     this.updateStats();
-    this.emit("fileRemoved", {
-      type: "fileRemoved",
-      uri,
-    } as IndexEvent);
   }
 
   /**
@@ -418,56 +330,13 @@ export class SymbolIndex extends EventEmitter {
   }
 
   /**
-   * Clear the index
-   */
-  clear(): void {
-    this.fileIndex.clear();
-    this.symbolIndex.clear();
-    this.kindIndex.clear();
-    this.containerIndex.clear();
-    this.stats = {
-      totalFiles: 0,
-      totalSymbols: 0,
-      indexingTime: 0,
-      lastUpdated: new Date(),
-    };
-    this.emit("cleared");
-  }
-
-  /**
-   * Force clear all data including cache
-   */
-  async forceClear(): Promise<void> {
-    // Clear memory indices
-    this.clear();
-
-    // Clear cache if available
-    if (this.cache) {
-      await this.cache.clear();
-    }
-
-    // Reset all stats
-    this.stats = {
-      totalFiles: 0,
-      totalSymbols: 0,
-      indexingTime: 0,
-      lastUpdated: new Date(),
-      lastGitHash: undefined,
-    };
-  }
-
-  /**
    * Update index incrementally based on git changes
    */
-  async updateIncremental(options?: {
-    batchSize?: number;
-    onProgress?: (progress: { current: number; total: number }) => void;
-  }): Promise<{
+  async updateIncremental(): Promise<{
     updated: string[];
     removed: string[];
     errors: string[];
   }> {
-    const batchSize = options?.batchSize || 5; // Reduced from 10 to 5 for better stability
     debugLogWithPrefix(
       "SymbolIndex",
       `updateIncremental started for ${this.rootPath}`,
@@ -580,82 +449,29 @@ export class SymbolIndex extends EventEmitter {
 
     // Combine modified and untracked files
     const allFiles = [...new Set([...tsModifiedFiles, ...tsUntrackedFiles])];
-    const totalFiles = allFiles.length;
+    const total = allFiles.length;
+    const batchSize = 5;
 
     const updated: string[] = [];
     const removed: string[] = [];
-    const errors: string[] = [];
 
-    // Process files in batches to avoid memory issues
-    // Use more efficient batch processing with memory management
-    let processedCount = 0;
-
-    for (let i = 0; i < allFiles.length; i += batchSize) {
-      const batch = allFiles.slice(i, Math.min(i + batchSize, allFiles.length));
-
-      // Report progress before processing batch
-      if (options?.onProgress) {
-        options.onProgress({ current: processedCount, total: totalFiles });
-      }
-
-      // Process batch concurrently with controlled memory usage
-      const batchPromises = batch.map(async (file) => {
-        const absolutePath = resolve(this.rootPath, file);
-
-        try {
-          // Check if file still exists
-          if (await this.fileSystem.exists(absolutePath)) {
-            // Re-index the file
+    for (let i = 0; i < total; i += batchSize) {
+      await Promise.all(
+        allFiles.slice(i, i + batchSize).map(async (file) => {
+          if (await this.fileSystem.exists(resolve(this.rootPath, file))) {
             await this.indexFile(file);
-            return { type: "updated" as const, file };
+            updated.push(file);
           } else {
-            // File was deleted
             this.removeFile(file);
-            return { type: "removed" as const, file };
+            removed.push(file);
           }
-        } catch (error) {
-          return {
-            type: "error" as const,
-            file,
-            error: `${file}: ${error instanceof Error ? error.message : String(error)}`,
-          };
-        }
-      });
+        }),
+      );
 
-      const batchResults = await Promise.all(batchPromises);
-
-      // Collect results immediately to free memory
-      for (const result of batchResults) {
-        switch (result.type) {
-          case "updated":
-            updated.push(result.file);
-            break;
-          case "removed":
-            removed.push(result.file);
-            break;
-          case "error":
-            errors.push(result.error);
-            break;
-        }
-      }
-
-      processedCount += batch.length;
-
-      // For very large batches, add a small yield to prevent blocking
-      // Only add delay for very large sets of files
-      if (allFiles.length > 1000 && i + batchSize < allFiles.length) {
+      // For very large sets of files, yield to prevent blocking
+      if (total > 1000 && i + batchSize < total) {
         await new Promise((resolve) => setTimeout(resolve, 10));
       }
-
-      // Clear references to help garbage collection for large batches
-      if (processedCount % 500 === 0 && global.gc) {
-        global.gc();
-      }
-    }
-
-    // Final progress report
-    if (options?.onProgress) {
-      options.onProgress({ current: totalFiles, total: totalFiles });
     }
 
     // Update git hash
@@ -664,44 +480,10 @@ export class SymbolIndex extends EventEmitter {
 
     debugLogWithPrefix(
       "SymbolIndex",
-      `Incremental update completed: ${updated.length} updated, ${removed.length} removed, ${errors.length} errors`,
+      `Incremental update completed: ${updated.length} updated, ${removed.length} removed`,
     );
 
-    return { updated, removed, errors };
-  }
-
-  /**
-   * Check if a file needs re-indexing
-   */
-  async needsReindex(filePath: string): Promise<boolean> {
-    const absolutePath = resolve(this.rootPath, filePath);
-    const uri = pathToFileURL(absolutePath).toString();
-
-    const fileSymbols = this.fileIndex.get(uri);
-    if (!fileSymbols) {
-      return true; // Not indexed yet
-    }
-
-    // Check git hash first if available (more reliable than mtime)
-    const hashResult = await getFileGitHash(this.rootPath, absolutePath);
-    if (hashResult.isOk() && fileSymbols.gitHash) {
-      // Both have git hashes, compare them
-      return hashResult.value !== fileSymbols.gitHash;
-    }
-
-    // Fall back to file modification time if git hash not available
-    try {
-      const stats = await this.fileSystem.stat(absolutePath);
-      const mtime = stats.mtime.getTime();
-
-      if (mtime > fileSymbols.lastIndexed) {
-        return true; // File modified since last index
-      }
-    } catch {
-      return true; // Can't stat file, assume needs reindex
-    }
-
-    return false;
+    return { updated, removed, errors: [] };
   }
 
   // Private methods
@@ -709,15 +491,10 @@ export class SymbolIndex extends EventEmitter {
   private storeSymbols(
     uri: string,
     symbols: IndexedSymbol[],
-    gitHash?: string,
     contentHash?: string,
   ): void {
     // Store in file index
     this.fileIndex.set(uri, {
-      uri,
-      lastModified: Date.now(),
-      lastIndexed: Date.now(),
-      gitHash,
       contentHash,
       symbols,
     });

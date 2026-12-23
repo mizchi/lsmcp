@@ -7,9 +7,8 @@ import { readFile } from "fs/promises";
 import { join } from "path";
 import { execSync } from "child_process";
 import { PresetRegistry, globalPresetRegistry } from "../config/loader.ts";
-import { resolveAdapterCommand } from "../presets/utils.ts";
+import { resolveAdapterCommand } from "../utils/binFinder.ts";
 import type { Preset } from "../config/schema.ts";
-import { registerBuiltinAdapters } from "../config/presets.ts";
 import { findMoonBitManifest } from "../utils/projectDetector.ts";
 
 interface DoctorResult {
@@ -304,9 +303,7 @@ export async function doctorCommand(
     json?: boolean;
   },
 ): Promise<void> {
-  // Use global preset registry and register built-in adapters
   const adapterRegistry = globalPresetRegistry;
-  registerBuiltinAdapters(adapterRegistry);
 
   console.log("🔍 Analyzing project environment...\n");
 

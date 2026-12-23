@@ -21,10 +21,6 @@ export interface IndexedSymbol {
  * File symbol information
  */
 export interface FileSymbols {
-  uri: string;
-  lastModified: number;
-  lastIndexed: number;
-  gitHash?: string;
   contentHash?: string;
   symbols: IndexedSymbol[];
 }
@@ -59,30 +55,17 @@ export interface SymbolProvider {
 }
 
 /**
- * Re-export FileSystemApi as FileSystem for backward compatibility
- */
-export type { FileSystemApi as FileSystem } from "@internal/types";
-
-/**
  * Cache interface
  */
 export interface SymbolCache {
   get(filePath: string): Promise<IndexedSymbol[] | null>;
   set(filePath: string, symbols: IndexedSymbol[]): Promise<void>;
-  clear(): Promise<void>;
+  /** Absolute paths of the cached files */
+  getAllFiles?(): Promise<string[]>;
 }
 
-/**
- * Index event types
- */
-export type IndexEvent =
-  | {
-      type: "fileIndexed";
-      uri: string;
-      symbolCount: number;
-      fromCache: boolean;
-    }
-  | { type: "fileRemoved"; uri: string }
-  | { type: "indexError"; uri: string; error: Error }
-  | { type: "indexingStarted"; fileCount: number }
-  | { type: "indexingCompleted"; duration: number };
+/** Emitted as "indexError" */
+export interface IndexErrorEvent {
+  uri: string;
+  error: Error;
+}

@@ -1,8 +1,4 @@
 import { globalPresetRegistry } from "../../../../src/config/loader.ts";
-import { registerBuiltinAdapters } from "../../../../src/config/presets.ts";
-
-// Ensure built-in adapters are registered
-registerBuiltinAdapters(globalPresetRegistry);
 
 /**
  * Get default patterns for an adapter

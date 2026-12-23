@@ -25,8 +25,7 @@ export class DiagnosticResultBuilder {
   private diagnostics: SimpleDiagnostic[] = [];
   private filePath?: string;
 
-  constructor(_root?: string, filePath?: string) {
-    // root parameter is kept for backward compatibility but not used
+  constructor(filePath?: string) {
     this.filePath = filePath;
   }
 
@@ -51,14 +50,6 @@ export class DiagnosticResultBuilder {
    */
   addLSPDiagnostics(diagnostics: LSPDiagnostic[]): this {
     diagnostics.forEach((d) => this.addLSPDiagnostic(d));
-    return this;
-  }
-
-  /**
-   * Add a custom diagnostic
-   */
-  addDiagnostic(diagnostic: SimpleDiagnostic): this {
-    this.diagnostics.push(diagnostic);
     return this;
   }
 
@@ -125,25 +116,6 @@ export class DiagnosticResultBuilder {
       message,
       diagnostics: this.diagnostics,
     };
-  }
-
-  /**
-   * Format as string for display
-   */
-  toString(): string {
-    const result = this.build();
-    const lines = [result.message];
-
-    if (result.diagnostics.length > 0) {
-      lines.push("");
-      result.diagnostics.forEach((d) => {
-        const location = `${this.filePath || ""}:${d.line}:${d.column}`;
-        const severity = d.severity.toUpperCase();
-        lines.push(`[${severity}] ${location} - ${d.message}`);
-      });
-    }
-
-    return lines.join("\n");
   }
 
   private mapSeverity(severity: number): SimpleDiagnostic["severity"] {

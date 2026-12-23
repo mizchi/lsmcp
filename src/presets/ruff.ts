@@ -35,12 +35,5 @@ export const ruffAdapter: Preset = {
       },
     },
   },
-  serverCharacteristics: {
-    documentOpenDelay: 300,
-    readinessCheckTimeout: 500,
-    initialDiagnosticsTimeout: 1000,
-    requiresProjectInit: false,
-    sendsInitialDiagnostics: true,
-    operationTimeout: 5000,
-  },
+  serverCharacteristics: { readinessCheckTimeout: 500 },
 };

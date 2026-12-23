@@ -1,5 +1,5 @@
 import type { Diagnostic } from "@internal/types";
-import type { LSPClient } from "../protocol/types/index.ts";
+import type { LSPClient } from "../core/client.ts";
 
 interface DiagnosticWaitOptions {
   timeout?: number;
@@ -133,14 +133,4 @@ function getLanguageSettings(
   }
 
   return languageSpecific.default || defaults;
-}
-
-/**
- * Check if file is large (affects timeout settings)
- */
-export function isLargeFile(
-  fileContent: string,
-  threshold: number = 100,
-): boolean {
-  return fileContent.split("\n").length > threshold;
 }

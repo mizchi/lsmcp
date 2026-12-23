@@ -59,13 +59,11 @@ describe("TypeScript LSP Symbol Kinds", () => {
     );
 
     // Initialize LSP client
-    const lspClient = await createAndInitializeLSPClient(
-      projectRoot,
-      lspProcess,
-      "typescript",
-      undefined,
-      undefined,
-    );
+    const lspClient = await createAndInitializeLSPClient({
+      rootPath: projectRoot,
+      process: lspProcess,
+      languageId: "typescript",
+    });
 
     try {
       // First, open the document

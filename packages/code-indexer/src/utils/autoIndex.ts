@@ -3,20 +3,14 @@
  */
 
 import { updateIndexIncremental } from "../mcp/IndexerAdapter.ts";
-import { relative } from "path";
 import { errorLog } from "../../../../src/utils/debugLog.ts";
 
-// Track modified files that need re-indexing
-const modifiedFiles = new Set<string>();
 let updateTimer: NodeJS.Timeout | null = null;
 
 /**
- * Mark a file as modified and schedule an index update
+ * Schedule an index update after a file of `rootPath` was modified
  */
-export function markFileModified(rootPath: string, filePath: string): void {
-  const relativePath = relative(rootPath, filePath);
-  modifiedFiles.add(relativePath);
-
+export function scheduleIndexUpdate(rootPath: string): void {
   // Cancel existing timer
   if (updateTimer) {
     clearTimeout(updateTimer);
@@ -32,13 +26,7 @@ export function markFileModified(rootPath: string, filePath: string): void {
  * Perform automatic incremental index update
  */
 async function performAutoIndex(rootPath: string): Promise<void> {
-  if (modifiedFiles.size === 0) return;
-
   try {
-    // Clear the set before updating to handle concurrent modifications
-    modifiedFiles.clear();
-
-    // Perform incremental update
     const result = await updateIndexIncremental(rootPath);
 
     if (!result.success) {

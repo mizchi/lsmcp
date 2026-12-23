@@ -11,7 +11,7 @@ import {
   type SpawnOptions,
 } from "child_process";
 import type { BinFindStrategy, BinFindStrategyItem } from "../config/schema.ts";
-import { mcpDebugWithPrefix } from "./mcp-logger.ts";
+import { debugLogWithPrefix } from "./debugLog.ts";
 
 const WHICH = process.platform === "win32" ? "where" : "which";
 
@@ -50,7 +50,7 @@ export function* candidateCommands(
 ): Generator<Found, void, boolean | undefined> {
   const defaultArgs = strategy.defaultArgs || [];
   for (const item of strategy.strategies) {
-    mcpDebugWithPrefix("BinFinder", `Trying strategy: ${item.type}`);
+    debugLogWithPrefix("BinFinder", `Trying strategy: ${item.type}`);
     const found = locate(item, projectRoot, defaultArgs);
     if (!found) {
       continue;
@@ -97,7 +97,7 @@ export async function startFirstWorking<T>(
       candidates.return?.();
       return started;
     } catch (error) {
-      mcpDebugWithPrefix(
+      debugLogWithPrefix(
         "BinFinder",
         `${r.value.command} ${r.value.args.join(" ")} failed to start: ${error instanceof Error ? error.message : String(error)}`,
       );
@@ -122,7 +122,7 @@ function locate(
           for (const venvDir of venvDirs) {
             const venvBin = join(dir, venvDir, "bin", name);
             if (existsSync(venvBin)) {
-              mcpDebugWithPrefix(
+              debugLogWithPrefix(
                 "BinFinder",
                 `Found in Python ${venvDir}: ${venvBin}`,
               );
@@ -141,7 +141,7 @@ function locate(
         for (const dir of selfAndAncestors(projectRoot)) {
           const bin = join(dir, "node_modules", ".bin", name);
           if (existsSync(bin)) {
-            mcpDebugWithPrefix("BinFinder", `Found in node_modules: ${bin}`);
+            debugLogWithPrefix("BinFinder", `Found in node_modules: ${bin}`);
             return { command: bin, args };
           }
         }
@@ -162,7 +162,7 @@ function locate(
             .split(/\r?\n/)[0]
             .trim();
           if (globalPath) {
-            mcpDebugWithPrefix("BinFinder", `Found globally: ${globalPath}`);
+            debugLogWithPrefix("BinFinder", `Found globally: ${globalPath}`);
             return { command: globalPath, args };
           }
         } catch {
@@ -186,7 +186,7 @@ function locate(
 
         if (existsSync(uvLockPath) || existsSync(pyprojectPath)) {
           // Project uses uv, use uv run
-          mcpDebugWithPrefix(
+          debugLogWithPrefix(
             "BinFinder",
             `Using uv run: ${item.command || item.tool}`,
           );
@@ -206,7 +206,7 @@ function locate(
           }
         } else {
           // No uv.lock, try uv tool run instead
-          mcpDebugWithPrefix("BinFinder", `Using uv tool run: ${item.tool}`);
+          debugLogWithPrefix("BinFinder", `Using uv tool run: ${item.tool}`);
 
           if (item.command) {
             // Use specific command from the tool
@@ -230,14 +230,14 @@ function locate(
           }
         }
       } catch {
-        mcpDebugWithPrefix("BinFinder", `uv not found, skipping uv strategy`);
+        debugLogWithPrefix("BinFinder", `uv not found, skipping uv strategy`);
       }
       return null;
     }
 
     case "npx": {
       // Use NPX to run package
-      mcpDebugWithPrefix("BinFinder", `Using npx: ${item.package}`);
+      debugLogWithPrefix("BinFinder", `Using npx: ${item.package}`);
       return {
         command: "npx",
         args: ["-y", item.package, ...defaultArgs],
@@ -251,7 +251,7 @@ function locate(
         process.env.HOME || process.env.USERPROFILE || "",
       );
       if (existsSync(expandedPath)) {
-        mcpDebugWithPrefix("BinFinder", `Found at path: ${expandedPath}`);
+        debugLogWithPrefix("BinFinder", `Found at path: ${expandedPath}`);
         return { command: expandedPath, args: defaultArgs };
       }
       return null;
@@ -322,7 +322,7 @@ type AdapterBin = {
   binFindStrategy?: BinFindStrategy;
 };
 
-/** Every binary an adapter may run, in the order resolveAdapterCommand would pick them */
+/** Every command an adapter may run, in order */
 export function* adapterCandidates(
   adapter: AdapterBin,
   projectRoot?: string,
@@ -340,45 +340,15 @@ export function* adapterCandidates(
 }
 
 /**
- * Resolve the command for an adapter, using binFindStrategy if available
- *
- * @param adapter The adapter configuration
- * @param projectRoot The project root directory
- * @returns The resolved command and args
+ * The first command an adapter would run
  */
 export function resolveAdapterCommand(
   adapter: AdapterBin,
   projectRoot?: string,
 ): Found {
-  // If bin and args are explicitly set, use them directly
-  if (adapter.bin && adapter.args && adapter.args.length > 0) {
-    mcpDebugWithPrefix(
-      "BinFinder",
-      `Using explicit bin/args: ${adapter.bin} ${adapter.args.join(" ")}`,
-    );
-    return {
-      command: adapter.bin,
-      args: adapter.args,
-    };
+  const found = adapterCandidates(adapter, projectRoot).next().value;
+  if (!found) {
+    throw new Error("No LSP server binary specified or found");
   }
-
-  // If binFindStrategy is available, use it
-  if (adapter.binFindStrategy) {
-    const found = findBinary(adapter.binFindStrategy, projectRoot);
-    if (found) {
-      return found;
-    }
-  }
-
-  // Default: use bin as-is if available
-  if (adapter.bin) {
-    mcpDebugWithPrefix("BinFinder", `Using default bin: ${adapter.bin}`);
-    return {
-      command: adapter.bin,
-      args: adapter.args || [],
-    };
-  }
-
-  // No binary found
-  throw new Error("No LSP server binary specified or found");
+  return found;
 }

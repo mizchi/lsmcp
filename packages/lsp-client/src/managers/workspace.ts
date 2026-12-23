@@ -6,7 +6,7 @@ import { realpath } from "fs/promises";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "path";
 import type { WorkspaceEdit } from "../protocol/types/index.ts";
 import type { ApplyWorkspaceEditResponse } from "../protocol/types/responses.ts";
-import type { IFileSystem } from "../interfaces.ts";
+import type { FileSystemApi } from "@internal/types";
 import { applyTextEdits } from "../utils/textEdits.ts";
 import { toFilePath } from "../utils/uri.ts";
 import type { DocumentManager } from "./document-manager.ts";
@@ -60,7 +60,7 @@ export async function findEditOutsideRoot(
  */
 export async function applyWorkspaceEdit(
   edit: WorkspaceEdit,
-  fileSystemApi: IFileSystem,
+  fileSystemApi: FileSystemApi,
   documentManager: DocumentManager,
   sendNotification: (method: string, params: unknown) => void,
 ): Promise<ApplyWorkspaceEditResponse> {

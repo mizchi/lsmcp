@@ -14,55 +14,11 @@ interface SymbolFilterConfig {
 }
 
 export interface IndexConfig {
-  version?: string;
   files?: string[];
   settings?: {
-    autoIndex?: boolean;
     indexConcurrency?: number;
-    autoIndexDelay?: number;
-    enableWatchers?: boolean;
-    memoryLimit?: number;
   };
   symbolFilter?: SymbolFilterConfig;
-  ignorePatterns?: string[];
-}
-
-/**
- * Convert string symbol kind names to SymbolKind enum values
- */
-function parseSymbolKinds(kinds: string[]): SymbolKind[] {
-  const kindMap: Record<string, SymbolKind> = {
-    File: SymbolKind.File,
-    Module: SymbolKind.Module,
-    Namespace: SymbolKind.Namespace,
-    Package: SymbolKind.Package,
-    Class: SymbolKind.Class,
-    Method: SymbolKind.Method,
-    Property: SymbolKind.Property,
-    Field: SymbolKind.Field,
-    Constructor: SymbolKind.Constructor,
-    Enum: SymbolKind.Enum,
-    Interface: SymbolKind.Interface,
-    Function: SymbolKind.Function,
-    Variable: SymbolKind.Variable,
-    Constant: SymbolKind.Constant,
-    String: SymbolKind.String,
-    Number: SymbolKind.Number,
-    Boolean: SymbolKind.Boolean,
-    Array: SymbolKind.Array,
-    Object: SymbolKind.Object,
-    Key: SymbolKind.Key,
-    Null: SymbolKind.Null,
-    EnumMember: SymbolKind.EnumMember,
-    Struct: SymbolKind.Struct,
-    Event: SymbolKind.Event,
-    Operator: SymbolKind.Operator,
-    TypeParameter: SymbolKind.TypeParameter,
-  };
-
-  return kinds
-    .map((kind) => kindMap[kind])
-    .filter((kind) => kind !== undefined);
 }
 
 /**
@@ -73,11 +29,10 @@ export function shouldExcludeSymbol(
   config: SymbolFilterConfig,
 ): boolean {
   // Check excluded kinds
-  if (config.excludeKinds) {
-    const excludedKinds = parseSymbolKinds(config.excludeKinds);
-    if (excludedKinds.includes(symbol.kind)) {
-      return true;
-    }
+  const isKind = (kind: string) =>
+    SymbolKind[kind as keyof typeof SymbolKind] === symbol.kind;
+  if (config.excludeKinds?.some(isKind)) {
+    return true;
   }
 
   // Check excluded patterns

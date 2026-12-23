@@ -43,13 +43,6 @@ export class DiagnosticsManager {
   }
 
   /**
-   * Clear all diagnostics
-   */
-  clearAllDiagnostics(): void {
-    this.diagnostics.clear();
-  }
-
-  /**
    * Wait for diagnostics to arrive (event-driven)
    */
   waitForDiagnostics(

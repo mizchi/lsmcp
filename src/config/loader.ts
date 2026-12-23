@@ -38,9 +38,7 @@ const DEFAULT_BASE_CONFIG: LSMCPConfig = {
     includeOnlyTopLevel: false,
   },
   ignorePatterns: ["**/node_modules/**", "**/dist/**", "**/.git/**"],
-  experiments: {
-    memory: false,
-  },
+  experiments: { memory: false },
 };
 
 /**
@@ -55,20 +53,6 @@ function mergeConfigs(
   // Simple fields
   if (override.preset !== undefined) {
     result.preset = override.preset;
-  }
-
-  // Handle deprecated memoryAdvanced -> experiments.memory migration
-  if (override.memoryAdvanced !== undefined) {
-    result.experiments = result.experiments || {};
-    result.experiments.memory = override.memoryAdvanced;
-  }
-
-  // Deep merge experiments
-  if (override.experiments) {
-    result.experiments = {
-      ...base.experiments,
-      ...override.experiments,
-    };
   }
 
   // Deep merge settings
@@ -110,32 +94,8 @@ export interface ConfigSources {
   config?: Partial<ExtendedLSMCPConfig>;
 }
 
-/**
- * Load options for the configuration loader
- */
-interface LoadOptions {
-  /** Root directory for resolving relative paths */
-  rootPath?: string;
-  /** Whether to validate the configuration */
-  validate?: boolean;
-  /** Whether to apply defaults */
-  applyDefaults?: boolean;
-}
-
 // Re-export ExtendedLSMCPConfig from schema
 export type { ExtendedLSMCPConfig } from "./schema.ts";
-
-/**
- * Result from loading configuration
- */
-interface LoadResult {
-  /** The loaded configuration */
-  config: ExtendedLSMCPConfig;
-  /** Source of the configuration */
-  source: "preset" | "file" | "config" | "default";
-  /** Any warnings or notes */
-  warnings?: string[];
-}
 
 /**
  * Registry for preset adapters
@@ -154,10 +114,6 @@ export class PresetRegistry {
   list(): Preset[] {
     return Array.from(this.presets.values());
   }
-
-  has(id: string): boolean {
-    return this.presets.has(id);
-  }
 }
 
 // Global preset registry
@@ -166,98 +122,49 @@ export const globalPresetRegistry = new PresetRegistry();
 // Register default presets
 registerBuiltinAdapters(globalPresetRegistry);
 
+/** What a preset contributes to a configuration */
+function presetConfig(preset: Preset): Partial<ExtendedLSMCPConfig> {
+  return {
+    id: preset.presetId,
+    name: preset.name || preset.presetId,
+    bin: preset.bin,
+    args: preset.args || [],
+    binFindStrategy: preset.binFindStrategy,
+    baseLanguage: preset.baseLanguage,
+    initializationOptions: preset.initializationOptions,
+    serverCharacteristics: preset.serverCharacteristics,
+    unsupported: preset.unsupported,
+    languageFeatures: preset.languageFeatures as
+      | Record<string, any>
+      | undefined,
+    files: preset.files,
+  };
+}
+
 /**
  * Configuration loader class
  */
 export class ConfigLoader {
-  private rootPath: string;
-  private cache?: LoadResult;
-
-  constructor(rootPath: string = process.cwd()) {
-    this.rootPath = rootPath;
-  }
+  constructor(private rootPath: string) {}
 
   /**
-   * Load configuration from sources
+   * Load the configuration of the first given source: an object, a file, or a
+   * preset
    */
-  async load(
-    sources: ConfigSources = {},
-    options: LoadOptions = {},
-  ): Promise<LoadResult> {
-    const opts = {
-      validate: true,
-      applyDefaults: true,
-      ...options,
-    };
-
-    // Check cache
-    if (
-      this.cache &&
-      !sources.config &&
-      !sources.configFile &&
-      !sources.preset
-    ) {
-      return this.cache;
-    }
-
-    let result: LoadResult;
-
-    // Priority 1: Direct config object
+  async load(sources: ConfigSources): Promise<ExtendedLSMCPConfig> {
     if (sources.config) {
-      result = this.loadFromConfig(sources.config, opts);
+      return validateConfig(this.mergeWithDefaults(sources.config));
     }
-    // Priority 2: Config file
-    else if (sources.configFile) {
-      result = await this.loadFromFile(sources.configFile, opts);
+    if (sources.configFile) {
+      return this.loadFromFile(sources.configFile);
     }
-    // Priority 3: Preset
-    else if (sources.preset) {
-      result = this.loadFromPreset(sources.preset, opts);
+    if (sources.preset) {
+      return this.loadFromPreset(sources.preset);
     }
-    // Priority 4: Auto-detect config file
-    else {
-      const configPath = this.findConfigFile();
-      if (configPath) {
-        result = await this.loadFromFile(configPath, opts);
-      } else {
-        result = this.loadDefaults(opts);
-      }
-    }
-
-    // Cache the result
-    this.cache = result;
-    return result;
+    throw new Error("No configuration source given");
   }
 
-  /**
-   * Load configuration from a direct config object
-   */
-  private loadFromConfig(
-    config: Partial<ExtendedLSMCPConfig>,
-    options: LoadOptions,
-  ): LoadResult {
-    const merged = options.applyDefaults
-      ? this.mergeWithDefaults(config)
-      : ({ ...DEFAULT_BASE_CONFIG, ...config } as ExtendedLSMCPConfig);
-
-    const validated = options.validate
-      ? (validateConfig(merged) as ExtendedLSMCPConfig)
-      : merged;
-
-    return {
-      config: validated,
-      source: "config",
-    };
-  }
-
-  /**
-   * Load configuration from a file
-   */
-  private async loadFromFile(
-    filePath: string,
-    options: LoadOptions,
-  ): Promise<LoadResult> {
-    // Check if filePath is already absolute
+  private loadFromFile(filePath: string): ExtendedLSMCPConfig {
     const absolutePath = isAbsolute(filePath)
       ? filePath
       : join(this.rootPath, filePath);
@@ -266,101 +173,9 @@ export class ConfigLoader {
       throw new Error(`Configuration file not found: ${absolutePath}`);
     }
 
+    let parsed: Partial<ExtendedLSMCPConfig>;
     try {
-      const content = readFileSync(absolutePath, "utf-8");
-      const parsed = JSON.parse(content);
-
-      // Start with parsed config
-      let merged: Partial<ExtendedLSMCPConfig> = { ...parsed };
-
-      // If file has a preset field, expand it FIRST
-      if (parsed.preset) {
-        // Try to get full preset info from registry
-        const registeredPreset = globalPresetRegistry.get(parsed.preset);
-        if (registeredPreset) {
-          // Add full preset properties
-          const preset = registeredPreset as Preset;
-          const presetConfig: Partial<ExtendedLSMCPConfig> = {
-            id: preset.presetId,
-            name: preset.name || preset.presetId,
-            bin: preset.bin,
-            args: preset.args || [],
-            binFindStrategy: preset.binFindStrategy,
-            baseLanguage: preset.baseLanguage,
-            initializationOptions: preset.initializationOptions,
-            serverCharacteristics: preset.serverCharacteristics,
-            unsupported: preset.unsupported,
-            languageFeatures: preset.languageFeatures as
-              | Record<string, any>
-              | undefined,
-            files: preset.files,
-          };
-
-          // Merge preset config first, then user config on top
-          // Use spread to preserve all extended fields
-          merged = { ...presetConfig, ...parsed };
-
-          // If user explicitly set bin in config, remove binFindStrategy from preset
-          // This ensures user's bin takes precedence over preset's binFindStrategy
-          if (parsed.bin) {
-            merged.binFindStrategy = undefined;
-          }
-
-          // Special handling for languageFeatures - preserve preset's if not overridden
-          if (presetConfig.languageFeatures) {
-            if (parsed.languageFeatures) {
-              // Deep merge if both exist
-              merged.languageFeatures = this.mergeConfigObjects(
-                presetConfig.languageFeatures,
-                parsed.languageFeatures,
-              );
-            } else if (!("languageFeatures" in parsed)) {
-              // If parsed doesn't have languageFeatures at all, use preset's
-              merged.languageFeatures = presetConfig.languageFeatures;
-            }
-          }
-        } else {
-          // Fall back to built-in preset file patterns
-          const registeredPreset = globalPresetRegistry.get(parsed.preset);
-          if (registeredPreset && registeredPreset.files) {
-            const presetConfig: Partial<LSMCPConfig> = {
-              preset: parsed.preset,
-              files: registeredPreset.files,
-            };
-            merged = { ...presetConfig, ...parsed };
-          }
-        }
-      }
-
-      // Apply defaults AFTER preset expansion
-      if (options.applyDefaults) {
-        merged = this.mergeWithDefaults(merged);
-      } else {
-        merged = merged as ExtendedLSMCPConfig;
-      }
-
-      // When validating, preserve extended fields
-      const finalConfig = options.validate
-        ? ({
-            ...validateConfig(merged),
-            id: merged.id,
-            name: merged.name,
-            description: merged.description,
-            bin: merged.bin,
-            args: merged.args,
-            binFindStrategy: merged.binFindStrategy,
-            baseLanguage: merged.baseLanguage,
-            initializationOptions: merged.initializationOptions,
-            serverCharacteristics: merged.serverCharacteristics,
-            unsupported: merged.unsupported,
-            languageFeatures: merged.languageFeatures,
-          } as ExtendedLSMCPConfig)
-        : (merged as ExtendedLSMCPConfig);
-
-      return {
-        config: finalConfig,
-        source: "file",
-      };
+      parsed = JSON.parse(readFileSync(absolutePath, "utf-8"));
     } catch (error) {
       if (error instanceof SyntaxError) {
         throw new Error(
@@ -369,87 +184,60 @@ export class ConfigLoader {
       }
       throw error;
     }
+
+    const preset = parsed.preset && globalPresetRegistry.get(parsed.preset);
+    let config = parsed;
+    if (preset) {
+      const base = presetConfig(preset);
+      config = { ...base, ...parsed };
+      // The user's bin takes precedence over the preset's binFindStrategy
+      if (parsed.bin) {
+        config.binFindStrategy = undefined;
+      }
+      if (base.languageFeatures && parsed.languageFeatures) {
+        config.languageFeatures = this.mergeConfigObjects(
+          base.languageFeatures,
+          parsed.languageFeatures,
+        );
+      }
+    }
+
+    const merged = this.mergeWithDefaults(config);
+    // Validation drops the fields that only a preset or the runtime knows
+    return {
+      ...validateConfig(merged),
+      id: merged.id,
+      name: merged.name,
+      description: merged.description,
+      bin: merged.bin,
+      args: merged.args,
+      binFindStrategy: merged.binFindStrategy,
+      baseLanguage: merged.baseLanguage,
+      initializationOptions: merged.initializationOptions,
+      serverCharacteristics: merged.serverCharacteristics,
+      unsupported: merged.unsupported,
+      languageFeatures: merged.languageFeatures,
+    };
   }
 
   /**
    * Load configuration from a preset
    */
-  public loadFromPreset(presetName: string, options: LoadOptions): LoadResult {
-    // First try to get from PresetRegistry
-    const registeredPreset = globalPresetRegistry.get(presetName);
-    if (registeredPreset) {
-      // Convert Preset to ExtendedLSMCPConfig with all preset properties
-      const preset = registeredPreset as Preset;
-      const config: Partial<ExtendedLSMCPConfig> = {
-        preset: presetName,
-        files: preset.files,
-        // Include all preset properties for runtime use
-        id: preset.presetId,
-        name: preset.name || preset.presetId,
-        bin: preset.bin,
-        args: preset.args || [],
-        binFindStrategy: preset.binFindStrategy,
-        baseLanguage: preset.baseLanguage,
-        initializationOptions: preset.initializationOptions,
-        serverCharacteristics: preset.serverCharacteristics,
-        unsupported: preset.unsupported,
-        languageFeatures: preset.languageFeatures as
-          | Record<string, any>
-          | undefined,
-      };
-      const merged = options.applyDefaults
-        ? this.mergeWithDefaults(config)
-        : ({ ...DEFAULT_BASE_CONFIG, ...config } as ExtendedLSMCPConfig);
-      // Don't validate preset configs to preserve all fields
-      return {
-        config: merged,
-        source: "preset",
-      };
+  loadFromPreset(presetName: string): ExtendedLSMCPConfig {
+    const preset = globalPresetRegistry.get(presetName);
+    if (!preset) {
+      const available = globalPresetRegistry
+        .list()
+        .map((p) => p.presetId)
+        .join(", ");
+      throw new Error(
+        `Unknown preset: ${presetName}. Available presets: ${available}`,
+      );
     }
-
-    const available = globalPresetRegistry
-      .list()
-      .map((p) => p.presetId)
-      .join(", ");
-    throw new Error(
-      `Unknown preset: ${presetName}. Available presets: ${available}`,
-    );
-  }
-
-  /**
-   * Load default configuration
-   */
-  private loadDefaults(options: LoadOptions): LoadResult {
-    const config = options.validate
-      ? (validateConfig(DEFAULT_BASE_CONFIG) as ExtendedLSMCPConfig)
-      : (DEFAULT_BASE_CONFIG as ExtendedLSMCPConfig);
-
-    return {
-      config,
-      source: "default",
-      warnings: ["No configuration found, using defaults"],
-    };
-  }
-
-  /**
-   * Find configuration file in standard locations
-   */
-  private findConfigFile(): string | null {
-    const locations = [
-      ".lsmcp/config.json",
-      "lsmcp.config.json",
-      ".lsmcprc.json",
-      ".lsmcprc",
-    ];
-
-    for (const location of locations) {
-      const path = join(this.rootPath, location);
-      if (existsSync(path)) {
-        return location;
-      }
-    }
-
-    return null;
+    return this.mergeWithDefaults({
+      preset: presetName,
+      ...presetConfig(preset),
+    });
   }
 
   /**
@@ -519,40 +307,5 @@ export class ConfigLoader {
     }
 
     return result;
-  }
-
-  /**
-   * Get the list of available presets
-   */
-  static getAvailablePresets(): string[] {
-    return globalPresetRegistry.list().map((p) => p.presetId);
-  }
-
-  /**
-   * Get preset configuration
-   */
-  static getPreset(name: string): Partial<LSMCPConfig> | undefined {
-    const preset = globalPresetRegistry.get(name);
-    if (preset && preset.files) {
-      return {
-        preset: name,
-        files: preset.files,
-      };
-    }
-    return undefined;
-  }
-
-  /**
-   * Validate a configuration object
-   */
-  static validate(config: unknown): LSMCPConfig {
-    return validateConfig(config);
-  }
-
-  /**
-   * Clear the cache
-   */
-  clearCache(): void {
-    this.cache = undefined;
   }
 }

@@ -3,28 +3,22 @@
  */
 
 import { SymbolIndex } from "../engine/SymbolIndex.ts";
-import { NodeFileSystem } from "../engine/NodeFileSystem.ts";
+import { nodeFileSystemApi } from "../../../../src/infrastructure/NodeFileSystemApi.ts";
 import { SQLiteCache } from "../cache/SQLiteCache.ts";
 import { MemoryCache } from "../cache/MemoryCache.ts";
 import { createLSPSymbolProvider } from "@internal/lsp-client";
 import { fileURLToPath } from "url";
 import { readFile } from "fs/promises";
-import type { IndexedSymbol, SymbolQuery } from "../engine/types.ts";
-import {
-  debugLogWithPrefix,
-  errorLog,
-} from "../../../../src/utils/debugLog.ts";
+import type { McpContext } from "@internal/types";
+import type {
+  IndexedSymbol,
+  IndexErrorEvent,
+  SymbolQuery,
+} from "../engine/types.ts";
+import { errorLog } from "../../../../src/utils/debugLog.ts";
 
-/**
- * Dependencies for indexer facade.
- * Callers pass plain deps; required fields will be picked if present.
- */
-type IndexerDeps = {
-  lspClient?: any;
-  fileSystem?: any;
-  fs?: any; // alias for compatibility
-  symbolProvider?: any;
-};
+/** What is needed to create an index */
+type IndexerDeps = Partial<Pick<McpContext, "lspClient" | "languageId">>;
 
 // Global index instances by root path
 const indexInstances = new Map<string, SymbolIndex>();
@@ -34,7 +28,7 @@ const indexInstances = new Map<string, SymbolIndex>();
  */
 export function getOrCreateIndex(
   rootPath: string,
-  context?: any,
+  context?: IndexerDeps | null,
 ): SymbolIndex | null {
   // Check if we have an existing index
   let index = indexInstances.get(rootPath);
@@ -42,82 +36,26 @@ export function getOrCreateIndex(
     return index;
   }
 
-  // Resolve file system from context or fallback to NodeFileSystem
-  // Support both "fileSystem" and "fs" to align with common context shapes
-  let fileSystem: any;
-  if (context && typeof context === "object") {
-    if ("fs" in context && context.fs) {
-      fileSystem = context.fs;
-    } else if ("fileSystem" in context && context.fileSystem) {
-      fileSystem = context.fileSystem;
-    } else {
-      fileSystem = new NodeFileSystem();
-    }
-  } else {
-    fileSystem = new NodeFileSystem();
-  }
-
-  // Debug: Check if fileSystem has the required methods
-  if (typeof fileSystem.readFile !== "function") {
-    debugLogWithPrefix(
-      "IndexerAdapter",
-      "Warning: fileSystem.readFile is not a function. Using NodeFileSystem.",
-    );
-    fileSystem = new NodeFileSystem();
+  if (!context?.lspClient) {
+    errorLog(`[IndexerAdapter] No LSP client available for ${rootPath}.`);
+    return null;
   }
 
   // Use in-memory cache during vitest to avoid FS permissions under /test roots
-  const cache =
-    process.env.VITEST === "true" || process.env.VITEST
-      ? new MemoryCache()
-      : new SQLiteCache(rootPath);
+  const cache = process.env.VITEST
+    ? new MemoryCache()
+    : new SQLiteCache(rootPath);
 
-  // Prefer explicitly injected symbol provider
-  const hasSymbolProvider = !!(
-    context &&
-    typeof context === "object" &&
-    "symbolProvider" in context &&
-    context.symbolProvider
+  index = new SymbolIndex(
+    rootPath,
+    createLSPSymbolProvider(
+      context.lspClient,
+      (uri) => readFile(fileURLToPath(uri), "utf-8"),
+      context.languageId,
+    ),
+    nodeFileSystemApi,
+    cache,
   );
-
-  let symbolProvider: any;
-
-  if (hasSymbolProvider) {
-    symbolProvider = context.symbolProvider;
-  } else {
-    // Extract LSP client ONLY from explicit context (global fallback is deprecated)
-    let lspClient: any = undefined;
-    if (context && typeof context === "object" && "lspClient" in context) {
-      lspClient = context.lspClient;
-    } else if (context) {
-      // Legacy: direct client passed
-      lspClient = context;
-    }
-
-    if (!lspClient) {
-      errorLog(
-        `[IndexerAdapter] No LSP client or symbolProvider available for ${rootPath}. Provide via { lspClient } or { symbolProvider }.`,
-      );
-      return null;
-    }
-
-    // Create LSPSymbolProvider from explicit LSP client
-    const fileContentProvider = async (uri: string): Promise<string> => {
-      const path = fileURLToPath(uri);
-      return await readFile(path, "utf-8");
-    };
-
-    // Extract languageId from context if available
-    const languageId = context?.languageId || context?.presetId;
-    symbolProvider = createLSPSymbolProvider(
-      lspClient,
-      fileContentProvider,
-      languageId,
-    );
-  }
-
-  // Create index
-  index = new SymbolIndex(rootPath, symbolProvider, fileSystem, cache);
 
   // Store instance
   indexInstances.set(rootPath, index);
@@ -154,14 +92,11 @@ export async function indexFiles(
   const errors: Array<{ file: string; error: string }> = [];
 
   // Listen for errors
-  const errorHandler = (event: any) => {
-    if (event.type === "indexError") {
-      const path = fileURLToPath(event.uri);
-      errors.push({
-        file: path,
-        error: event.error.message,
-      });
-    }
+  const errorHandler = (event: IndexErrorEvent) => {
+    errors.push({
+      file: fileURLToPath(event.uri),
+      error: event.error.message,
+    });
   };
 
   index.on("indexError", errorHandler);

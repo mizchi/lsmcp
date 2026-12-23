@@ -101,22 +101,4 @@ export class DocumentManager {
   getDocumentText(uri: string): string | undefined {
     return this.openDocuments.get(uri)?.text;
   }
-
-  /**
-   * Get all open documents
-   */
-  getOpenDocuments(): string[] {
-    return Array.from(this.openDocuments.keys());
-  }
-
-  /**
-   * Close all documents
-   */
-  closeAllDocuments(
-    sendNotification: (method: string, params: unknown) => void,
-  ): void {
-    for (const uri of this.openDocuments.keys()) {
-      this.closeDocument(uri, sendNotification);
-    }
-  }
 }
