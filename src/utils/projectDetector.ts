@@ -186,13 +186,7 @@ export function generateManualConfigBoilerplate(): string {
     "**/dist/**",
     "**/.git/**"
   ],
-  "adapter": {
-    "id": "custom",
-    "name": "Custom Language Server",
-    "bin": "your-language-server",
-    "args": ["--stdio"],
-    "baseLanguage": "unknown",
-    "description": "Configure your language server here"
-  }
+  "bin": "your-language-server",
+  "args": ["--stdio"]
 }`;
 }

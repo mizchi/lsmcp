@@ -74,7 +74,7 @@ Index & project tools
 Source: [`src/mcp/tools/indexTools.ts`](src/mcp/tools/indexTools.ts), unified index at [`src/mcp/tools/indexToolsUnified.ts`](src/mcp/tools/indexToolsUnified.ts), overview at [`src/mcp/tools/projectOverview.ts`](src/mcp/tools/projectOverview.ts)
 
 - index_symbols
-  - Smart indexing with automatic incremental updates. On first run, full index using .lsmcp/config.json indexFiles or adapter defaults. Subsequent runs auto-update changed files; supports noCache and forceReset.
+  - Smart indexing with automatic incremental updates. On first run, full index using .lsmcp/config.json files or adapter defaults. Subsequent runs auto-update changed files; supports noCache and forceReset.
   - Args: pattern?, root?, concurrency?, noCache?, forceReset?
   - Source: [`src/mcp/tools/indexToolsUnified.ts`](src/mcp/tools/indexToolsUnified.ts)
 - search_symbol_from_index
