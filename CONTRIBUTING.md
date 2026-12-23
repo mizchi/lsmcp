@@ -399,15 +399,12 @@ Create `.lsmcp/config.json` in your project:
   "$schema": "../node_modules/@mizchi/lsmcp/lsmcp.schema.json",
   "preset": "typescript",
   "settings": {
-    "autoIndex": true,
     "indexConcurrency": 10
   },
-  "lsp": {
-    "bin": "custom-lsp-server",
-    "args": ["--stdio"],
-    "initializationOptions": {
-      "customOption": true
-    }
+  "bin": "custom-lsp-server",
+  "args": ["--stdio"],
+  "initializationOptions": {
+    "customOption": true
   }
 }
 ```

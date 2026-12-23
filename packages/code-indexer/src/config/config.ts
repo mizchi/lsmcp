@@ -2,6 +2,8 @@
  * Configuration types for symbol indexing
  */
 
+import { sep } from "path";
+import { minimatch } from "minimatch";
 import { SymbolKind } from "vscode-languageserver-types";
 
 interface SymbolFilterConfig {
@@ -19,6 +21,19 @@ export interface IndexConfig {
     indexConcurrency?: number;
   };
   symbolFilter?: SymbolFilterConfig;
+  ignorePatterns?: string[];
+}
+
+/**
+ * Whether `ignorePatterns` keep a file, given relative to the root, out of
+ * the index
+ */
+export function isIgnoredFile(
+  file: string,
+  { ignorePatterns = [] }: Pick<IndexConfig, "ignorePatterns">,
+): boolean {
+  const path = file.split(sep).join("/");
+  return ignorePatterns.some((p) => minimatch(path, p, { dot: true }));
 }
 
 /**

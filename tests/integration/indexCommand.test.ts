@@ -76,6 +76,21 @@ describe("lsmcp index", () => {
     expect(await lsmcp("index")).toContain("Found 1 files in cache");
   });
 
+  it("should not index files that match ignorePatterns", async () => {
+    expect(await lsmcp("index")).toContain("Total files: 3");
+    await writeFile(
+      join(root, ".lsmcp/config.json"),
+      JSON.stringify({
+        preset: "typescript",
+        files: ["src/**/*.ts"],
+        ignorePatterns: ["src/{changed,deleted}.ts"],
+      }),
+    );
+    const result = await lsmcp("index");
+    expect(result).toContain("Removed files: 2");
+    expect(result).toContain("Total files: 1");
+  });
+
   it("should empty the cache when no file matches", async () => {
     expect(await lsmcp("index")).toContain("Total symbols: 3");
     await configure("none/*.ts");

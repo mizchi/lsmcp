@@ -28,12 +28,6 @@
       "default": {},
       "type": "object",
       "properties": {
-        "autoIndex": {
-          "default": false,
-          "description": "Automatically index files on startup",
-          "type": "boolean",
-          "markdownDescription": "Automatically index files on startup"
-        },
         "indexConcurrency": {
           "default": 5,
           "description": "Number of files to index in parallel",
@@ -41,28 +35,6 @@
           "minimum": 1,
           "maximum": 20,
           "markdownDescription": "Number of files to index in parallel"
-        },
-        "autoIndexDelay": {
-          "default": 500,
-          "description": "Delay before auto-indexing after file changes (ms)",
-          "type": "number",
-          "minimum": 100,
-          "maximum": 5000,
-          "markdownDescription": "Delay before auto-indexing after file changes (ms)"
-        },
-        "enableWatchers": {
-          "default": true,
-          "description": "Enable file watchers for auto-indexing",
-          "type": "boolean",
-          "markdownDescription": "Enable file watchers for auto-indexing"
-        },
-        "memoryLimit": {
-          "default": 1024,
-          "description": "Memory limit for indexing operations (MB)",
-          "type": "number",
-          "minimum": 100,
-          "maximum": 4096,
-          "markdownDescription": "Memory limit for indexing operations (MB)"
         }
       },
       "additionalProperties": false,
@@ -74,12 +46,12 @@
         "**/dist/**",
         "**/.git/**"
       ],
-      "description": "Additional ignore patterns for indexing",
+      "description": "Glob patterns, relative to the project root, of files not to index in addition to those in .gitignore. They replace the default patterns",
       "type": "array",
       "items": {
         "type": "string"
       },
-      "markdownDescription": "Additional ignore patterns for indexing"
+      "markdownDescription": "Glob patterns, relative to the project root, of files not to index in addition to those in .gitignore. They replace the default patterns"
     },
     "symbolFilter": {
       "description": "Symbol filtering configuration",
@@ -110,26 +82,6 @@
       "additionalProperties": false,
       "markdownDescription": "Symbol filtering configuration"
     },
-    "experiments": {
-      "description": "Experimental features configuration",
-      "default": {},
-      "type": "object",
-      "properties": {
-        "memory": {
-          "default": false,
-          "description": "Enable advanced memory features with database storage",
-          "type": "boolean",
-          "markdownDescription": "Enable advanced memory features with database storage"
-        }
-      },
-      "additionalProperties": false,
-      "markdownDescription": "Experimental features configuration"
-    },
-    "memoryAdvanced": {
-      "description": "[Deprecated] Use experiments.memory instead",
-      "type": "boolean",
-      "markdownDescription": "[Deprecated] Use experiments.memory instead"
-    },
     "bin": {
       "description": "LSP server binary command",
       "type": "string",
@@ -158,45 +110,10 @@
     "serverCharacteristics": {
       "type": "object",
       "properties": {
-        "documentOpenDelay": {
-          "description": "Time to wait after opening a document before sending requests (ms)",
-          "type": "number",
-          "markdownDescription": "Time to wait after opening a document before sending requests (ms)"
-        },
         "readinessCheckTimeout": {
           "description": "Time to wait for server readiness check (ms)",
           "type": "number",
           "markdownDescription": "Time to wait for server readiness check (ms)"
-        },
-        "initialDiagnosticsTimeout": {
-          "description": "Time to wait for initial diagnostics (ms)",
-          "type": "number",
-          "markdownDescription": "Time to wait for initial diagnostics (ms)"
-        },
-        "requiresProjectInit": {
-          "description": "Whether the server requires project-level initialization",
-          "type": "boolean",
-          "markdownDescription": "Whether the server requires project-level initialization"
-        },
-        "sendsInitialDiagnostics": {
-          "description": "Whether the server sends diagnostics on document open",
-          "type": "boolean",
-          "markdownDescription": "Whether the server sends diagnostics on document open"
-        },
-        "operationTimeout": {
-          "description": "Maximum timeout for general operations (ms)",
-          "type": "number",
-          "markdownDescription": "Maximum timeout for general operations (ms)"
-        },
-        "supportsIncrementalSync": {
-          "description": "Whether the server supports incremental document synchronization",
-          "type": "boolean",
-          "markdownDescription": "Whether the server supports incremental document synchronization"
-        },
-        "supportsPullDiagnostics": {
-          "description": "Whether the server supports pull diagnostics",
-          "type": "boolean",
-          "markdownDescription": "Whether the server supports pull diagnostics"
         }
       },
       "additionalProperties": false
@@ -215,12 +132,10 @@
       ]
     },
     {
-      "lsp": {
-        "bin": "deno",
-        "args": [
-          "lsp"
-        ]
-      },
+      "bin": "deno",
+      "args": [
+        "lsp"
+      ],
       "files": [
         "**/*.ts",
         "**/*.tsx"
@@ -229,7 +144,6 @@
     {
       "preset": "tsgo",
       "settings": {
-        "autoIndex": true,
         "indexConcurrency": 10
       },
       "symbolFilter": {

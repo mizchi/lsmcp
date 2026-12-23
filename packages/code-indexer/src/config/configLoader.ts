@@ -35,6 +35,7 @@ export function loadIndexConfig(rootPath: string): IndexConfig {
       excludePatterns: ["callback", "temp", "tmp", "_", "^[a-z]$"],
       includeOnlyTopLevel: false,
     },
+    ignorePatterns: ["**/node_modules/**", "**/dist/**", "**/.git/**"],
   };
 
   if (!existsSync(configPath)) {
@@ -57,6 +58,7 @@ export function loadIndexConfig(rootPath: string): IndexConfig {
         ...defaultConfig.symbolFilter,
         ...userConfig.symbolFilter,
       },
+      ignorePatterns: userConfig.ignorePatterns ?? defaultConfig.ignorePatterns,
     };
   } catch (error) {
     errorLog(

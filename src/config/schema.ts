@@ -6,57 +6,11 @@ import { z } from "zod";
 
 // Server characteristics schema
 const serverCharacteristicsSchema = z.object({
-  /** Time to wait after opening a document before sending requests (ms) */
-  documentOpenDelay: z
-    .number()
-    .optional()
-    .describe(
-      "Time to wait after opening a document before sending requests (ms)",
-    ),
-
   /** Time to wait for server readiness check (ms) */
   readinessCheckTimeout: z
     .number()
     .optional()
     .describe("Time to wait for server readiness check (ms)"),
-
-  /** Time to wait for initial diagnostics (ms) */
-  initialDiagnosticsTimeout: z
-    .number()
-    .optional()
-    .describe("Time to wait for initial diagnostics (ms)"),
-
-  /** Whether the server requires project-level initialization */
-  requiresProjectInit: z
-    .boolean()
-    .optional()
-    .describe("Whether the server requires project-level initialization"),
-
-  /** Whether the server sends diagnostics on document open */
-  sendsInitialDiagnostics: z
-    .boolean()
-    .optional()
-    .describe("Whether the server sends diagnostics on document open"),
-
-  /** Maximum timeout for general operations (ms) */
-  operationTimeout: z
-    .number()
-    .optional()
-    .describe("Maximum timeout for general operations (ms)"),
-
-  /** Whether the server supports incremental document synchronization */
-  supportsIncrementalSync: z
-    .boolean()
-    .optional()
-    .describe(
-      "Whether the server supports incremental document synchronization",
-    ),
-
-  /** Whether the server supports pull diagnostics */
-  supportsPullDiagnostics: z
-    .boolean()
-    .optional()
-    .describe("Whether the server supports pull diagnostics"),
 });
 
 // Individual binary find strategy types
@@ -242,12 +196,6 @@ export const configSchema = z
     /** Additional settings */
     settings: z
       .object({
-        /** Auto-index on startup */
-        autoIndex: z
-          .boolean()
-          .default(false)
-          .describe("Automatically index files on startup"),
-
         /** Index concurrency */
         indexConcurrency: z
           .number()
@@ -255,28 +203,6 @@ export const configSchema = z
           .max(20)
           .default(5)
           .describe("Number of files to index in parallel"),
-
-        /** Auto-index delay in milliseconds */
-        autoIndexDelay: z
-          .number()
-          .min(100)
-          .max(5000)
-          .default(500)
-          .describe("Delay before auto-indexing after file changes (ms)"),
-
-        /** Enable file watchers */
-        enableWatchers: z
-          .boolean()
-          .default(true)
-          .describe("Enable file watchers for auto-indexing"),
-
-        /** Memory limit for indexing (MB) */
-        memoryLimit: z
-          .number()
-          .min(100)
-          .max(4096)
-          .default(1024)
-          .describe("Memory limit for indexing operations (MB)"),
       })
       .prefault({})
       .describe("Additional settings"),
@@ -285,7 +211,9 @@ export const configSchema = z
     ignorePatterns: z
       .array(z.string())
       .default(["**/node_modules/**", "**/dist/**", "**/.git/**"])
-      .describe("Additional ignore patterns for indexing"),
+      .describe(
+        "Glob patterns, relative to the project root, of files not to index in addition to those in .gitignore. They replace the default patterns",
+      ),
 
     /** Symbol filter configuration */
     symbolFilter: z
@@ -310,24 +238,6 @@ export const configSchema = z
       })
       .optional()
       .describe("Symbol filtering configuration"),
-
-    /** Experimental features configuration */
-    experiments: z
-      .object({
-        /** Enable advanced memory features with database storage */
-        memory: z
-          .boolean()
-          .default(false)
-          .describe("Enable advanced memory features with database storage"),
-      })
-      .prefault({})
-      .describe("Experimental features configuration"),
-
-    /** @deprecated Use experiments.memory instead */
-    memoryAdvanced: z
-      .boolean()
-      .optional()
-      .describe("[Deprecated] Use experiments.memory instead"),
 
     // LSP adapter fields (when using custom config instead of preset)
     /** LSP server binary command */

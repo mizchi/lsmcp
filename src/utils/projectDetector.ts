@@ -154,11 +154,7 @@ export function generateManualConfigBoilerplate(): string {
     "**/*.jsx"
   ],
   "settings": {
-    "autoIndex": false,
-    "indexConcurrency": 5,
-    "autoIndexDelay": 500,
-    "enableWatchers": true,
-    "memoryLimit": 1024
+    "indexConcurrency": 5
   },
   "symbolFilter": {
     "excludeKinds": [
