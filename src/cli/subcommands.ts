@@ -7,7 +7,7 @@ import { errorLog } from "../utils/debugLog.ts";
 import { join, relative } from "path";
 import { fileURLToPath } from "url";
 import { existsSync } from "fs";
-import type { LSMCPConfig } from "../config/schema.ts";
+import type { ExtendedLSMCPConfig } from "../config/schema.ts";
 import { ConfigLoader, type PresetRegistry } from "../config/loader.ts";
 import { nodeFileSystemApi } from "../infrastructure/NodeFileSystemApi.ts";
 import { adapterCandidates, spawnFirstWorking } from "../utils/binFinder.ts";
@@ -152,34 +152,6 @@ export async function initCommand(
     configContent = {
       preset: preset,
     };
-
-    // Set appropriate index patterns based on language if needed
-    let indexPatterns: string[] | undefined;
-    switch (preset) {
-      case "pyright":
-      case "ruff":
-        indexPatterns = ["**/*.py"];
-        break;
-      case "rust-analyzer":
-        indexPatterns = ["**/*.rs"];
-        break;
-      case "gopls":
-        indexPatterns = ["**/*.go"];
-        break;
-      case "fsharp":
-        indexPatterns = ["**/*.fs", "**/*.fsx", "**/*.fsi"];
-        break;
-      case "moonbit":
-        indexPatterns = ["**/*.mbt"];
-        break;
-      default:
-        // Keep default TypeScript/JavaScript patterns
-        break;
-    }
-
-    if (indexPatterns) {
-      configContent.indexFiles = indexPatterns;
-    }
   } else {
     // No preset - create boilerplate config
     const boilerplate = generateManualConfigBoilerplate();
@@ -213,13 +185,13 @@ export async function initCommand(
   console.log("\n✅ Initialization complete!");
 
   // Show additional message for manual config
-  if (!preset || configContent.adapter?.id === "custom") {
+  if (!preset) {
     console.log("\n⚠️  Manual configuration required!");
     console.log(
       "   Please edit .lsmcp/config.json to configure your language server:",
     );
     console.log("   - Set 'bin' to your language server command");
-    console.log("   - Adjust 'indexFiles' patterns for your language");
+    console.log("   - Adjust 'files' patterns for your language");
     console.log("   - Configure any necessary 'initializationOptions'");
     console.log(
       "\nAfter configuration, run 'lsmcp index' to build the symbol index.",
@@ -253,7 +225,7 @@ export async function indexCommand(
     process.exit(1);
   }
 
-  let config: LSMCPConfig;
+  let config: ExtendedLSMCPConfig;
   try {
     config = await new ConfigLoader(projectRoot).load({
       configFile: ".lsmcp/config.json",
@@ -267,7 +239,7 @@ export async function indexCommand(
   }
 
   if (!config.files || config.files.length === 0) {
-    errorLog("❌ No indexFiles patterns found in config.json");
+    errorLog("❌ No files patterns found in config.json");
     process.exit(1);
   }
 
@@ -291,9 +263,7 @@ export async function indexCommand(
   if (uniqueFiles.length === 0) {
     console.log("No files found matching the patterns.");
     if (!isFromInit) {
-      console.log(
-        "\nTip: Check your indexFiles patterns in .lsmcp/config.json",
-      );
+      console.log("\nTip: Check the files patterns in .lsmcp/config.json");
     }
     // Nothing is left to index: forget what earlier runs cached
     try {
@@ -311,37 +281,35 @@ export async function indexCommand(
   let index: SymbolIndex | undefined;
   let cache: SQLiteCache | undefined;
 
-  if (config.preset) {
+  if (config.bin || config.binFindStrategy || config.preset) {
     try {
-      // Load preset configuration
-      const adapterConfig = adapterRegistry.get(config.preset);
-      if (!adapterConfig) {
+      if (config.preset && !adapterRegistry.get(config.preset)) {
         throw new Error(`Unknown preset: ${config.preset}`);
       }
 
       console.log(
-        `Starting ${adapterConfig.name || adapterConfig.presetId} for indexing...`,
+        `Starting ${config.name || config.id || config.bin} for indexing...`,
       );
 
       ({ lspClient } = await spawnFirstWorking(
-        adapterCandidates(adapterConfig, projectRoot),
+        adapterCandidates(config, projectRoot),
         { stdio: ["pipe", "pipe", "pipe"], cwd: projectRoot },
         async (lspProcess, { command }) => {
           lspProcess.on("error", (error: Error) => {
             errorLog(`Failed to start ${command}: ${error.message}`);
             if (error.message.includes("ENOENT")) {
               errorLog(
-                `Make sure ${adapterConfig.bin} is installed and in PATH`,
+                `Make sure ${config.bin || command} is installed and in PATH`,
               );
-              if (adapterConfig.presetId === "tsgo") {
+              if (config.preset === "tsgo") {
                 errorLog(
                   "Install with: npm install -g @typescript/native-preview",
                 );
-              } else if (adapterConfig.presetId === "typescript") {
+              } else if (config.preset === "typescript") {
                 errorLog(
                   "Install with: npm install -g typescript typescript-language-server",
                 );
-              } else if (adapterConfig.presetId === "rust-analyzer") {
+              } else if (config.preset === "rust-analyzer") {
                 errorLog(
                   "Install rust-analyzer from: https://rust-analyzer.github.io/",
                 );
@@ -351,12 +319,11 @@ export async function indexCommand(
           const client = createLSPClient({
             process: lspProcess,
             rootPath: projectRoot,
-            languageId: adapterConfig.baseLanguage || adapterConfig.presetId,
-            initializationOptions: adapterConfig.initializationOptions as
+            languageId: config.baseLanguage || config.id || "custom",
+            initializationOptions: config.initializationOptions as
               | Record<string, unknown>
               | undefined,
-            readinessDelay:
-              adapterConfig.serverCharacteristics?.readinessCheckTimeout,
+            readinessDelay: config.serverCharacteristics?.readinessCheckTimeout,
           });
           await client.start();
           return client;

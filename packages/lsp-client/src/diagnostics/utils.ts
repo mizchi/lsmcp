@@ -2,6 +2,7 @@ import type { Diagnostic } from "@internal/types";
 import type { LSPClient } from "../core/client.ts";
 
 interface DiagnosticWaitOptions {
+  /** How long to wait in ms, in place of the language-specific settings */
   timeout?: number;
   pollInterval?: number;
   maxPolls?: number;
@@ -26,16 +27,22 @@ export async function waitForDiagnosticsWithRetry(
   options: DiagnosticWaitOptions = {},
 ): Promise<Diagnostic[]> {
   const {
-    timeout = 5000,
+    timeout,
     pollInterval = 50,
     forceRefresh = false,
     languageSpecific = {},
   } = options;
 
+  const deadline = timeout ? Date.now() + timeout : Infinity;
+  const sleep = (ms: number) =>
+    new Promise<void>((resolve) =>
+      setTimeout(resolve, Math.max(0, Math.min(ms, deadline - Date.now()))),
+    );
+
   // Check if document needs refresh
   if (forceRefresh && client.isDocumentOpen(fileUri)) {
     client.closeDocument(fileUri);
-    await new Promise<void>((resolve) => setTimeout(resolve, 100));
+    await sleep(100);
   }
 
   // Open document if not already open
@@ -48,16 +55,15 @@ export async function waitForDiagnosticsWithRetry(
 
   // Get language-specific settings
   const langSettings = getLanguageSettings(client.languageId, languageSpecific);
-  const effectiveTimeout = langSettings.timeout || timeout;
+  const effectiveTimeout = timeout || langSettings.timeout;
   const initialWait = options.initialWait || langSettings.initialWait || 0;
   const maxPolls =
     options.maxPolls ||
-    langSettings.maxPolls ||
-    Math.floor(effectiveTimeout / pollInterval);
+    (timeout ? Math.ceil(timeout / pollInterval) : langSettings.maxPolls);
 
   // Initial wait if specified
   if (initialWait > 0) {
-    await new Promise<void>((resolve) => setTimeout(resolve, initialWait));
+    await sleep(initialWait);
   }
 
   let diagnostics: Diagnostic[] = [];
@@ -70,7 +76,7 @@ export async function waitForDiagnosticsWithRetry(
 
       // Special handling for Deno (sends empty diagnostics first)
       if (client.languageId === "deno" && diagnostics.length === 0) {
-        await new Promise<void>((resolve) => setTimeout(resolve, 500));
+        await sleep(500);
         const currentDiagnostics = client.getDiagnostics(fileUri) || [];
         if (currentDiagnostics.length > 0) {
           diagnostics = currentDiagnostics;
@@ -84,8 +90,11 @@ export async function waitForDiagnosticsWithRetry(
   // Try pull diagnostics if available and no diagnostics yet
   if (diagnostics.length === 0 && client.pullDiagnostics) {
     try {
-      await new Promise<void>((resolve) => setTimeout(resolve, 200));
-      diagnostics = await client.pullDiagnostics(fileUri);
+      await sleep(200);
+      const pulled = client.pullDiagnostics(fileUri);
+      diagnostics = timeout
+        ? await Promise.race([pulled, sleep(timeout).then(() => [])])
+        : await pulled;
     } catch {
       // Fall back to polling
     }
@@ -93,8 +102,8 @@ export async function waitForDiagnosticsWithRetry(
 
   // Polling fallback
   if (diagnostics.length === 0) {
-    for (let poll = 0; poll < maxPolls; poll++) {
-      await new Promise<void>((resolve) => setTimeout(resolve, pollInterval));
+    for (let poll = 0; poll < maxPolls && Date.now() < deadline; poll++) {
+      await sleep(pollInterval);
       diagnostics = client.getDiagnostics(fileUri) || [];
 
       if (diagnostics.length > 0) {

@@ -14,6 +14,7 @@ import {
   ConfigLoader as LspConfigLoader,
   globalPresetRegistry,
   type ConfigSources,
+  type ExtendedLSMCPConfig,
 } from "../config/loader.ts";
 import type { Preset } from "../config/schema.ts";
 
@@ -200,6 +201,8 @@ async function mainWithConfigLoader() {
   try {
     // Prepare configuration sources for LSP
     const lspSources: ConfigSources = {};
+    // Options that apply on top of the source
+    const overrides: Partial<ExtendedLSMCPConfig> = {};
 
     // Check for .lsmcp/config.json
     const configPath = join(process.cwd(), ".lsmcp", "config.json");
@@ -272,26 +275,15 @@ async function mainWithConfigLoader() {
       lspSources.preset = "custom";
     }
 
-    // Handle --files without preset or bin
-    if (values.files && !values.preset && !values.bin) {
-      // When --files is specified without preset/bin, use it directly
-      if (!lspSources.config) {
-        lspSources.config = {};
-      }
-      lspSources.config.files = parseFilePatterns(values.files);
+    if (values.files) {
+      overrides.files = parseFilePatterns(values.files);
     }
 
     if (values.initializationOptions) {
       try {
-        const parsedOptions = JSON.parse(values.initializationOptions);
-        // Store initialization options for later use
-        if (!lspSources.config) {
-          lspSources.config = {
-            initializationOptions: parsedOptions,
-          };
-        } else {
-          lspSources.config.initializationOptions = parsedOptions;
-        }
+        overrides.initializationOptions = JSON.parse(
+          values.initializationOptions,
+        );
       } catch (error) {
         errorLog(
           `Error parsing initializationOptions JSON: ${
@@ -303,7 +295,10 @@ async function mainWithConfigLoader() {
     }
 
     // Load LSP configuration
-    const config = await lspConfigLoader.load(lspSources);
+    const config =
+      lspSources.configFile || lspSources.preset
+        ? { ...(await lspConfigLoader.load(lspSources)), ...overrides }
+        : await lspConfigLoader.load({ config: overrides });
 
     // Display final configuration details
     debugLog(`[lsmcp] ===== Final Configuration =====`);

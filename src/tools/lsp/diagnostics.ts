@@ -18,7 +18,9 @@ const schema = z.object({
   timeout: z
     .number()
     .optional()
-    .describe("Timeout in milliseconds (default: 5000)"),
+    .describe(
+      "How long to wait for diagnostics in milliseconds (default: about 3000). A file without problems can take all of it",
+    ),
   forceRefresh: z
     .boolean()
     .optional()
@@ -54,7 +56,6 @@ async function getDiagnosticsWithLSPV2(
   lspClient?: LSPClient,
 ): Promise<Result<GetDiagnosticsSuccess, string>> {
   const startTime = Date.now();
-  const timeout = request.timeout || 5000;
   let attempts = 0;
   let method: "push" | "pull" | "polling" = "push";
 
@@ -84,7 +85,7 @@ async function getDiagnosticsWithLSPV2(
       fileContent,
       languageId || undefined,
       {
-        timeout,
+        timeout: request.timeout,
         forceRefresh: request.forceRefresh !== false,
       },
     );
