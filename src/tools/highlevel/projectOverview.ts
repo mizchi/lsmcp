@@ -11,7 +11,11 @@ import {
   updateIndexIncremental,
   indexFiles,
 } from "@internal/code-indexer";
-import { isIgnoredFile, loadIndexConfig } from "@internal/code-indexer";
+import {
+  DEFAULT_FILES,
+  isIgnoredFile,
+  loadIndexConfig,
+} from "@internal/code-indexer";
 import { glob } from "gitaware-glob";
 import { debugLogWithPrefix } from "../../utils/debugLog.ts";
 import { SymbolKind } from "vscode-languageserver-types";
@@ -161,17 +165,8 @@ export const getProjectOverviewTool: McpToolDef<
           // Perform full indexing on first run
           const startTime = Date.now();
 
-          // Find all TypeScript/JavaScript files
-          const patterns = [
-            "**/*.ts",
-            "**/*.tsx",
-            "**/*.js",
-            "**/*.jsx",
-            "**/*.mjs",
-            "**/*.mts",
-          ];
-
           const config = loadIndexConfig(rootPath, context?.config);
+          const patterns = config?.files?.length ? config.files : DEFAULT_FILES;
           const files: string[] = [];
           for (const pattern of patterns) {
             for await (const file of glob(pattern, { cwd: rootPath })) {

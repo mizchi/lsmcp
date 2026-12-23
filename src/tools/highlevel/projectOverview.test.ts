@@ -12,6 +12,7 @@ vi.mock("@internal/code-indexer", () => ({
   querySymbols: vi.fn(),
   loadIndexConfig: vi.fn(),
   isIgnoredFile: () => false,
+  DEFAULT_FILES: ["**/*.ts"],
   getAdapterDefaultPattern: vi.fn(),
 }));
 

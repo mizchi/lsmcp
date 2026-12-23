@@ -26,6 +26,7 @@ import { getContentHash } from "./contentHash.ts";
 import { loadIndexConfig } from "../config/configLoader.ts";
 import {
   isIgnoredFile,
+  isIndexedFile,
   shouldExcludeSymbol,
   type IndexConfig,
 } from "../config/config.ts";
@@ -49,7 +50,7 @@ export class SymbolIndex extends EventEmitter {
     private symbolProvider: SymbolProvider,
     private fileSystem: Pick<FileSystemApi, "readFile" | "exists">,
     private cache?: SymbolCache,
-    private activeConfig?: Pick<IndexConfig, "ignorePatterns">,
+    private activeConfig?: Pick<IndexConfig, "files" | "ignorePatterns">,
   ) {
     super();
   }
@@ -450,30 +451,12 @@ export class SymbolIndex extends EventEmitter {
       `Found ${untrackedFiles.length} untracked files`,
     );
 
-    // Filter both modified and untracked files to only include TypeScript/JavaScript files
-    const supportedExtensions = [".ts", ".tsx", ".js", ".jsx", ".mjs", ".mts"];
-
-    const isSupported = (file: string): boolean => {
-      return supportedExtensions.some((ext) => file.endsWith(ext));
-    };
-
-    const tsModifiedFiles = modifiedFiles.filter(isSupported);
-    const tsUntrackedFiles = untrackedFiles.filter(isSupported);
-
-    debugLogWithPrefix(
-      "SymbolIndex",
-      `Filtered to ${tsModifiedFiles.length} modified TS/JS files`,
-    );
-    debugLogWithPrefix(
-      "SymbolIndex",
-      `Filtered to ${tsUntrackedFiles.length} untracked TS/JS files`,
-    );
-
     // Combine modified and untracked files
-    // An ignored file is in the index only if it was asked for: keep it fresh
-    const allFiles = [
-      ...new Set([...tsModifiedFiles, ...tsUntrackedFiles]),
-    ].filter((file) => !this.isIgnored(file) || this.hasFile(file));
+    // Another file is in the index only if it was asked for: keep it fresh
+    const config = this.config ?? {};
+    const allFiles = [...new Set([...modifiedFiles, ...untrackedFiles])].filter(
+      (file) => isIndexedFile(file, config) || this.hasFile(file),
+    );
     const total = allFiles.length;
     const batchSize = 5;
 

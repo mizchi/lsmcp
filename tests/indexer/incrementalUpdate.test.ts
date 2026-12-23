@@ -129,6 +129,28 @@ describe("Incremental Index Updates", () => {
       expect(result.updated).toEqual(["src/file1.ts"]);
     });
 
+    it("should update the files the server is configured for", async () => {
+      vi.mocked(gitUtils.getGitHashAsync).mockResolvedValue(ok("abc123"));
+      vi.mocked(gitUtils.getModifiedFilesAsync).mockResolvedValue(
+        ok(["src/main.py", "tools/build.js"]),
+      );
+      vi.mocked(gitUtils.getUntrackedFilesAsync).mockResolvedValue(
+        ok(["src/new.py", "README.md"]),
+      );
+      const index = new SymbolIndex(
+        "/test",
+        mockSymbolProvider,
+        mockFileSystem,
+        mockCache,
+        { files: ["**/*.py"] },
+      );
+      await index.indexFiles([]);
+
+      const result = await index.updateIncremental();
+
+      expect(result.updated).toEqual(["src/main.py", "src/new.py"]);
+    });
+
     it("should handle deleted files", async () => {
       // Setup git mocks - set up the sequence correctly
       vi.mocked(gitUtils.getGitHashAsync)
