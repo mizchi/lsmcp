@@ -207,6 +207,8 @@ export class SymbolIndex extends EventEmitter {
     const absolutePath = resolve(this.rootPath, filePath);
     const uri = pathToFileURL(absolutePath).toString();
 
+    this.cache?.delete?.(absolutePath);
+
     const fileSymbols = this.fileIndex.get(uri);
     if (!fileSymbols) return;
 

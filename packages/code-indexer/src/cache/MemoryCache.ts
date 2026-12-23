@@ -14,4 +14,8 @@ export class MemoryCache implements SymbolCache {
   async set(filePath: string, symbols: IndexedSymbol[]): Promise<void> {
     this.cache.set(filePath, symbols);
   }
+
+  delete(filePath: string): void {
+    this.cache.delete(filePath);
+  }
 }

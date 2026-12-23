@@ -168,25 +168,7 @@ export class SQLiteCache implements SymbolCache {
     }
   }
 
-  /**
-   * Get cached file info with last modified time
-   */
-  async getFileInfo(
-    filePath: string,
-  ): Promise<{ lastModified: number } | null> {
-    try {
-      const relativePath = relative(this.rootPath, filePath);
-      const cachedSymbols = this.manager.getSymbolsByFile(relativePath);
-
-      if (cachedSymbols.length === 0) {
-        return null;
-      }
-
-      return {
-        lastModified: cachedSymbols[0].lastModified,
-      };
-    } catch {
-      return null;
-    }
+  delete(filePath: string): void {
+    this.manager.invalidateFile(relative(this.rootPath, filePath));
   }
 }

@@ -62,6 +62,7 @@ export interface SymbolCache {
   set(filePath: string, symbols: IndexedSymbol[]): Promise<void>;
   /** Absolute paths of the cached files */
   getAllFiles?(): Promise<string[]>;
+  delete?(filePath: string): void;
 }
 
 /** Emitted as "indexError" */
