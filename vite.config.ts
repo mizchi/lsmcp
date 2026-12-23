@@ -58,6 +58,7 @@ export default defineConfig({
             "src/**/*.test.ts",
             "packages/**/*.test.ts",
             "tests/unit/**/*.test.ts",
+            "tests/indexer/**/*.test.ts",
           ],
           exclude: IGNORED_FILES,
         },

@@ -5,7 +5,7 @@
 
 // Core engine
 export { SymbolIndex } from "./engine/SymbolIndex.ts";
-export type { SymbolQuery } from "./engine/types.ts";
+export type { IndexErrorEvent, SymbolQuery } from "./engine/types.ts";
 
 export { MemoryCache } from "./cache/MemoryCache.ts";
 export { SQLiteCache } from "./cache/SQLiteCache.ts";

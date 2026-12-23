@@ -1,0 +1,115 @@
+import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
+import { execFile } from "node:child_process";
+import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { promisify } from "node:util";
+
+const LSMCP = join(import.meta.dirname, "../../dist/lsmcp.js");
+
+describe("lsmcp index", () => {
+  let root: string;
+
+  beforeEach(async () => {
+    root = await mkdtemp(join(tmpdir(), "lsmcp-index-"));
+    await mkdir(join(root, "src"));
+    await mkdir(join(root, ".lsmcp"));
+    await writeFile(join(root, "tsconfig.json"), "{}");
+    await configure("src/**/*.ts");
+    await write("kept", "alpha");
+    await write("changed", "beta");
+    await write("deleted", "gamma");
+  });
+
+  afterEach(async () => {
+    await rm(root, { recursive: true, force: true });
+  });
+
+  function configure(files: string) {
+    return writeFile(
+      join(root, ".lsmcp/config.json"),
+      JSON.stringify({ preset: "typescript", files: [files] }),
+    );
+  }
+
+  /** Write src/<file>.ts with one function for each name */
+  function write(file: string, ...names: string[]) {
+    const code = names.map((name) => `export function ${name}() {}\n`);
+    return writeFile(join(root, `src/${file}.ts`), code.join(""));
+  }
+
+  async function lsmcp(...args: string[]): Promise<string> {
+    const { stdout } = await promisify(execFile)(
+      process.execPath,
+      [LSMCP, ...args],
+      { cwd: root },
+    );
+    return stdout;
+  }
+
+  it("should pick up changes when other files are unchanged", async () => {
+    const first = await lsmcp("index");
+    expect(first).toContain("Total files: 3");
+    expect(first).toContain("Total symbols: 3");
+
+    expect(await lsmcp("index")).toContain("Index is up to date");
+
+    await write("changed", "beta", "delta");
+    await write("added", "epsilon");
+    await rm(join(root, "src/deleted.ts"));
+
+    const second = await lsmcp("index");
+    expect(second).toContain("Detected 2 files to update, 1 files to remove");
+    expect(second).toContain("Total files: 3");
+    expect(second).toContain("Total symbols: 4");
+    expect(second).not.toContain("had errors");
+
+    // The deleted file has left the cache too
+    const third = await lsmcp("index");
+    expect(third).toContain("Index is up to date");
+    expect(third).toContain("Total symbols: 4");
+  });
+
+  it("should forget files that no longer match, also with --full", async () => {
+    await lsmcp("index");
+    await configure("src/kept.ts");
+    expect(await lsmcp("index", "--full")).toContain("Total files: 1");
+    expect(await lsmcp("index")).toContain("Found 1 files in cache");
+
+    await configure("none/*.ts");
+    expect(await lsmcp("index")).toContain("No files found");
+    await configure("src/**/*.ts");
+    expect(await lsmcp("index")).toContain("No existing cache found");
+  });
+
+  it("should index a changed file when its cached rows cannot be deleted", async () => {
+    await lsmcp("index");
+    const db = new DatabaseSync(join(root, ".lsmcp/cache/symbols.db"));
+    db.exec(
+      "CREATE TRIGGER locked BEFORE DELETE ON symbols BEGIN SELECT RAISE(ABORT, 'locked'); END",
+    );
+    db.close();
+    await write("changed", "beta", "delta");
+
+    const output = await lsmcp("index");
+    expect(output).toContain("Detected 1 files to update, 0 files to remove");
+    expect(output).toContain("Total symbols: 4");
+    expect(output).toContain("src/changed.ts: locked");
+  });
+
+  it("should report a file that cannot be read", async () => {
+    await symlink("missing.ts", join(root, "src/broken.ts"));
+    const output = await lsmcp("index");
+    expect(output).toContain("Total files: 3");
+    expect(output).toContain("1 files had errors");
+    expect(output).toContain("src/broken.ts: ENOENT");
+  });
+
+  it("should not fail init when the cache cannot be opened", async () => {
+    await writeFile(join(root, ".lsmcp/cache"), "");
+    expect(await lsmcp("init", "-p", "typescript", "--auto-index")).toContain(
+      "Symbol indexing skipped",
+    );
+  });
+});

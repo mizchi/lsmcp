@@ -88,15 +88,15 @@ export class SymbolIndex extends EventEmitter {
       // Store in index with content hash
       this.storeSymbols(uri, symbols, contentHash);
 
-      // Update cache
-      if (this.cache) {
-        await this.cache.set(absolutePath, symbols);
-      }
-
       // Update stats
       this.stats.indexingTime += Date.now() - startTime;
       this.stats.lastUpdated = new Date();
       this.updateStats();
+
+      // Update cache
+      if (this.cache) {
+        await this.cache.set(absolutePath, symbols);
+      }
     } catch (error) {
       this.emit("indexError", {
         uri,
@@ -201,6 +201,14 @@ export class SymbolIndex extends EventEmitter {
   }
 
   /**
+   * Whether the index holds symbols of the file
+   */
+  hasFile(filePath: string): boolean {
+    const absolutePath = resolve(this.rootPath, filePath);
+    return this.fileIndex.has(pathToFileURL(absolutePath).toString());
+  }
+
+  /**
    * Remove file from index
    */
   removeFile(filePath: string): void {
@@ -208,15 +216,21 @@ export class SymbolIndex extends EventEmitter {
     const uri = pathToFileURL(absolutePath).toString();
 
     const fileSymbols = this.fileIndex.get(uri);
-    if (!fileSymbols) return;
+    if (fileSymbols) {
+      this.removeFromIndices(fileSymbols.symbols, uri);
+      this.fileIndex.delete(uri);
+      this.updateStats();
+    }
 
-    // Remove from indices
-    this.removeFromIndices(fileSymbols.symbols, uri);
-
-    // Remove from file index
-    this.fileIndex.delete(uri);
-
-    this.updateStats();
+    // The index in memory must stay right when the cache cannot be written
+    try {
+      this.cache?.delete?.(absolutePath);
+    } catch (error) {
+      debugLogWithPrefix(
+        "SymbolIndex",
+        `Failed to remove ${filePath} from the cache: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   }
 
   /**

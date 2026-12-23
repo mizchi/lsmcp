@@ -4,13 +4,18 @@
 
 import { readFile, writeFile, appendFile, mkdir } from "fs/promises";
 import { errorLog } from "../utils/debugLog.ts";
-import { join } from "path";
+import { join, relative } from "path";
+import { fileURLToPath } from "url";
 import { existsSync } from "fs";
 import type { LSMCPConfig } from "../config/schema.ts";
 import { ConfigLoader, type PresetRegistry } from "../config/loader.ts";
 import { nodeFileSystemApi } from "../infrastructure/NodeFileSystemApi.ts";
 import { adapterCandidates, spawnFirstWorking } from "../utils/binFinder.ts";
-import { SymbolIndex, SQLiteCache } from "@internal/code-indexer";
+import {
+  SymbolIndex,
+  SQLiteCache,
+  type IndexErrorEvent,
+} from "@internal/code-indexer";
 import { glob } from "gitaware-glob";
 import {
   detectProjectType,
@@ -21,7 +26,6 @@ import {
   createLSPSymbolProvider,
   type LSPClient,
 } from "@internal/lsp-client";
-import { fileURLToPath } from "url";
 
 /**
  * Initialize lsmcp project
@@ -291,6 +295,15 @@ export async function indexCommand(
         "\nTip: Check your indexFiles patterns in .lsmcp/config.json",
       );
     }
+    // Nothing is left to index: forget what earlier runs cached
+    try {
+      const cache = new SQLiteCache(projectRoot);
+      for (const file of await cache.getAllFiles()) {
+        cache.delete(file);
+      }
+    } catch (error) {
+      errorLog(`Failed to clear the symbol cache: ${error}`);
+    }
     return;
   }
 
@@ -299,6 +312,7 @@ export async function indexCommand(
   // If adapter config exists, start LSP server for indexing
   let lspClient: LSPClient | undefined;
   let index: SymbolIndex | undefined;
+  let cache: SQLiteCache | undefined;
 
   if (config.preset) {
     try {
@@ -358,11 +372,12 @@ export async function indexCommand(
         return await readFile(path, "utf-8");
       };
 
+      cache = new SQLiteCache(projectRoot);
       index = new SymbolIndex(
         projectRoot,
         createLSPSymbolProvider(lspClient, fileContentProvider),
         nodeFileSystemApi,
-        new SQLiteCache(projectRoot),
+        cache,
       );
       // Load existing index from cache if available
       await index.initialize();
@@ -407,7 +422,7 @@ export async function indexCommand(
     }
   }
 
-  if (!index) {
+  if (!index || !cache) {
     if (isFromInit) {
       console.log("\n⚠️  Symbol indexing skipped (LSP not available).");
       console.log("   You can run 'lsmcp index' later to build the index.");
@@ -430,155 +445,65 @@ export async function indexCommand(
     mode?: string;
   };
 
+  const errors: Array<{ file: string; error: string }> = [];
+  index.on("indexError", ({ uri, error }: IndexErrorEvent) => {
+    errors.push({
+      file: relative(projectRoot, fileURLToPath(uri)),
+      error: error.message,
+    });
+  });
+
   try {
-    // Check if we should do incremental update
-    const stats = index.getStats();
-    const hasExistingIndex = stats.totalFiles > 0;
+    const concurrency = config.settings?.indexConcurrency || 5;
+    const cachedFiles = await cache.getAllFiles();
+    const current = new Set(uniqueFiles.map((f) => join(projectRoot, f)));
+    const removed = cachedFiles
+      .filter((f) => !current.has(f))
+      .map((f) => relative(projectRoot, f));
+    let updated: string[] | undefined;
+    let mode: string;
 
-    if (!forceFullIndex && hasExistingIndex) {
-      // Try incremental update
-      console.log("Performing incremental update...");
-
-      const incrementalResult = await index.updateIncremental();
-
-      // Get updated stats
-      const updatedStats = index.getStats();
-
-      result = {
-        success: true,
-        totalFiles: updatedStats.totalFiles,
-        totalSymbols: updatedStats.totalSymbols,
-        errors: incrementalResult.errors.map((err) => ({
-          file: "incremental",
-          error: err,
-        })),
-        updated: incrementalResult.updated,
-        removed: incrementalResult.removed,
-        mode: "incremental",
-      };
-    } else if (!forceFullIndex) {
-      // Check for cached data before full index
-      const cache = new SQLiteCache(projectRoot);
-      const cachedFiles = await cache.getAllFiles();
-
-      if (cachedFiles.length > 0) {
-        console.log(
-          `Found ${cachedFiles.length} files in cache. Checking for changes...`,
-        );
-
-        // Perform early diff detection
-        const filesToUpdate: string[] = [];
-        const { statSync } = await import("fs");
-
-        for (const file of uniqueFiles) {
-          try {
-            const absolutePath = join(projectRoot, file);
-            const stats = statSync(absolutePath);
-            const cacheInfo = await cache.getFileInfo(absolutePath);
-
-            if (!cacheInfo || stats.mtimeMs > cacheInfo.lastModified) {
-              filesToUpdate.push(file);
-            }
-          } catch {
-            // File doesn't exist or can't be read, add to update list
-            filesToUpdate.push(file);
-          }
-        }
-
-        // Find removed files
-        const currentFileSet = new Set(
-          uniqueFiles.map((f) => join(projectRoot, f)),
-        );
-        const removedFiles = cachedFiles.filter((f) => !currentFileSet.has(f));
-
-        if (filesToUpdate.length > 0 || removedFiles.length > 0) {
-          console.log(
-            `Detected ${filesToUpdate.length} files to update, ${removedFiles.length} files to remove`,
-          );
-
-          // Update only changed files
-          if (filesToUpdate.length > 0) {
-            await index.indexFiles(
-              filesToUpdate,
-              config.settings?.indexConcurrency || 5,
-            );
-          }
-
-          // Remove deleted files from index
-          for (const removedFile of removedFiles) {
-            const relativePath = removedFile.startsWith(projectRoot)
-              ? removedFile.slice(projectRoot.length + 1)
-              : removedFile;
-            index.removeFile(relativePath);
-          }
-
-          const updatedStats = index.getStats();
-
-          result = {
-            success: true,
-            totalFiles: updatedStats.totalFiles,
-            totalSymbols: updatedStats.totalSymbols,
-            errors: [],
-            updated: filesToUpdate,
-            removed: removedFiles.map((f) =>
-              f.startsWith(projectRoot) ? f.slice(projectRoot.length + 1) : f,
-            ),
-            mode: "smart-incremental",
-          };
-        } else {
-          console.log("No changes detected. Index is up to date.");
-          const updatedStats = index.getStats();
-
-          result = {
-            success: true,
-            totalFiles: updatedStats.totalFiles,
-            totalSymbols: updatedStats.totalSymbols,
-            errors: [],
-            updated: [],
-            removed: [],
-            mode: "no-changes",
-          };
-        }
-      } else {
-        // No cache, perform full index
-        console.log("No existing cache found. Performing full index...");
-
-        await index.indexFiles(
-          uniqueFiles,
-          config.settings?.indexConcurrency || 5,
-        );
-
-        // Get stats
-        const stats = index.getStats();
-
-        result = {
-          success: true,
-          totalFiles: stats.totalFiles,
-          totalSymbols: stats.totalSymbols,
-          errors: [],
-          mode: "full",
-        };
-      }
-    } else {
-      // Full index with --full flag
-      console.log("Performing full re-index (--full flag)...");
-
-      await index.indexFiles(
-        uniqueFiles,
-        config.settings?.indexConcurrency || 5,
+    if (forceFullIndex || cachedFiles.length === 0) {
+      console.log(
+        forceFullIndex
+          ? "Performing full re-index (--full flag)..."
+          : "No existing cache found. Performing full index...",
       );
+      await index.indexFiles(uniqueFiles, concurrency);
+      mode = "full";
+    } else {
+      console.log(
+        `Found ${cachedFiles.length} files in cache. Checking for changes...`,
+      );
+      // Only files with an up-to-date cache entry were loaded
+      updated = uniqueFiles.filter((f) => !index.hasFile(f));
 
-      // Get stats
-      const stats = index.getStats();
-
-      result = {
-        success: true,
-        totalFiles: stats.totalFiles,
-        totalSymbols: stats.totalSymbols,
-        errors: [],
-        mode: "full",
-      };
+      if (updated.length > 0 || removed.length > 0) {
+        console.log(
+          `Detected ${updated.length} files to update, ${removed.length} files to remove`,
+        );
+        await index.indexFiles(updated, concurrency);
+        mode = "incremental";
+      } else {
+        console.log("No changes detected. Index is up to date.");
+        mode = "no-changes";
+      }
     }
+
+    for (const file of removed) {
+      index.removeFile(file);
+    }
+
+    const { totalFiles, totalSymbols } = index.getStats();
+    result = {
+      success: true,
+      totalFiles,
+      totalSymbols,
+      errors,
+      updated,
+      removed,
+      mode,
+    };
   } catch (error) {
     result = {
       success: false,
@@ -598,14 +523,6 @@ export async function indexCommand(
   if (result.success) {
     if (result.mode === "incremental") {
       console.log(`\n✅ Incremental update complete in ${duration}ms`);
-      if (result.updated && result.updated.length > 0) {
-        console.log(`   Updated files: ${result.updated.length}`);
-      }
-      if (result.removed && result.removed.length > 0) {
-        console.log(`   Removed files: ${result.removed.length}`);
-      }
-    } else if (result.mode === "smart-incremental") {
-      console.log(`\n✅ Smart incremental update complete in ${duration}ms`);
       if (result.updated && result.updated.length > 0) {
         console.log(`   Updated files: ${result.updated.length}`);
       }
