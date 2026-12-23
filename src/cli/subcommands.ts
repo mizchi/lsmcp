@@ -5,12 +5,17 @@
 import { readFile, writeFile, appendFile, mkdir } from "fs/promises";
 import { errorLog } from "../utils/debugLog.ts";
 import { join, relative } from "path";
+import { fileURLToPath } from "url";
 import { existsSync } from "fs";
 import type { LSMCPConfig } from "../config/schema.ts";
 import { ConfigLoader, type PresetRegistry } from "../config/loader.ts";
 import { nodeFileSystemApi } from "../infrastructure/NodeFileSystemApi.ts";
 import { adapterCandidates, spawnFirstWorking } from "../utils/binFinder.ts";
-import { SymbolIndex, SQLiteCache } from "@internal/code-indexer";
+import {
+  SymbolIndex,
+  SQLiteCache,
+  type IndexErrorEvent,
+} from "@internal/code-indexer";
 import { glob } from "gitaware-glob";
 import {
   detectProjectType,
@@ -21,7 +26,6 @@ import {
   createLSPSymbolProvider,
   type LSPClient,
 } from "@internal/lsp-client";
-import { fileURLToPath } from "url";
 
 /**
  * Initialize lsmcp project
@@ -291,6 +295,15 @@ export async function indexCommand(
         "\nTip: Check your indexFiles patterns in .lsmcp/config.json",
       );
     }
+    // Nothing is left to index: forget what earlier runs cached
+    try {
+      const cache = new SQLiteCache(projectRoot);
+      for (const file of await cache.getAllFiles()) {
+        cache.delete(file);
+      }
+    } catch (error) {
+      errorLog(`Failed to clear the symbol cache: ${error}`);
+    }
     return;
   }
 
@@ -299,7 +312,7 @@ export async function indexCommand(
   // If adapter config exists, start LSP server for indexing
   let lspClient: LSPClient | undefined;
   let index: SymbolIndex | undefined;
-  const cache = new SQLiteCache(projectRoot);
+  let cache: SQLiteCache | undefined;
 
   if (config.preset) {
     try {
@@ -359,6 +372,7 @@ export async function indexCommand(
         return await readFile(path, "utf-8");
       };
 
+      cache = new SQLiteCache(projectRoot);
       index = new SymbolIndex(
         projectRoot,
         createLSPSymbolProvider(lspClient, fileContentProvider),
@@ -408,7 +422,7 @@ export async function indexCommand(
     }
   }
 
-  if (!index) {
+  if (!index || !cache) {
     if (isFromInit) {
       console.log("\n⚠️  Symbol indexing skipped (LSP not available).");
       console.log("   You can run 'lsmcp index' later to build the index.");
@@ -431,12 +445,23 @@ export async function indexCommand(
     mode?: string;
   };
 
+  const errors: Array<{ file: string; error: string }> = [];
+  index.on("indexError", ({ uri, error }: IndexErrorEvent) => {
+    errors.push({
+      file: relative(projectRoot, fileURLToPath(uri)),
+      error: error.message,
+    });
+  });
+
   try {
     const concurrency = config.settings?.indexConcurrency || 5;
     // Loading the index dropped the files modified since they were cached
     const cachedFiles = await cache.getAllFiles();
+    const current = new Set(uniqueFiles.map((f) => join(projectRoot, f)));
+    const removed = cachedFiles
+      .filter((f) => !current.has(f))
+      .map((f) => relative(projectRoot, f));
     let updated: string[] | undefined;
-    let removed: string[] | undefined;
     let mode: string;
 
     if (forceFullIndex || cachedFiles.length === 0) {
@@ -452,20 +477,13 @@ export async function indexCommand(
         `Found ${cachedFiles.length} files in cache. Checking for changes...`,
       );
       const cached = new Set(cachedFiles);
-      const current = new Set(uniqueFiles.map((f) => join(projectRoot, f)));
       updated = uniqueFiles.filter((f) => !cached.has(join(projectRoot, f)));
-      removed = cachedFiles
-        .filter((f) => !current.has(f))
-        .map((f) => relative(projectRoot, f));
 
       if (updated.length > 0 || removed.length > 0) {
         console.log(
           `Detected ${updated.length} files to update, ${removed.length} files to remove`,
         );
         await index.indexFiles(updated, concurrency);
-        for (const file of removed) {
-          index.removeFile(file);
-        }
         mode = "incremental";
       } else {
         console.log("No changes detected. Index is up to date.");
@@ -473,12 +491,16 @@ export async function indexCommand(
       }
     }
 
+    for (const file of removed) {
+      index.removeFile(file);
+    }
+
     const { totalFiles, totalSymbols } = index.getStats();
     result = {
       success: true,
       totalFiles,
       totalSymbols,
-      errors: [],
+      errors,
       updated,
       removed,
       mode,
