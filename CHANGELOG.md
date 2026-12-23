@@ -1,3 +1,27 @@
+# [0.11.0-rc.1](https://github.com/mizchi/lsmcp/compare/v0.10.0-rc.6...v0.11.0-rc.1) (2026-12-23)
+
+Also includes the changes of 0.10.1, which was tagged but never published to npm.
+
+
+### Features
+
+* add MCP prompts for onboarding, code analysis and symbol search ([#45](https://github.com/mizchi/lsmcp/pull/45), [#86](https://github.com/mizchi/lsmcp/pull/86))
+* **moonbit:** prefer `moon-lsp` from the MoonBit toolchain; `@moonbit/moonbit-lsp` is no longer installed as a dependency and is only used as a fallback ([#86](https://github.com/mizchi/lsmcp/pull/86))
+* **moonbit:** recognize `moon.mod` as well as `moon.mod.json` ([#81](https://github.com/mizchi/lsmcp/pull/81))
+* **typescript:** support TypeScript 7+ through `tsc --lsp` ([#80](https://github.com/mizchi/lsmcp/pull/80))
+
+
+### Bug Fixes
+
+* apply workspace edits locally, and reject edits requested by a language server that target files outside the project root ([#80](https://github.com/mizchi/lsmcp/pull/80), [#86](https://github.com/mizchi/lsmcp/pull/86))
+* answer requests from language servers, so that servers waiting for a reply no longer time out ([#80](https://github.com/mizchi/lsmcp/pull/80))
+* fail pending requests when the language server exits ([#80](https://github.com/mizchi/lsmcp/pull/80))
+* improve path handling and language server startup on Windows ([#50](https://github.com/mizchi/lsmcp/pull/50))
+* keep diagnostics that a language server sends after the initial wait ([#86](https://github.com/mizchi/lsmcp/pull/86))
+* read language server messages that contain multibyte characters ([#80](https://github.com/mizchi/lsmcp/pull/80))
+
+
+
 # [0.10.0-rc.3](https://github.com/mizchi/lsmcp/compare/v0.10.0-rc.2...v0.10.0-rc.3) (2025-08-15)
 
 
