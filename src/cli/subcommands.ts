@@ -455,7 +455,6 @@ export async function indexCommand(
 
   try {
     const concurrency = config.settings?.indexConcurrency || 5;
-    // Loading the index dropped the files modified since they were cached
     const cachedFiles = await cache.getAllFiles();
     const current = new Set(uniqueFiles.map((f) => join(projectRoot, f)));
     const removed = cachedFiles
@@ -476,8 +475,8 @@ export async function indexCommand(
       console.log(
         `Found ${cachedFiles.length} files in cache. Checking for changes...`,
       );
-      const cached = new Set(cachedFiles);
-      updated = uniqueFiles.filter((f) => !cached.has(join(projectRoot, f)));
+      // Only files with an up-to-date cache entry were loaded
+      updated = uniqueFiles.filter((f) => !index.hasFile(f));
 
       if (updated.length > 0 || removed.length > 0) {
         console.log(

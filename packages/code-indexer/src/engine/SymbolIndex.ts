@@ -88,15 +88,15 @@ export class SymbolIndex extends EventEmitter {
       // Store in index with content hash
       this.storeSymbols(uri, symbols, contentHash);
 
-      // Update cache
-      if (this.cache) {
-        await this.cache.set(absolutePath, symbols);
-      }
-
       // Update stats
       this.stats.indexingTime += Date.now() - startTime;
       this.stats.lastUpdated = new Date();
       this.updateStats();
+
+      // Update cache
+      if (this.cache) {
+        await this.cache.set(absolutePath, symbols);
+      }
     } catch (error) {
       this.emit("indexError", {
         uri,
@@ -198,6 +198,14 @@ export class SymbolIndex extends EventEmitter {
       "SymbolIndex",
       `Indexed ${total} files in ${Date.now() - startTime}ms`,
     );
+  }
+
+  /**
+   * Whether the index holds symbols of the file
+   */
+  hasFile(filePath: string): boolean {
+    const absolutePath = resolve(this.rootPath, filePath);
+    return this.fileIndex.has(pathToFileURL(absolutePath).toString());
   }
 
   /**

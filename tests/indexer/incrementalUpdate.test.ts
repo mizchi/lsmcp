@@ -7,6 +7,7 @@ import { SymbolIndex } from "@internal/code-indexer";
 import { SymbolKind } from "vscode-languageserver-types";
 import * as gitUtils from "../../packages/code-indexer/src/utils/gitUtils.ts";
 import { ok } from "neverthrow";
+import { resolve } from "node:path";
 
 // Mock git utilities
 vi.mock("../../packages/code-indexer/src/utils/gitUtils.ts", () => ({
@@ -161,7 +162,9 @@ describe("Incremental Index Updates", () => {
 
       const result = await symbolIndex.updateIncremental();
 
-      expect(mockCache.delete).toHaveBeenCalledWith("/test/deleted.ts");
+      expect(mockCache.delete).toHaveBeenCalledWith(
+        resolve("/test", "deleted.ts"),
+      );
       expect(result.removed).toEqual(["deleted.ts"]);
       expect(symbolIndex.getStats().totalFiles).toBe(0);
       expect(symbolIndex.getStats().lastGitHash).toBe("def456");

@@ -3,6 +3,7 @@ import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { promisify } from "node:util";
 
 const LSMCP = join(import.meta.dirname, "../../dist/lsmcp.js");
@@ -80,6 +81,21 @@ describe("lsmcp index", () => {
     expect(await lsmcp("index")).toContain("No files found");
     await configure("src/**/*.ts");
     expect(await lsmcp("index")).toContain("No existing cache found");
+  });
+
+  it("should index a changed file when its cached rows cannot be deleted", async () => {
+    await lsmcp("index");
+    const db = new DatabaseSync(join(root, ".lsmcp/cache/symbols.db"));
+    db.exec(
+      "CREATE TRIGGER locked BEFORE DELETE ON symbols BEGIN SELECT RAISE(ABORT, 'locked'); END",
+    );
+    db.close();
+    await write("changed", "beta", "delta");
+
+    const output = await lsmcp("index");
+    expect(output).toContain("Detected 1 files to update, 0 files to remove");
+    expect(output).toContain("Total symbols: 4");
+    expect(output).toContain("src/changed.ts: locked");
   });
 
   it("should report a file that cannot be read", async () => {
