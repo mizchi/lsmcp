@@ -1,7 +1,12 @@
 import type { LSPClient } from "@internal/lsp-client";
 import { z } from "zod";
 import { err, ok, type Result } from "neverthrow";
-import { applyTextEdits, toFilePath, toFileUri } from "@internal/lsp-client";
+import {
+  applyTextEdits,
+  findEditOutsideRoot,
+  toFilePath,
+  toFileUri,
+} from "@internal/lsp-client";
 // Helper functions
 function parseLineNumber(content: string, line: number | string): number {
   if (typeof line === "number") {
@@ -228,9 +233,6 @@ async function performRenameAtPosition(
       JSON.stringify(workspaceEdit, null, 2),
     );
 
-    // Apply changes and format result
-    const result = await applyWorkspaceEdit(request.root, workspaceEdit);
-
     // Close all opened documents
     client.closeDocument(fileUri);
     for (const file of projectFiles) {
@@ -243,6 +245,18 @@ async function performRenameAtPosition(
       }
     }
 
+    const outside = await findEditOutsideRoot(
+      workspaceEdit,
+      request.root,
+      client.rootPath,
+    );
+    if (outside !== undefined) {
+      return err(`Outside the project root: ${outside}`);
+    }
+
+    // Apply changes and format result
+    const result = await applyWorkspaceEdit(workspaceEdit);
+
     return ok(result);
   } catch (error) {
     return err(error instanceof Error ? error.message : String(error));
@@ -253,7 +267,6 @@ async function performRenameAtPosition(
  * Apply workspace edit and return formatted result
  */
 async function applyWorkspaceEdit(
-  _root: string,
   workspaceEdit: WorkspaceEdit,
 ): Promise<RenameSymbolSuccess> {
   const changedFiles: RenameSymbolSuccess["changedFiles"] = [];

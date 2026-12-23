@@ -58,6 +58,7 @@ export { getLanguageIdFromPath } from "./utils/language.ts";
 export { createLSPSymbolProvider } from "./providers.ts";
 export { debug } from "./utils/debug.ts";
 export { toFilePath, toFileUri } from "./utils/uri.ts";
+export { findEditOutsideRoot } from "./managers/workspace.ts";
 export { applyTextEdits } from "./utils/textEdits.ts";
 export { withTemporaryDocument } from "./utils/documentManager.ts";
 export { validateLineAndSymbol } from "./utils/validation.ts";

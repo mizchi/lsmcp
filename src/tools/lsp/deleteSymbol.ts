@@ -11,7 +11,10 @@ import {
   WorkspaceEdit,
 } from "@internal/types";
 import type { McpToolDef } from "@internal/types";
-import { resolveLineParameter } from "@internal/lsp-client";
+import {
+  findEditOutsideRoot,
+  resolveLineParameter,
+} from "@internal/lsp-client";
 
 const schemaShape = {
   root: z.string().describe("Root directory for resolving relative paths"),
@@ -172,6 +175,20 @@ async function handleDeleteSymbol(
       }
 
       workspaceEdit.changes![uri] = edits;
+    }
+
+    const outside = await findEditOutsideRoot(
+      workspaceEdit,
+      root,
+      client.rootPath,
+    );
+    if (outside !== undefined) {
+      return {
+        applied: false,
+        deletedFromFiles: new Set(),
+        totalDeleted: 0,
+        failureReason: `Outside the project root: ${outside}`,
+      };
     }
 
     // Apply the workspace edit
