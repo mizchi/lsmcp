@@ -1,6 +1,4 @@
 // Re-export all LSP types
-// Export from client.ts first (has the main implementations)
-export * from "./client.ts";
 export * from "./symbols.ts";
 export * from "./diagnostics.ts";
 

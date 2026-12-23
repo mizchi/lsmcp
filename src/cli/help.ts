@@ -66,10 +66,9 @@ export function showListWithConfigLoader(
   console.log("Available adapters with --preset:");
   const adapterList = adapterRegistry.list();
   for (const adapter of adapterList) {
-    const id =
-      "presetId" in adapter ? adapter.presetId : (adapter as any).id || "";
-    const description = (adapter as any).description || "";
-    console.log(`  ${id.padEnd(25)} - ${description}`);
+    console.log(
+      `  ${adapter.presetId.padEnd(25)} - ${adapter.description || ""}`,
+    );
   }
 
   console.log("\nFor custom language configuration, use --config:");
@@ -101,15 +100,9 @@ Available presets:`);
 
   // Show primary adapters first
   for (const id of primaryAdapters) {
-    const adapter = adapterList.find((a) => {
-      const adapterId = "presetId" in a ? a.presetId : (a as any).id;
-      return adapterId === id;
-    });
+    const adapter = adapterList.find((a) => a.presetId === id);
     if (adapter) {
-      const adapterId =
-        "presetId" in adapter ? adapter.presetId : (adapter as any).id || "";
-      const description = (adapter as any).description || "";
-      console.log(`  ${adapterId.padEnd(20)} - ${description}`);
+      console.log(`  ${id.padEnd(20)} - ${adapter.description || ""}`);
     }
   }
 

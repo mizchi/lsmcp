@@ -1,5 +1,4 @@
-import type { LSPClient } from "../protocol/types/index.ts";
-import { ErrorContext, formatError } from "./container-helpers.ts";
+import type { LSPClient } from "../core/client.ts";
 
 /**
  * Execute an operation with a temporarily opened LSP document
@@ -21,21 +20,6 @@ export async function withTemporaryDocument<T>(
   operation: () => Promise<T>,
   language?: string,
 ): Promise<T> {
-  if (!client) {
-    const context: ErrorContext = {
-      operation: "LSP document operation",
-      language,
-    };
-    throw new Error(
-      formatError(
-        new Error(
-          "LSP client not initialized. Ensure the language server is started.",
-        ),
-        context,
-      ),
-    );
-  }
-
   // Open the document in LSP with language ID if provided
   client.openDocument(fileUri, content, language);
 

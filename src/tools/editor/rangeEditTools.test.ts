@@ -182,7 +182,7 @@ describe("replaceRangeTool", () => {
     expect(parsed.error).toContain("Invalid start character 50");
   });
 
-  it("should mark file as modified for auto-indexing", async () => {
+  it("should schedule an index update", async () => {
     const mockContent = "const x = 5;";
     vi.mocked(readFile).mockResolvedValue(mockContent);
     vi.mocked(writeFile).mockResolvedValue(undefined);
@@ -198,9 +198,6 @@ describe("replaceRangeTool", () => {
       preserveIndentation: false,
     });
 
-    expect(codeIndexer.markFileModified).toHaveBeenCalledWith(
-      "/test",
-      "/test/test.ts",
-    );
+    expect(codeIndexer.scheduleIndexUpdate).toHaveBeenCalledWith("/test");
   });
 });

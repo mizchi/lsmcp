@@ -41,53 +41,35 @@ const coreTools = {
   getSymbolsOverview: getSymbolsOverviewTool,
 };
 
-// Language-specific tools
-const languageSpecificTools = {
-  typescript: {
-    indexExternalLibraries: indexExternalLibrariesToolDef,
-    getTypescriptDependencies: getTypescriptDependenciesToolDef,
-    searchExternalLibrarySymbols: searchExternalLibrarySymbolsToolDef,
-    resolveSymbol: resolveSymbolToolDef,
-    getAvailableExternalSymbols: getAvailableExternalSymbolsToolDef,
-    parseImports: parseImportsToolDef,
-  },
-  // Future language-specific tools can be added here
+// Tools for TypeScript projects
+const typescriptTools = {
+  indexExternalLibraries: indexExternalLibrariesToolDef,
+  getTypescriptDependencies: getTypescriptDependenciesToolDef,
+  searchExternalLibrarySymbols: searchExternalLibrarySymbolsToolDef,
+  resolveSymbol: resolveSymbolToolDef,
+  getAvailableExternalSymbols: getAvailableExternalSymbolsToolDef,
+  parseImports: parseImportsToolDef,
 };
 
+interface ToolsConfig {
+  languageFeatures?: { typescript?: { enabled?: boolean } };
+}
+
 /**
- * Get Serenity tools based on configuration
+ * Get Serenity tools based on configuration. The TypeScript tools are disabled
+ * by default.
  */
-export function getSerenityTools(config?: {
-  languageFeatures?: {
-    typescript?: { enabled: boolean };
-    rust?: { enabled: boolean };
-    go?: { enabled: boolean };
-    python?: { enabled: boolean };
-  };
-}): Record<string, McpToolDef<any>> {
-  const tools = { ...coreTools };
-
-  // Add TypeScript tools if enabled (default: disabled)
-  if (config?.languageFeatures?.typescript?.enabled) {
-    Object.assign(tools, languageSpecificTools.typescript);
-  }
-
-  // Future: Add other language-specific tools based on config
-
-  return tools;
+export function getSerenityTools(
+  config?: ToolsConfig,
+): Record<string, McpToolDef<any>> {
+  return config?.languageFeatures?.typescript?.enabled
+    ? { ...coreTools, ...typescriptTools }
+    : { ...coreTools };
 }
 
 /**
  * Get Serenity tools list based on configuration
  */
-export function getSerenityToolsList(config?: {
-  languageFeatures?: {
-    typescript?: { enabled: boolean };
-    rust?: { enabled: boolean };
-    go?: { enabled: boolean };
-    python?: { enabled: boolean };
-  };
-}): McpToolDef<any>[] {
-  const tools = getSerenityTools(config);
-  return Object.values(tools);
+export function getSerenityToolsList(config?: ToolsConfig): McpToolDef<any>[] {
+  return Object.values(getSerenityTools(config));
 }

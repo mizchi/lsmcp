@@ -1,4 +1,4 @@
-import type { LSPClient } from "../protocol/types/index.ts";
+import type { LSPClient } from "../core/client.ts";
 
 /**
  * Options for LSP operations
@@ -24,9 +24,6 @@ interface LSPOperationOptions<T> {
 
   /** The actual LSP operation to perform */
   operation: (client: LSPClient) => Promise<T>;
-
-  /** Override server characteristics for this operation */
-  serverCharacteristics?: any;
 }
 
 /**
@@ -47,25 +44,12 @@ export async function withLSPOperation<T>(
 ): Promise<T> {
   const { client } = options;
 
-  if (!client) {
-    throw new Error("LSP client not provided");
-  }
-
-  // Default characteristics
-  const defaultCharacteristics = {
-    documentOpenDelay: 100,
-    operationTimeout: 5000,
-  };
-
-  const characteristics =
-    options.serverCharacteristics || defaultCharacteristics;
-
   const {
     fileUri,
     fileContent,
     languageId,
-    waitTime = characteristics.documentOpenDelay,
-    timeout = characteristics.operationTimeout,
+    waitTime = 100,
+    timeout = 5000,
     operation,
   } = options;
 

@@ -143,11 +143,15 @@ describe("ConnectionHandler server-to-client requests", () => {
       method: "textDocument/publishDiagnostics",
       params: { uri: "file:///project/a.ts", diagnostics: [] },
     });
+    const received: unknown[] = [];
+    state.eventEmitter.on("diagnostics", (event) => received.push(event));
 
     new ConnectionHandler(state).processBuffer();
 
     expect(written).toEqual([]);
-    expect(state.diagnostics.get("file:///project/a.ts")).toEqual([]);
+    expect(received).toEqual([
+      { uri: "file:///project/a.ts", diagnostics: [] },
+    ]);
   });
   it("frames by byte length so multibyte text does not desync the stream", () => {
     // tsc --lsp logs timings like "528.041µs"; µ is 2 bytes but 1 character

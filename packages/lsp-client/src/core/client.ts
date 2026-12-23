@@ -18,7 +18,6 @@ import type {
   WorkspaceEdit,
   Range,
   FormattingOptions,
-  PublishDiagnosticsParams,
   ServerCapabilities,
 } from "../protocol/types/index.ts";
 import type { LSPClientConfig } from "./state.ts";
@@ -34,20 +33,16 @@ import {
 } from "../managers/workspace.ts";
 import { getLanguageIdFromPath } from "../utils/language.ts";
 import { debug } from "../utils/debug.ts";
-import type { IFileSystem, IServerCharacteristics } from "../interfaces.ts";
-import type { ChildProcess } from "child_process";
+import type { FileSystemApi } from "@internal/types";
 
-// Internal LSP Client implementation interface
-interface InternalLSPClient {
+export interface LSPClient {
   languageId: string;
   rootPath: string;
-  fileSystemApi: IFileSystem;
+  fileSystemApi: FileSystemApi;
 
   // Lifecycle
   start(): Promise<void>;
   stop(): Promise<void>;
-  isInitialized(): boolean;
-  supportsFeature(feature: string): boolean;
 
   // Document management
   openDocument(uri: string, text: string, languageId?: string): void;
@@ -69,7 +64,6 @@ interface InternalLSPClient {
   ): Promise<DocumentSymbol[] | SymbolInformation[]>;
   getWorkspaceSymbols(query: string): Promise<SymbolInformation[]>;
   getCompletion(uri: string, position: Position): Promise<CompletionItem[]>;
-  resolveCompletionItem(item: CompletionItem): Promise<CompletionItem>;
   getSignatureHelp(
     uri: string,
     position: Position,
@@ -80,11 +74,6 @@ interface InternalLSPClient {
     context?: { diagnostics?: Diagnostic[] },
   ): Promise<(Command | CodeAction)[]>;
   formatDocument(uri: string, options: FormattingOptions): Promise<TextEdit[]>;
-  formatRange(
-    uri: string,
-    range: Range,
-    options: FormattingOptions,
-  ): Promise<TextEdit[]>;
   prepareRename(uri: string, position: Position): Promise<Range | null>;
   rename(
     uri: string,
@@ -97,21 +86,15 @@ interface InternalLSPClient {
 
   // Advanced features
   sendRequest<T = unknown>(method: string, params?: unknown): Promise<T>;
-  on(
-    event: "diagnostics",
-    listener: (params: PublishDiagnosticsParams) => void,
-  ): void;
-  emit(event: string, ...args: unknown[]): boolean;
   waitForDiagnostics(fileUri: string, timeout?: number): Promise<Diagnostic[]>;
   getDiagnosticSupport(): {
     pushDiagnostics: boolean;
     pullDiagnostics: boolean;
   };
   getServerCapabilities(): ServerCapabilities | undefined;
-  supportsFeature(feature: string): boolean;
 }
 
-export function createLSPClient(config: LSPClientConfig): InternalLSPClient {
+export function createLSPClient(config: LSPClientConfig): LSPClient {
   const state = createInitialState(config);
   const documentManager = new DocumentManager();
   const applyEdit = (edit: WorkspaceEdit) =>
@@ -136,7 +119,7 @@ export function createLSPClient(config: LSPClientConfig): InternalLSPClient {
   const commands = createFeatureCommands();
 
   // Create the client interface
-  const client: InternalLSPClient = {
+  const client: LSPClient = {
     languageId: state.languageId,
     rootPath: state.rootPath,
     fileSystemApi: state.fileSystemApi,
@@ -144,40 +127,6 @@ export function createLSPClient(config: LSPClientConfig): InternalLSPClient {
     // Lifecycle
     start: () => lifecycle.start(),
     stop: () => lifecycle.stop(),
-    isInitialized: () => state.serverCapabilities !== undefined,
-    supportsFeature: (feature: string) => {
-      if (!state.serverCapabilities) return false;
-      // Check common LSP capabilities
-      const caps = state.serverCapabilities as any;
-      switch (feature) {
-        case "hover":
-          return !!caps.hoverProvider;
-        case "completion":
-          return !!caps.completionProvider;
-        case "definition":
-          return !!caps.definitionProvider;
-        case "references":
-          return !!caps.referencesProvider;
-        case "rename":
-          return !!caps.renameProvider;
-        case "documentSymbol":
-          return !!caps.documentSymbolProvider;
-        case "workspaceSymbol":
-          return !!caps.workspaceSymbolProvider;
-        case "codeAction":
-          return !!caps.codeActionProvider;
-        case "formatting":
-          return !!caps.documentFormattingProvider;
-        case "rangeFormatting":
-          return !!caps.documentRangeFormattingProvider;
-        case "signatureHelp":
-          return !!caps.signatureHelpProvider;
-        case "diagnostics":
-          return true; // Usually always supported
-        default:
-          return false;
-      }
-    },
 
     // Document management
     openDocument(uri: string, text: string, languageId?: string): void {
@@ -313,15 +262,6 @@ export function createLSPClient(config: LSPClientConfig): InternalLSPClient {
       return commands.completion.processResponse(result);
     },
 
-    async resolveCompletionItem(item: CompletionItem): Promise<CompletionItem> {
-      const params = commands.completionResolve.buildParams(item);
-      const result = await connection.sendRequest<CompletionItem>(
-        commands.completionResolve.method,
-        params,
-      );
-      return commands.completionResolve.processResponse(result) || item;
-    },
-
     async getSignatureHelp(
       uri: string,
       position: Position,
@@ -361,23 +301,6 @@ export function createLSPClient(config: LSPClientConfig): InternalLSPClient {
         params,
       );
       return commands.formatting.processResponse(result);
-    },
-
-    async formatRange(
-      uri: string,
-      range: Range,
-      options: FormattingOptions,
-    ): Promise<TextEdit[]> {
-      const params = commands.rangeFormatting.buildParams({
-        uri,
-        range,
-        options,
-      });
-      const result = await connection.sendRequest(
-        commands.rangeFormatting.method,
-        params,
-      );
-      return commands.rangeFormatting.processResponse(result);
     },
 
     async prepareRename(
@@ -427,17 +350,6 @@ export function createLSPClient(config: LSPClientConfig): InternalLSPClient {
     // Advanced features
     sendRequest: connection.sendRequest.bind(connection),
 
-    on(
-      event: "diagnostics",
-      listener: (params: PublishDiagnosticsParams) => void,
-    ): void {
-      state.eventEmitter.on(event, listener);
-    },
-
-    emit(event: string, ...args: unknown[]): boolean {
-      return state.eventEmitter.emit(event, ...args);
-    },
-
     waitForDiagnostics(
       fileUri: string,
       timeout: number = 2000,
@@ -460,32 +372,11 @@ export function createLSPClient(config: LSPClientConfig): InternalLSPClient {
   return client;
 }
 
-/**
- * Create and initialize an LSP client
- * @deprecated Use createLSPClient and call start() separately
- */
-// Export type alias for backward compatibility
-export type LSPClient = InternalLSPClient;
-
+/** Create an LSP client and wait until its server is initialized */
 export async function createAndInitializeLSPClient(
-  rootPath: string,
-  process: ChildProcess,
-  languageId?: string,
-  initializationOptions?: unknown,
-  serverCharacteristics?: IServerCharacteristics,
-  fileSystemApi?: IFileSystem,
+  config: LSPClientConfig,
 ): Promise<LSPClient> {
-  const client = createLSPClient({
-    rootPath,
-    process,
-    languageId,
-    initializationOptions: initializationOptions as
-      | Record<string, unknown>
-      | undefined,
-    serverCharacteristics,
-    fileSystemApi,
-  });
-
+  const client = createLSPClient(config);
   await client.start();
   return client;
 }

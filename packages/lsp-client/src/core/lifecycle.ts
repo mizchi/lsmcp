@@ -10,8 +10,17 @@ import type {
 } from "../protocol/types/index.ts";
 import type { LSPProcessState, LSPClientConfig } from "./state.ts";
 import type { ConnectionHandler } from "./connection.ts";
-import { debug, formatError } from "../utils/debug.ts";
-import { getServerCharacteristics } from "../utils/helpers.ts";
+import { debug } from "../utils/debug.ts";
+
+/** Pause after the handshake by language ID (ms) */
+const READINESS_DELAYS: Record<string, number> = {
+  typescript: 1000,
+  javascript: 1000,
+  python: 2000,
+  rust: 3000,
+  go: 1500,
+};
+export const DEFAULT_READINESS_DELAY = 500;
 
 export class LifecycleManager {
   constructor(
@@ -47,8 +56,8 @@ export class LifecycleManager {
     return {
       processId: process.pid,
       clientInfo: {
-        name: this.config.clientName || "lsp-client",
-        version: this.config.clientVersion || "0.1.0",
+        name: "lsp-client",
+        version: "0.1.0",
       },
       locale: "en",
       rootPath: this.state.rootPath,
@@ -97,15 +106,11 @@ export class LifecycleManager {
   }
 
   private async waitForServerReady(): Promise<void> {
-    const characteristics = getServerCharacteristics(
-      this.state.languageId,
-      this.state.serverCharacteristics,
-    );
-
-    // Simply wait for the server to be ready based on its characteristics
-    await new Promise((resolve) =>
-      setTimeout(resolve, characteristics.readinessCheckTimeout),
-    );
+    const delay =
+      this.config.readinessDelay ??
+      READINESS_DELAYS[this.state.languageId] ??
+      DEFAULT_READINESS_DELAY;
+    await new Promise((resolve) => setTimeout(resolve, delay));
   }
 
   async start(): Promise<void> {
@@ -186,20 +191,12 @@ export class LifecycleManager {
         debug(`[LSP] Server error: ${error.message}`);
       });
     } catch (error) {
-      const context = {
-        operation: "LSP initialization",
-        language: this.state.languageId,
-        stderr: stderrBuffer.trim(),
-      };
-
       // Kill the process if it's still running
       if (!proc.killed) {
         proc.kill();
       }
 
-      throw new Error(
-        error instanceof Error ? error.message : formatError(error, context),
-      );
+      throw new Error(error instanceof Error ? error.message : String(error));
     }
   }
 

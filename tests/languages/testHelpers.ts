@@ -2,26 +2,21 @@ import { spawn } from "child_process";
 import { join } from "path";
 import { readFileSync } from "fs";
 import { createLSPClient } from "@internal/lsp-client"; // from "lspClient.ts";
-import type { LspClientConfig } from "../../src/config/schema.ts";
+import type { Preset } from "../../src/config/schema.ts";
 import {
   adapterCandidates,
   resolveAdapterCommand,
-} from "../../src/presets/utils.ts";
-import { spawnFirstWorking } from "../../src/utils/binFinder.ts";
+  spawnFirstWorking,
+} from "../../src/utils/binFinder.ts";
 import {
   processDefaultDiagnostics,
   processDeduplicatedDiagnostics,
 } from "./diagnosticProcessors.ts";
-import { waitForDiagnosticsWithRetry, isLargeFile } from "@internal/lsp-client"; // from "diagnosticUtils.ts";
-
-// Helper to convert adapter to language config
-function adapterToLanguageConfig(adapter: LspClientConfig): LspClientConfig {
-  return adapter;
-}
+import { waitForDiagnosticsWithRetry } from "@internal/lsp-client"; // from "diagnosticUtils.ts";
 
 // Test helper to verify LSP connection
 export async function testLspConnection(
-  adapter: LspClientConfig,
+  adapter: Preset,
   projectPath: string,
   checkFiles: string[],
 ): Promise<{ connected: boolean; diagnostics?: any[]; error?: string }> {
@@ -29,7 +24,6 @@ export async function testLspConnection(
 
   try {
     // Start LSP server
-    const config = adapterToLanguageConfig(adapter);
     const { lspClient: client } = await spawnFirstWorking(
       adapterCandidates(adapter, projectPath),
       { cwd: projectPath, stdio: ["pipe", "pipe", "pipe"] },
@@ -37,9 +31,8 @@ export async function testLspConnection(
         const client = createLSPClient({
           rootPath: projectPath,
           process: lspProcess,
-          languageId:
-            adapter.baseLanguage || (adapter as any).presetId || "unknown",
-          initializationOptions: config.initializationOptions as
+          languageId: adapter.baseLanguage || adapter.presetId,
+          initializationOptions: adapter.initializationOptions as
             | Record<string, unknown>
             | undefined,
         });
@@ -66,9 +59,10 @@ export async function testLspConnection(
         const languageSpecific = {
           moonbit: { initialWait: 1000, maxPolls: 200, timeout: 5000 },
           deno: { initialWait: 800, maxPolls: 100, timeout: 3000 },
-          default: isLargeFile(fileContent)
-            ? { initialWait: 500, maxPolls: 100, timeout: 3000 }
-            : { initialWait: 200, maxPolls: 60, timeout: 1000 },
+          default:
+            fileContent.split("\n").length > 100
+              ? { initialWait: 500, maxPolls: 100, timeout: 3000 }
+              : { initialWait: 200, maxPolls: 60, timeout: 1000 },
         };
 
         const diagnostics = await waitForDiagnosticsWithRetry(
@@ -110,7 +104,7 @@ export async function testLspConnection(
         client.closeDocument(fileUri);
       } catch (e) {
         console.log(
-          `[${adapter.id}] Could not get diagnostics for ${checkFile}: ${e}`,
+          `[${adapter.presetId}] Could not get diagnostics for ${checkFile}: ${e}`,
         );
       }
     }

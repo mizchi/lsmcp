@@ -21,98 +21,39 @@ interface CreateToolOptions<TSchema extends ZodType, TSuccess> {
   /** Function to format success result into a string */
   formatSuccess: (result: TSuccess) => string;
 
-  /** Optional error formatter for custom error handling */
-  formatError?: (error: string, args: z.infer<TSchema>) => Error;
-}
-
-/**
- * Factory function for creating MCP tools with consistent structure
- *
- * @example
- * ```typescript
- * export const myTool = createTool({
- *   name: "my_tool",
- *   description: "Does something useful",
- *   schema: z.object({ root: z.string() }),
- *   handler: async (args) => {
- *     // Tool implementation
- *     return ok({ message: "Success" });
- *   },
- *   formatSuccess: (result) => result.message,
- * });
- * ```
- */
-function createTool<TSchema extends ZodType, TSuccess>(
-  options: CreateToolOptions<TSchema, TSuccess>,
-): McpToolDef<TSchema> {
-  const { name, description, schema, handler, formatSuccess, formatError } =
-    options;
-
-  return {
-    name,
-    description,
-    schema,
-    execute: async (args: z.infer<TSchema>) => {
-      try {
-        const result = await handler(args);
-
-        if (result.isOk()) {
-          return formatSuccess(result.value);
-        } else {
-          // Use custom error formatter if provided
-          if (formatError) {
-            throw formatError(result.error, args);
-          }
-
-          // Default to generic error
-          throw new Error(`${name} failed: ${result.error}`);
-        }
-      } catch (error) {
-        // Re-throw if already formatted
-        if (error instanceof Error) {
-          throw error;
-        }
-
-        // Wrap unknown errors
-        throw new Error(`${name} failed: ${String(error)}`);
-      }
-    },
-  };
-}
-
-/**
- * Specialized factory for LSP-based tools
- */
-interface CreateLSPToolOptions<TSchema extends ZodType, TSuccess> extends Omit<
-  CreateToolOptions<TSchema, TSuccess>,
-  "formatError"
-> {
   /** Language ID for error context */
-  language?: string;
+  language: string;
 }
 
 /**
  * Factory function for creating LSP-based tools with language-aware error handling
  */
-export function createLSPTool<TSchema extends ZodType, TSuccess>(
-  options: CreateLSPToolOptions<TSchema, TSuccess>,
-): McpToolDef<TSchema> {
-  const { language = "unknown", ...rest } = options;
+export function createLSPTool<TSchema extends ZodType, TSuccess>({
+  name,
+  description,
+  schema,
+  handler,
+  formatSuccess,
+  language,
+}: CreateToolOptions<TSchema, TSuccess>): McpToolDef<TSchema> {
+  return {
+    name,
+    description,
+    schema,
+    execute: async (args: z.infer<TSchema>) => {
+      const result = await handler(args);
+      if (result.isOk()) {
+        return formatSuccess(result.value);
+      }
 
-  return createTool({
-    ...rest,
-    formatError: (error: string, _args: any) => {
-      // Check for common LSP errors
+      const error = result.error;
       if (error.includes("not running") || error.includes("not initialized")) {
-        return new Error(`LSP not running for ${language}: ${error}`);
+        throw new Error(`LSP not running for ${language}: ${error}`);
       }
-
       if (error.includes("timeout") || error.includes("timed out")) {
-        return new Error(`LSP operation timeout for ${language}: ${error}`);
+        throw new Error(`LSP operation timeout for ${language}: ${error}`);
       }
-
-      // Default to generic error with language context
-      return new Error(`LSP error for ${language}: ${error}`);
+      throw new Error(`LSP error for ${language}: ${error}`);
     },
-  });
+  };
 }

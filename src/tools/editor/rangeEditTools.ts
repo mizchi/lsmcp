@@ -3,7 +3,7 @@ import type { McpToolDef } from "@internal/types";
 import type { SerenityEditResult } from "./regexEditTools.ts";
 import { readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { markFileModified } from "@internal/code-indexer";
+import { scheduleIndexUpdate } from "@internal/code-indexer";
 
 const replaceRangeSchema = z.object({
   root: z.string().describe("Root directory for resolving relative paths"),
@@ -141,7 +141,7 @@ export const replaceRangeTool: McpToolDef<typeof replaceRangeSchema> = {
       await writeFile(absolutePath, lines.join("\n"), "utf-8");
 
       // Mark file as modified for auto-indexing
-      markFileModified(root, absolutePath);
+      scheduleIndexUpdate(root);
 
       return JSON.stringify({
         success: true,

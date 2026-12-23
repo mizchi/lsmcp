@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from "vite-plus/test";
 import { mkdirSync, writeFileSync, rmSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { getSymbolsOverviewTool } from "./symbolTools.ts";
-import { getFilesRecursively } from "./symbolToolsFactory.ts";
+import { getFilesRecursively } from "./symbolTools.ts";
 import {
   getOrCreateIndex,
   indexFiles,

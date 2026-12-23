@@ -4,13 +4,13 @@ import type { LSPClient } from "@internal/lsp-client";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { getAllAvailableTools } from "../../tools/getAllTools.ts";
 import { createGetSymbolDetailsTool } from "../../tools/highlevel/indexTools.ts";
-import { createMcpServerManager } from "../../utils/mcpServerHelpers.ts";
+import { McpServerManager } from "../../utils/mcpServerHelpers.ts";
 import { promptHandlers } from "./promptHandlers.ts";
 
 describe("MCP prompts", () => {
   it("only refer to tools that exist", async () => {
     const tools = [
-      ...(await getAllAvailableTools()),
+      ...getAllAvailableTools(),
       // Registered separately by the server runner
       createGetSymbolDetailsTool({} as LSPClient),
     ].map((tool) => tool.name);
@@ -26,11 +26,11 @@ describe("MCP prompts", () => {
   });
 
   it("are listed and rendered over MCP", async () => {
-    const manager = createMcpServerManager({ name: "test", version: "0.0.0" });
+    const manager = new McpServerManager({ name: "test", version: "0.0.0" });
     manager.registerPrompts(promptHandlers);
     const client = new Client({ name: "client", version: "0.0.0" });
     const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
-    await manager.getServer().connect(serverSide);
+    await manager.start(serverSide);
     await client.connect(clientSide);
 
     const { prompts } = await client.listPrompts();

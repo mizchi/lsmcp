@@ -67,10 +67,6 @@ export class SQLiteCache implements SymbolCache {
     this.manager.cacheSymbols(relativePath, symbolEntries, lastModified);
   }
 
-  async clear(): Promise<void> {
-    this.manager.clearCache();
-  }
-
   private convertIndexedToSymbolEntries(
     symbols: IndexedSymbol[],
   ): SymbolEntry[] {
@@ -145,34 +141,6 @@ export class SQLiteCache implements SymbolCache {
     }
 
     return rootSymbols;
-  }
-
-  /**
-   * Get cache statistics
-   */
-  getStats(): { totalSymbols: number; totalFiles: number } {
-    return this.manager.getStats();
-  }
-
-  /**
-   * Close the database connection
-   */
-  close(): void {
-    this.manager.close();
-  }
-
-  /**
-   * Check if full reindexing is required due to schema update
-   */
-  requiresReindexing(): boolean {
-    return this.needsReindexing;
-  }
-
-  /**
-   * Mark reindexing as completed
-   */
-  markReindexingComplete(): void {
-    this.needsReindexing = false;
   }
 
   /**

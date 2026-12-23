@@ -7,18 +7,10 @@ import { errorLog } from "../utils/debugLog.ts";
 import { join } from "path";
 import { existsSync } from "fs";
 import type { LSMCPConfig } from "../config/schema.ts";
-import {
-  ConfigLoader as MainConfigLoader,
-  PresetRegistry,
-} from "../config/loader.ts";
-import { adapterCandidates } from "../presets/utils.ts";
-import { spawnFirstWorking } from "../utils/binFinder.ts";
-import {
-  getOrCreateIndex,
-  SymbolIndex,
-  NodeFileSystem,
-  SQLiteCache,
-} from "@internal/code-indexer";
+import { ConfigLoader, type PresetRegistry } from "../config/loader.ts";
+import { nodeFileSystemApi } from "../infrastructure/NodeFileSystemApi.ts";
+import { adapterCandidates, spawnFirstWorking } from "../utils/binFinder.ts";
+import { SymbolIndex, SQLiteCache } from "@internal/code-indexer";
 import { glob } from "gitaware-glob";
 import {
   detectProjectType,
@@ -36,15 +28,14 @@ import { fileURLToPath } from "url";
  */
 export async function initCommand(
   projectRoot: string,
-  preset?: string,
-  adapterRegistry?: PresetRegistry,
-  configLoader?: MainConfigLoader,
+  preset: string | undefined,
+  adapterRegistry: PresetRegistry,
   autoIndex?: boolean,
 ): Promise<void> {
   console.log("Initializing lsmcp project...");
 
   // Auto-detect project type if no preset specified
-  if (!preset && adapterRegistry) {
+  if (!preset) {
     console.log("\nDetecting project type...");
     const detected = await detectProjectType(projectRoot);
 
@@ -58,13 +49,8 @@ export async function initCommand(
         .list()
         .slice(0, 5)
         .forEach((adapter) => {
-          const id =
-            "presetId" in adapter
-              ? adapter.presetId
-              : (adapter as any).id || "";
-          const description =
-            (adapter as any).description || (adapter as any).name || "";
-          console.log(`  ${id.padEnd(20)} - ${description}`);
+          const description = adapter.description || adapter.name || "";
+          console.log(`  ${adapter.presetId.padEnd(20)} - ${description}`);
         });
       console.log("\nFor a complete list: lsmcp --list");
       console.log(
@@ -151,7 +137,7 @@ export async function initCommand(
   let configContent: any;
 
   // If preset is provided, create minimal config with preset field
-  if (preset && adapterRegistry) {
+  if (preset) {
     const adapter = adapterRegistry.get(preset);
     if (!adapter) {
       errorLog(`❌ Unknown preset: ${preset}`);
@@ -237,7 +223,7 @@ export async function initCommand(
   } else if (autoIndex) {
     // Auto-build index only when --auto-index is specified
     console.log("\nBuilding symbol index...");
-    await indexCommand(projectRoot, true, configLoader, adapterRegistry);
+    await indexCommand(projectRoot, true, adapterRegistry);
   } else {
     console.log("\nTo build the symbol index, run: lsmcp index");
   }
@@ -247,15 +233,13 @@ export async function initCommand(
  * Index files based on config
  * @param projectRoot - Root directory of the project
  * @param isFromInit - Whether this is called from init command
- * @param configLoader - Config loader instance
  * @param adapterRegistry - Adapter registry instance
  * @param forceFullIndex - Force full re-index instead of incremental
  */
 export async function indexCommand(
   projectRoot: string,
-  isFromInit: boolean = false,
-  configLoader?: MainConfigLoader,
-  adapterRegistry?: PresetRegistry,
+  isFromInit: boolean,
+  adapterRegistry: PresetRegistry,
   forceFullIndex: boolean = false,
 ): Promise<void> {
   const configPath = join(projectRoot, ".lsmcp", "config.json");
@@ -265,14 +249,11 @@ export async function indexCommand(
     process.exit(1);
   }
 
-  // Load and validate config using new ConfigLoader
-  const mainConfigLoader = new MainConfigLoader(projectRoot);
   let config: LSMCPConfig;
   try {
-    const result = await mainConfigLoader.load({
+    config = await new ConfigLoader(projectRoot).load({
       configFile: ".lsmcp/config.json",
     });
-    config = result.config;
   } catch (error) {
     errorLog(
       "❌ Invalid config.json:",
@@ -319,14 +300,13 @@ export async function indexCommand(
   let lspClient: LSPClient | undefined;
   let index: SymbolIndex | undefined;
 
-  if (config.preset && configLoader && adapterRegistry) {
+  if (config.preset) {
     try {
       // Load preset configuration
-      const presetConfig = adapterRegistry.get(config.preset);
-      if (!presetConfig) {
+      const adapterConfig = adapterRegistry.get(config.preset);
+      if (!adapterConfig) {
         throw new Error(`Unknown preset: ${config.preset}`);
       }
-      const adapterConfig = presetConfig;
 
       console.log(
         `Starting ${adapterConfig.name || adapterConfig.presetId} for indexing...`,
@@ -364,7 +344,8 @@ export async function indexCommand(
             initializationOptions: adapterConfig.initializationOptions as
               | Record<string, unknown>
               | undefined,
-            serverCharacteristics: (adapterConfig as any).serverCharacteristics,
+            readinessDelay:
+              adapterConfig.serverCharacteristics?.readinessCheckTimeout,
           });
           await client.start();
           return client;
@@ -377,22 +358,14 @@ export async function indexCommand(
         return await readFile(path, "utf-8");
       };
 
-      // Create symbol provider
-      const symbolProvider = lspClient
-        ? createLSPSymbolProvider(lspClient, fileContentProvider)
-        : null;
-
-      // Create file system and cache
-      const fileSystem = new NodeFileSystem();
-      const cache = new SQLiteCache(projectRoot);
-
-      // Create symbol index with all components
-      if (symbolProvider) {
-        index = new SymbolIndex(projectRoot, symbolProvider, fileSystem, cache);
-
-        // Load existing index from cache if available
-        await index.initialize();
-      }
+      index = new SymbolIndex(
+        projectRoot,
+        createLSPSymbolProvider(lspClient, fileContentProvider),
+        nodeFileSystemApi,
+        new SQLiteCache(projectRoot),
+      );
+      // Load existing index from cache if available
+      await index.initialize();
     } catch (error) {
       errorLog(
         `Failed to start LSP server: ${error instanceof Error ? error.message : String(error)}`,
@@ -432,10 +405,6 @@ export async function indexCommand(
         process.exit(1);
       }
     }
-  } else {
-    // Fallback to existing index (for backward compatibility)
-    const maybeIndex = getOrCreateIndex(projectRoot, null);
-    index = maybeIndex !== null ? maybeIndex : undefined;
   }
 
   if (!index) {
@@ -462,9 +431,6 @@ export async function indexCommand(
   };
 
   try {
-    // Load cache first to get accurate stats
-    await index.loadIndexFromCache();
-
     // Check if we should do incremental update
     const stats = index.getStats();
     const hasExistingIndex = stats.totalFiles > 0;
@@ -473,9 +439,7 @@ export async function indexCommand(
       // Try incremental update
       console.log("Performing incremental update...");
 
-      const incrementalResult = await index.updateIncremental({
-        batchSize: config.settings?.indexConcurrency || 5,
-      });
+      const incrementalResult = await index.updateIncremental();
 
       // Get updated stats
       const updatedStats = index.getStats();

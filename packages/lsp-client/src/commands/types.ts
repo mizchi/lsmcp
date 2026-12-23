@@ -71,10 +71,6 @@ export interface FormattingParams {
   options: FormattingOptions;
 }
 
-export interface RangeFormattingParams extends FormattingParams {
-  range: Range;
-}
-
 export interface RenameParams extends TextDocumentPositionParams {
   newName: string;
 }

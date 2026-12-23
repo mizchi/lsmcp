@@ -5,7 +5,7 @@
 import { existsSync, readdirSync } from "fs";
 import { readFile } from "fs/promises";
 import { join } from "path";
-import { debug } from "./mcpHelpers.ts";
+import { debugLog } from "./debugLog.ts";
 import { LSMCPError, ErrorCode } from "../domain/errors/index.ts";
 
 export function findMoonBitManifest(root: string): string | undefined {
@@ -67,7 +67,7 @@ export async function detectProjectType(
       }
     } catch (error) {
       // Log parse errors but don't fail
-      debug(`Failed to parse package.json: ${error}`);
+      debugLog(`Failed to parse package.json: ${error}`);
     }
   }
 
@@ -94,7 +94,7 @@ export async function detectProjectType(
     }
   } catch (error) {
     // Log read errors but don't fail
-    debug(`Failed to read directory for F# detection: ${error}`);
+    debugLog(`Failed to read directory for F# detection: ${error}`);
   }
 
   // Check for MoonBit

@@ -59,26 +59,6 @@ const serverCharacteristicsSchema = z.object({
     .describe("Whether the server supports pull diagnostics"),
 });
 
-// Server capabilities schema
-const serverCapabilitiesSchema = z.object({
-  supportsRename: z.boolean().optional(),
-  supportsReferences: z.boolean().optional(),
-  supportsDefinition: z.boolean().optional(),
-  supportsHover: z.boolean().optional(),
-  supportsDocumentSymbol: z.boolean().optional(),
-  supportsWorkspaceSymbol: z.boolean().optional(),
-  supportsCompletion: z.boolean().optional(),
-  supportsSignatureHelp: z.boolean().optional(),
-  supportsDocumentFormatting: z.boolean().optional(),
-  supportsRangeFormatting: z.boolean().optional(),
-  supportsCodeAction: z.boolean().optional(),
-  supportsDiagnostics: z.boolean().optional(),
-  supportsInlayHint: z.boolean().optional(),
-  supportsSemanticTokens: z.boolean().optional(),
-});
-
-type ServerCapabilities = z.infer<typeof serverCapabilitiesSchema>;
-
 // Individual binary find strategy types
 const venvItemSchema = z.object({
   type: z.literal("venv"),
@@ -205,12 +185,6 @@ const lspClientConfigBaseSchema = z.object({
   /** Analyze targets */
   files: z.array(z.string()).describe("Glob patterns for files to analyze"),
 
-  /** List of unsupported LSP features */
-  disable: z
-    .array(z.string())
-    .optional()
-    .describe("List of unsupported LSP features"),
-
   /** Whether diagnostics need deduplication */
   needsDiagnosticDeduplication: z
     .boolean()
@@ -220,9 +194,6 @@ const lspClientConfigBaseSchema = z.object({
   /** Server-specific behavior characteristics */
   serverCharacteristics: serverCharacteristicsSchema.optional(),
 
-  /** Server capabilities */
-  serverCapabilities: serverCapabilitiesSchema.optional(),
-
   /** Base language for this adapter */
   baseLanguage: z
     .string()
@@ -230,13 +201,8 @@ const lspClientConfigBaseSchema = z.object({
     .describe("Base language for this adapter"),
 });
 
-// LSP client config type (no runtime-only fields anymore)
-const lspClientConfigSchema = lspClientConfigBaseSchema;
-
-export type LspClientConfig = z.infer<typeof lspClientConfigBaseSchema>;
-
 // Preset schema
-const presetSchema = lspClientConfigSchema.extend({
+const presetSchema = lspClientConfigBaseSchema.extend({
   /** Unique identifier */
   presetId: z.string().describe("Unique preset identifier"),
 
@@ -409,15 +375,9 @@ export interface ExtendedLSMCPConfig extends LSMCPConfig {
   name?: string;
   description?: string;
   baseLanguage?: string;
-  serverCapabilities?: ServerCapabilities;
   languageFeatures?: Record<string, any>;
-  needsDiagnosticDeduplication?: boolean;
   binFindStrategy?: BinFindStrategy;
 }
-
-// Default symbol filter configuration
-
-// Default configuration
 
 /**
  * Validate config against schema

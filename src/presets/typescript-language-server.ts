@@ -42,14 +42,7 @@ export const typescriptAdapter: Preset = {
       includeCompletionsWithInsertText: true,
     },
   },
-  serverCharacteristics: {
-    documentOpenDelay: 2000,
-    readinessCheckTimeout: 1000,
-    initialDiagnosticsTimeout: 3000,
-    requiresProjectInit: true,
-    sendsInitialDiagnostics: true,
-    operationTimeout: 15000,
-  },
+  serverCharacteristics: { readinessCheckTimeout: 1000 },
 
   // Language-specific features
   languageFeatures: {

@@ -8,39 +8,20 @@
 export enum ErrorCode {
   // File system errors
   FILE_NOT_FOUND = "FILE_NOT_FOUND",
-  FILE_READ_ERROR = "FILE_READ_ERROR",
-  FILE_WRITE_ERROR = "FILE_WRITE_ERROR",
   PERMISSION_DENIED = "PERMISSION_DENIED",
 
   // LSP errors
-  LSP_NOT_RUNNING = "LSP_NOT_RUNNING",
   LSP_START_ERROR = "LSP_START_ERROR",
   LSP_TIMEOUT = "LSP_TIMEOUT",
-  LSP_COMMUNICATION_ERROR = "LSP_COMMUNICATION_ERROR",
   LSP_NOT_SUPPORTED = "LSP_NOT_SUPPORTED",
 
   // Symbol/Code errors
   SYMBOL_NOT_FOUND = "SYMBOL_NOT_FOUND",
-  LINE_NOT_FOUND = "LINE_NOT_FOUND",
-  INVALID_LINE_NUMBER = "INVALID_LINE_NUMBER",
-  INVALID_POSITION = "INVALID_POSITION",
-
-  // Tool errors
-  TOOL_NOT_FOUND = "TOOL_NOT_FOUND",
-  PARAMETER_REQUIRED = "PARAMETER_REQUIRED",
-  INVALID_PARAMETER = "INVALID_PARAMETER",
-
-  // Response errors
-  RESPONSE_TOO_LARGE = "RESPONSE_TOO_LARGE",
-  NO_RESULTS = "NO_RESULTS",
-
   // Project errors
-  PROJECT_CONFIG_ERROR = "PROJECT_CONFIG_ERROR",
   NO_TSCONFIG = "NO_TSCONFIG",
 
   // Generic errors
   UNKNOWN_ERROR = "UNKNOWN_ERROR",
-  OPERATION_FAILED = "OPERATION_FAILED",
 }
 
 /**
@@ -114,32 +95,11 @@ export class LSMCPError extends Error {
 
     return result;
   }
-
-  /**
-   * Convert to plain string
-   */
-  toString(): string {
-    return this.format();
-  }
-
-  /**
-   * Check if error is of specific type
-   */
-  is(code: ErrorCode): boolean {
-    return this.code === code;
-  }
 }
 
 /**
  * Error factory functions for common scenarios
  */
-/**
- * Type guard to check if a code is valid ErrorCode
- */
-function isErrorCode(code: string): code is ErrorCode {
-  return Object.values(ErrorCode).includes(code as ErrorCode);
-}
-
 export const errors = {
   fileNotFound: (filePath: string, context?: ErrorContext) =>
     new LSMCPError(
@@ -150,30 +110,6 @@ export const errors = {
         "Check if the file path is correct and relative to the root directory",
         "Use forward slashes (/) for path separators",
         "Make sure the file exists in the project",
-      ],
-    ),
-
-  fileRead: (filePath: string, error: string, context?: ErrorContext) =>
-    new LSMCPError(
-      ErrorCode.FILE_READ_ERROR,
-      `Failed to read file ${filePath}: ${error}`,
-      { ...context, filePath },
-      [
-        "Check if the file exists and is readable",
-        "Verify file permissions",
-        "Ensure the file is not corrupted",
-      ],
-    ),
-
-  fileWrite: (filePath: string, error: string, context?: ErrorContext) =>
-    new LSMCPError(
-      ErrorCode.FILE_WRITE_ERROR,
-      `Failed to write file ${filePath}: ${error}`,
-      { ...context, filePath },
-      [
-        "Check if the directory exists and is writable",
-        "Verify file permissions",
-        "Ensure there is enough disk space",
       ],
     ),
 
@@ -206,37 +142,6 @@ export const errors = {
       ["find_references", "get_workspace_symbols"],
     ),
 
-  lineNotFound: (
-    line: string | number,
-    filePath: string,
-    context?: ErrorContext,
-  ) =>
-    new LSMCPError(
-      ErrorCode.LINE_NOT_FOUND,
-      typeof line === "string"
-        ? `Line containing "${line}" not found in ${filePath}`
-        : `Line ${line} not found in ${filePath}`,
-      { ...context, line, filePath },
-      [
-        "Check if the line number is correct (1-based)",
-        "For string search, ensure the text exists in the file",
-        "Use get_document_symbols to see the file structure",
-      ],
-    ),
-
-  lspNotRunning: (language: string = "unknown", context?: ErrorContext) =>
-    new LSMCPError(
-      ErrorCode.LSP_NOT_RUNNING,
-      `LSP server for ${language} is not running or not initialized`,
-      { ...context, language },
-      [
-        `Make sure the ${language} language server is installed`,
-        "Check if the LSP server process is running",
-        "Try restarting the MCP server",
-      ],
-      getAlternativeTools(language),
-    ),
-
   lspStartError: (language: string, error: string, context?: ErrorContext) =>
     new LSMCPError(
       ErrorCode.LSP_START_ERROR,
@@ -246,35 +151,6 @@ export const errors = {
         `Check if the ${language} language server is installed correctly`,
         "Try running the language server command manually to diagnose issues",
         `Install command: ${getLSPInstallCommand(language)}`,
-      ],
-    ),
-
-  responseTooLarge: (size: number, limit: number, context?: ErrorContext) =>
-    new LSMCPError(
-      ErrorCode.RESPONSE_TOO_LARGE,
-      `Response size (${size} tokens) exceeds limit (${limit} tokens)`,
-      context,
-      [
-        "Use filters to reduce the response size",
-        "Specify a more targeted search query",
-        "Use pagination parameters if available",
-        "Try searching in a specific directory instead of the whole project",
-      ],
-    ),
-
-  parameterRequired: (
-    param: string,
-    description?: string,
-    context?: ErrorContext,
-  ) =>
-    new LSMCPError(
-      ErrorCode.PARAMETER_REQUIRED,
-      `Required parameter missing: ${param}`,
-      context,
-      [
-        description || `The ${param} parameter is required for this tool`,
-        "Check the tool schema for required parameters",
-        "Use list_tools to see tool descriptions",
       ],
     ),
 
@@ -319,15 +195,8 @@ export const errors = {
       getAlternativeTools(language),
     ),
 
-  generic: (
-    message: string,
-    code?: string | ErrorCode,
-    context?: ErrorContext,
-  ) => {
-    const errorCode =
-      code && isErrorCode(code) ? code : ErrorCode.UNKNOWN_ERROR;
-    return new LSMCPError(errorCode, message, context);
-  },
+  generic: (message: string, context?: ErrorContext) =>
+    new LSMCPError(ErrorCode.UNKNOWN_ERROR, message, context),
 };
 
 /**

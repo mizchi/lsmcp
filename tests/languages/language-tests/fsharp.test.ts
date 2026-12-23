@@ -7,7 +7,7 @@ import { testMcpConnection } from "../testMcpHelpers.ts";
 import { createAndInitializeLSPClient } from "@internal/lsp-client";
 import { createLSPSymbolProvider } from "@internal/lsp-client";
 import { readFile } from "fs/promises";
-import { resolveAdapterCommand } from "../../../src/presets/utils.ts";
+import { resolveAdapterCommand } from "../../../src/utils/binFinder.ts";
 
 describe("F# Adapter", () => {
   it("should connect to F# language server and detect type errors", async () => {
@@ -65,12 +65,14 @@ describe("F# Adapter", () => {
     });
 
     try {
-      const client = await createAndInitializeLSPClient(
-        projectRoot,
-        lspProcess,
-        "fsharp",
-        fsharpAdapter.initializationOptions,
-      );
+      const client = await createAndInitializeLSPClient({
+        rootPath: projectRoot,
+        process: lspProcess,
+        languageId: "fsharp",
+        initializationOptions: fsharpAdapter.initializationOptions as
+          | Record<string, unknown>
+          | undefined,
+      });
 
       // Wait for workspace to initialize properly
       await new Promise((resolve) => setTimeout(resolve, 3000));

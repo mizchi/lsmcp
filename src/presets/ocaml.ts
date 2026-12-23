@@ -30,12 +30,5 @@ export const ocamlAdapter: Preset = {
       enable: true,
     },
   },
-  serverCharacteristics: {
-    documentOpenDelay: 1500,
-    readinessCheckTimeout: 800,
-    initialDiagnosticsTimeout: 3000,
-    requiresProjectInit: true,
-    sendsInitialDiagnostics: true,
-    operationTimeout: 12000,
-  },
+  serverCharacteristics: { readinessCheckTimeout: 800 },
 };

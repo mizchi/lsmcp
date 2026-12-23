@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { spawn } from "child_process";
-import { createCompletionHandler } from "@internal/lsp-client";
+import type { LSPClient } from "@internal/lsp-client";
 import { pathToFileURL } from "url";
 import { mkdir, rm, writeFile } from "fs/promises";
 import { join } from "path";
@@ -69,8 +69,7 @@ describe("Completion Integration Tests", () => {
   });
 
   describe("typescript-language-server", () => {
-    let client: any;
-    let handler: ReturnType<typeof createCompletionHandler>;
+    let client: LSPClient;
 
     beforeAll(async () => {
       try {
@@ -94,10 +93,7 @@ describe("Completion Integration Tests", () => {
         client = lspClient;
 
         // Open the test document
-        await client.openDocument(TEST_FILE_URI, TEST_CONTENT);
-
-        // Create completion handler
-        handler = createCompletionHandler(client);
+        client.openDocument(TEST_FILE_URI, TEST_CONTENT);
 
         // Wait a bit for the server to analyze the file
         await new Promise((resolve) => setTimeout(resolve, 1000));
@@ -115,55 +111,52 @@ describe("Completion Integration Tests", () => {
       }
     });
 
-    it.skipIf(!client)(
-      "should provide object property completions",
-      async () => {
-        // Find the position after "person."
-        const lines = TEST_CONTENT.split("\\n");
-        const lineIndex = lines.findIndex((line) => line === "person.");
-        const character = 7; // After the dot
+    it("should provide object property completions", async () => {
+      // Find the position after "person."
+      const lines = TEST_CONTENT.split("\n");
+      const lineIndex = lines.findIndex((line) => line === "person.");
+      const character = 7; // After the dot
 
-        const completions = await handler.getCompletionsWithImports(
-          TEST_FILE_URI,
-          { line: lineIndex, character },
-        );
+      const completions = await client.getCompletion(TEST_FILE_URI, {
+        line: lineIndex,
+        character,
+      });
 
-        expect(completions.length).toBeGreaterThan(0);
+      expect(completions.length).toBeGreaterThan(0);
 
-        // Should include Person interface properties
-        const labels = completions.map((c: any) => c.label);
-        expect(labels).toContain("name");
-        expect(labels).toContain("age");
-        expect(labels).toContain("address");
-      },
-    );
+      // Should include Person interface properties
+      const labels = completions.map((c: any) => c.label);
+      expect(labels).toContain("name");
+      expect(labels).toContain("age");
+      expect(labels).toContain("address?");
+    });
 
-    it.skipIf(!client)("should provide method completions", async () => {
+    it("should provide method completions", async () => {
       // Find the position after "calc."
-      const lines = TEST_CONTENT.split("\\n");
+      const lines = TEST_CONTENT.split("\n");
       const lineIndex = lines.findIndex((line) => line === "calc.");
       const character = 5; // After the dot
 
-      const completions = await handler.getCompletionsWithImports(
-        TEST_FILE_URI,
-        { line: lineIndex, character },
-      );
+      const completions = await client.getCompletion(TEST_FILE_URI, {
+        line: lineIndex,
+        character,
+      });
 
       const labels = completions.map((c: any) => c.label);
       expect(labels).toContain("add");
       expect(labels).toContain("subtract");
     });
 
-    it.skipIf(!client)("should provide string method completions", async () => {
+    it("should provide string method completions", async () => {
       // Find the position after "message."
-      const lines = TEST_CONTENT.split("\\n");
+      const lines = TEST_CONTENT.split("\n");
       const lineIndex = lines.findIndex((line) => line === "message.");
       const character = 8; // After the dot
 
-      const completions = await handler.getCompletionsWithImports(
-        TEST_FILE_URI,
-        { line: lineIndex, character },
-      );
+      const completions = await client.getCompletion(TEST_FILE_URI, {
+        line: lineIndex,
+        character,
+      });
 
       const labels = completions.map((c: any) => c.label);
       expect(labels).toContain("charAt");
@@ -171,57 +164,10 @@ describe("Completion Integration Tests", () => {
       expect(labels).toContain("toLowerCase");
       expect(labels).toContain("toUpperCase");
     });
-
-    it.skipIf(!client)(
-      "should resolve completion items with details",
-      async () => {
-        const lines = TEST_CONTENT.split("\\n");
-        const lineIndex = lines.findIndex((line) => line === "person.");
-        const character = 7;
-
-        const completions = await handler.getCompletionsWithImports(
-          TEST_FILE_URI,
-          { line: lineIndex, character },
-          true,
-        );
-
-        // Check that items have been resolved with additional details
-        const nameCompletion = completions.find((c: any) => c.label === "name");
-        expect(nameCompletion).toBeDefined();
-        expect(nameCompletion?.detail).toBeTruthy();
-      },
-    );
-
-    it.skipIf(!client)("should filter auto-import completions", async () => {
-      // Find the position after "read" (for readFile import)
-      const lines = TEST_CONTENT.split("\\n");
-      const lineIndex = lines.findIndex((line) => line === "read");
-      const character = 4; // After "read"
-
-      const completions = await handler.getCompletionsWithImports(
-        TEST_FILE_URI,
-        { line: lineIndex, character },
-        false, // Don't include auto-imports
-      );
-
-      // Should find auto-import suggestions
-      const hasAutoImport = completions.some(
-        (c: any) =>
-          (c.additionalTextEdits && c.additionalTextEdits.length > 0) ||
-          (c.detail && c.detail.includes("import")),
-      );
-
-      // Note: This might not work if the server doesn't provide auto-import suggestions
-      // in this context. The test is more about verifying the filtering logic works.
-      if (completions.length > 0) {
-        expect(hasAutoImport).toBe(true);
-      }
-    });
   });
 
   describe("tsgo", () => {
-    let client: any;
-    let handler: ReturnType<typeof createCompletionHandler>;
+    let client: LSPClient;
 
     beforeAll(async () => {
       try {
@@ -242,10 +188,7 @@ describe("Completion Integration Tests", () => {
         client = lspClient;
 
         // Open the test document
-        await client.openDocument(TEST_FILE_URI, TEST_CONTENT);
-
-        // Create completion handler
-        handler = createCompletionHandler(client);
+        client.openDocument(TEST_FILE_URI, TEST_CONTENT);
 
         // Wait a bit for the server to analyze the file
         await new Promise((resolve) => setTimeout(resolve, 1000));
@@ -260,76 +203,37 @@ describe("Completion Integration Tests", () => {
       }
     });
 
-    it.skipIf(!client)(
-      "should provide object property completions",
-      async () => {
-        const lines = TEST_CONTENT.split("\\n");
-        const lineIndex = lines.findIndex((line) => line === "person.");
-        const character = 7;
+    it("should provide object property completions", async () => {
+      const lines = TEST_CONTENT.split("\n");
+      const lineIndex = lines.findIndex((line) => line === "person.");
+      const character = 7;
 
-        const completions = await handler.getCompletionsWithImports(
-          TEST_FILE_URI,
-          { line: lineIndex, character },
-        );
+      const completions = await client.getCompletion(TEST_FILE_URI, {
+        line: lineIndex,
+        character,
+      });
 
-        expect(completions.length).toBeGreaterThan(0);
+      expect(completions.length).toBeGreaterThan(0);
 
-        const labels = completions.map((c: any) => c.label);
-        expect(labels).toContain("name");
-        expect(labels).toContain("age");
-      },
-    );
-
-    it.skipIf(!client)(
-      "should handle tsgo-specific response format",
-      async () => {
-        const lines = TEST_CONTENT.split("\\n");
-        const lineIndex = lines.findIndex((line) => line === "calc.");
-        const character = 5;
-
-        const completions = await handler.getCompletionsWithImports(
-          TEST_FILE_URI,
-          { line: lineIndex, character },
-        );
-
-        // tsgo might return completions in a different format
-        // but our handler should normalize them
-        expect(Array.isArray(completions)).toBe(true);
-        expect(completions.length).toBeGreaterThan(0);
-      },
-    );
-  });
-});
-
-describe("Completion Handler Edge Cases", () => {
-  it("should handle empty completion list", async () => {
-    const mockClient = {
-      sendRequest: async () => [],
-    };
-
-    const handler = createCompletionHandler(mockClient as any);
-    const result = await handler.getCompletionsWithImports("file:///test.ts", {
-      line: 0,
-      character: 0,
+      const labels = completions.map((c: any) => c.label);
+      expect(labels).toContain("name");
+      expect(labels).toContain("age");
     });
 
-    expect(result).toEqual([]);
-  });
+    it("should handle tsgo-specific response format", async () => {
+      const lines = TEST_CONTENT.split("\n");
+      const lineIndex = lines.findIndex((line) => line === "calc.");
+      const character = 5;
 
-  it("should handle server errors gracefully", async () => {
-    const mockClient = {
-      sendRequest: async () => {
-        throw new Error("Server error");
-      },
-    };
+      const completions = await client.getCompletion(TEST_FILE_URI, {
+        line: lineIndex,
+        character,
+      });
 
-    const handler = createCompletionHandler(mockClient as any);
-
-    await expect(
-      handler.getCompletionsWithImports("file:///test.ts", {
-        line: 0,
-        character: 0,
-      }),
-    ).rejects.toThrow("Server error");
+      // tsgo might return completions in a different format
+      // but our handler should normalize them
+      expect(Array.isArray(completions)).toBe(true);
+      expect(completions.length).toBeGreaterThan(0);
+    });
   });
 });

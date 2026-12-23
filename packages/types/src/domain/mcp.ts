@@ -3,7 +3,6 @@
  */
 
 import type { z, ZodType } from "zod";
-import type { FileSystemApi } from "./filesystem.ts";
 
 /**
  * MCP execution context passed to tools
@@ -11,8 +10,6 @@ import type { FileSystemApi } from "./filesystem.ts";
 export interface McpContext {
   /** LSP client instance (any type that implements LSP operations) */
   lspClient: any; // Using 'any' to avoid circular dependency with LSPClient
-  /** File system API (required) */
-  fs: FileSystemApi;
   /** Configuration */
   config?: Record<string, unknown>;
   /** Language ID or preset ID for language-specific handling */

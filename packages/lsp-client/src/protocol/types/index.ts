@@ -14,5 +14,4 @@ export * from "./responses.ts";
 // Re-export notification types
 export * from "./notifications.ts";
 
-// Re-export client types from @internal/types
-export type { LSPClient, DocumentDiagnosticReport } from "@internal/types";
+export type { DocumentDiagnosticReport } from "@internal/types";

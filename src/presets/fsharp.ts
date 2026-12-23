@@ -11,5 +11,4 @@ export const fsharpAdapter: Preset = {
   initializationOptions: {
     AutomaticWorkspaceInit: true,
   },
-  disable: ["get_all_diagnostics"],
 };

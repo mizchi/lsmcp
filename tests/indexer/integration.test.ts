@@ -9,7 +9,9 @@ import { SymbolKind } from "vscode-languageserver-types";
 
 describe("Indexer Integration", () => {
   let symbolIndex: SymbolIndex;
+  let cache: MemoryCache;
   let mockLSPClient: LSPClient;
+  let mockFileSystem: any;
 
   beforeEach(() => {
     // Mock LSP client
@@ -20,7 +22,7 @@ describe("Indexer Integration", () => {
     } as any;
 
     // Mock file system
-    const mockFileSystem = {
+    mockFileSystem = {
       readFile: vi.fn().mockResolvedValue(`
         export class TestClass {
           constructor() {}
@@ -35,18 +37,7 @@ describe("Indexer Integration", () => {
         }
       `),
       exists: vi.fn().mockResolvedValue(true),
-      stat: vi.fn().mockResolvedValue({ mtime: new Date() }),
-      writeFile: vi.fn().mockResolvedValue(undefined),
-      readdir: vi.fn().mockResolvedValue([]),
-      lstat: vi.fn().mockResolvedValue({ mtime: new Date() }),
-      mkdir: vi.fn().mockResolvedValue(undefined),
-      rm: vi.fn().mockResolvedValue(undefined),
-      realpath: vi.fn().mockResolvedValue("/test/path"),
-      cwd: vi.fn().mockResolvedValue("/"),
-      resolve: vi
-        .fn()
-        .mockImplementation((...paths: string[]) => paths.join("/")),
-    } as any;
+    };
 
     // Create symbol provider
     const symbolProvider = createLSPSymbolProvider(
@@ -58,7 +49,7 @@ describe("Indexer Integration", () => {
     );
 
     // Create cache
-    const cache = new MemoryCache();
+    cache = new MemoryCache();
 
     // Create index
     symbolIndex = new SymbolIndex(
@@ -230,8 +221,13 @@ describe("Indexer Integration", () => {
     await symbolIndex.indexFile("cached.ts");
     expect(mockLSPClient.getDocumentSymbols).toHaveBeenCalledTimes(1);
 
-    // Clear the index but keep cache
-    symbolIndex.clear();
+    // A new index with the same cache
+    symbolIndex = new SymbolIndex(
+      "/test/project",
+      createLSPSymbolProvider(mockLSPClient, mockFileSystem.readFile),
+      mockFileSystem,
+      cache,
+    );
 
     // Second index - should use cache
     await symbolIndex.indexFile("cached.ts");

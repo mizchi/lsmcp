@@ -7,7 +7,7 @@ import {
   loadFileContext,
   withTemporaryDocument,
   resolveLineIndexOrThrow,
-  createAdvancedCompletionHandler,
+  filterCompletionItems,
 } from "@internal/lsp-client";
 
 const schema = z.object({
@@ -155,23 +155,16 @@ async function handleGetCompletion(
   }
 
   return withTemporaryDocument(client, fileUri, content, async () => {
-    // Use the advanced completion handler
-    const handler = createAdvancedCompletionHandler({
-      includeAutoImport,
-      resolve,
-    });
-
     // Get completions
     const completions = await client.getCompletion(fileUri, {
       line: lineIndex,
       character,
     });
 
-    // Process with handler
-    const processedCompletions = handler.processCompletionItems(
+    const finalCompletions = filterCompletionItems(
       completions || [],
-    );
-    const finalCompletions = processedCompletions.slice(0, 20);
+      includeAutoImport,
+    ).slice(0, 20);
 
     if (completions.length === 0) {
       const message = includeAutoImport

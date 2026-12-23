@@ -151,7 +151,6 @@ export class ConnectionHandler {
         const validDiagnostics = params.diagnostics.filter(
           (d: any) => d && d.range,
         );
-        this.state.diagnostics.set(params.uri, validDiagnostics);
         this.state.eventEmitter.emit("diagnostics", {
           ...params,
           diagnostics: validDiagnostics,
@@ -206,8 +205,6 @@ export class ConnectionHandler {
         );
       }
     }
-
-    this.state.eventEmitter.emit("message", message);
   }
 
   sendMessage(message: LSPMessage): void {

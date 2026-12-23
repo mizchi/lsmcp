@@ -1,12 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vite-plus/test";
 import { tsgoAdapter } from "./tsgo.ts";
-import { resolveAdapterCommand } from "./utils.ts";
-
-// Mock the nodeModulesUtils
-vi.mock("../utils/nodeModulesUtils.ts", () => ({
-  getNodeModulesBin: vi.fn(),
-  getNodeModulesCommand: vi.fn(),
-}));
+import { resolveAdapterCommand } from "../utils/binFinder.ts";
 
 // Mock child_process
 vi.mock("child_process", () => ({
@@ -44,22 +38,9 @@ describe("tsgoAdapter", () => {
       ]);
     });
 
-    it("should have appropriate unsupported tools", () => {
-      expect(tsgoAdapter.disable).not.toContain("get_document_symbols");
-      expect(tsgoAdapter.disable).not.toContain("get_workspace_symbols");
-      expect(tsgoAdapter.disable).toContain("get_code_actions");
-      expect(tsgoAdapter.disable).toContain("rename_symbol");
-      expect(tsgoAdapter.disable).toContain("delete_symbol");
-    });
-
-    it("should have server characteristics configured", () => {
+    it("should have a readiness timeout", () => {
       expect(tsgoAdapter.serverCharacteristics).toEqual({
-        documentOpenDelay: 500,
         readinessCheckTimeout: 200,
-        initialDiagnosticsTimeout: 1000,
-        requiresProjectInit: false,
-        sendsInitialDiagnostics: false,
-        operationTimeout: 5000,
       });
     });
 
@@ -99,18 +80,6 @@ describe("tsgoAdapter", () => {
         expect(result.args).toContain("-y");
         expect(result.args).toContain("@typescript/native-preview");
       }
-    });
-
-    it("should not call getNodeModulesCommand when using binFindStrategy", async () => {
-      const { getNodeModulesCommand } =
-        await import("../utils/nodeModulesUtils.ts");
-      const mockGetNodeModulesCommand = vi.mocked(getNodeModulesCommand);
-
-      const result = resolveAdapterCommand(tsgoAdapter, "/project");
-
-      expect(mockGetNodeModulesCommand).not.toHaveBeenCalled();
-      expect(result.args).toContain("--lsp");
-      expect(result.args).toContain("--stdio");
     });
   });
 });

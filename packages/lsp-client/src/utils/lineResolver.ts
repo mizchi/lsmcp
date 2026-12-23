@@ -1,5 +1,22 @@
-import { resolveLineParameter } from "./container-helpers.ts";
-import { ErrorContext, formatError } from "./container-helpers.ts";
+import { formatError } from "./formatError.ts";
+
+/**
+ * The 0-based index of a 1-based line number, limited to the file, or of the
+ * first line that contains the text `line`
+ */
+export function resolveLineParameter(
+  lines: string[],
+  line: string | number,
+): number {
+  if (typeof line === "number") {
+    return Math.max(0, Math.min(line - 1, lines.length - 1));
+  }
+  const index = lines.findIndex((l) => l.includes(line));
+  if (index === -1) {
+    throw new Error(`Line containing "${line}" not found`);
+  }
+  return index;
+}
 
 /**
  * Resolve a line parameter to a line index, throwing on error
@@ -15,27 +32,16 @@ export function resolveLineIndexOrThrow(
   line: string | number,
   filePath: string,
 ): number {
-  const lines = content.split("\n");
-
   try {
-    const lineIndex = resolveLineParameter(lines, line);
-    return lineIndex;
+    return resolveLineParameter(content.split("\n"), line);
   } catch (error) {
-    const context: ErrorContext = {
-      operation: "line resolution",
-      filePath,
-      details: {
-        line,
-        error: error instanceof Error ? error.message : String(error),
-      },
-    };
+    const reason = error instanceof Error ? error.message : String(error);
     throw new Error(
-      formatError(
-        new Error(
-          `Failed to resolve line: ${error instanceof Error ? error.message : String(error)}`,
-        ),
-        context,
-      ),
+      formatError(new Error(`Failed to resolve line: ${reason}`), {
+        operation: "line resolution",
+        filePath,
+        details: { line, error: reason },
+      }),
     );
   }
 }

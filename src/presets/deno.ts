@@ -13,12 +13,5 @@ export const denoAdapter: Preset = {
     lint: true,
     unstable: true,
   },
-  serverCharacteristics: {
-    documentOpenDelay: 1500,
-    readinessCheckTimeout: 1000,
-    initialDiagnosticsTimeout: 2500,
-    requiresProjectInit: false,
-    sendsInitialDiagnostics: true,
-    operationTimeout: 10000,
-  },
+  serverCharacteristics: { readinessCheckTimeout: 1000 },
 };

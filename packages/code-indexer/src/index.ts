@@ -7,8 +7,6 @@
 export { SymbolIndex } from "./engine/SymbolIndex.ts";
 export type { SymbolQuery } from "./engine/types.ts";
 
-// Filesystem adapter
-export { NodeFileSystem } from "./engine/NodeFileSystem.ts";
 export { MemoryCache } from "./cache/MemoryCache.ts";
 export { SQLiteCache } from "./cache/SQLiteCache.ts";
 
@@ -32,7 +30,7 @@ export { getAdapterDefaultPattern } from "./engine/adapterDefaults.ts";
 export { loadIndexConfig } from "./config/configLoader.ts";
 
 // Utilities
-export { markFileModified } from "./utils/autoIndex.ts";
+export { scheduleIndexUpdate } from "./utils/autoIndex.ts";
 
 // External libraries (node_modules)
 export {

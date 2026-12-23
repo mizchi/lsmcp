@@ -1,6 +1,6 @@
 import {
-  LSMCPError,
   ErrorCode,
+  LSMCPError,
   type ErrorContext,
   errors,
 } from "../domain/errors/index.ts";
@@ -13,15 +13,13 @@ export function formatError(error: unknown, context?: ErrorContext): string {
   }
 
   if (error instanceof Error) {
-    const lsmcpError = handleKnownError(error, context);
-    if (lsmcpError) {
-      return lsmcpError.format();
+    const lserrorLog = handleKnownError(error, context);
+    if (lserrorLog) {
+      return lserrorLog.format();
     }
 
     // Unknown error
-    return errors
-      .generic(error.message, ErrorCode.UNKNOWN_ERROR, context)
-      .format();
+    return errors.generic(error.message, context).format();
   }
 
   return String(error);
@@ -165,9 +163,7 @@ if (import.meta.vitest) {
         const error = new LSMCPError(
           ErrorCode.UNKNOWN_ERROR,
           "Test Error",
-          {
-            operation: "test",
-          },
+          { operation: "test" },
           ["Try this fix"],
         );
 
