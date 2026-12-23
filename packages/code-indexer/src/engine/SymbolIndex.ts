@@ -207,18 +207,22 @@ export class SymbolIndex extends EventEmitter {
     const absolutePath = resolve(this.rootPath, filePath);
     const uri = pathToFileURL(absolutePath).toString();
 
-    this.cache?.delete?.(absolutePath);
-
     const fileSymbols = this.fileIndex.get(uri);
-    if (!fileSymbols) return;
+    if (fileSymbols) {
+      this.removeFromIndices(fileSymbols.symbols, uri);
+      this.fileIndex.delete(uri);
+      this.updateStats();
+    }
 
-    // Remove from indices
-    this.removeFromIndices(fileSymbols.symbols, uri);
-
-    // Remove from file index
-    this.fileIndex.delete(uri);
-
-    this.updateStats();
+    // The index in memory must stay right when the cache cannot be written
+    try {
+      this.cache?.delete?.(absolutePath);
+    } catch (error) {
+      debugLogWithPrefix(
+        "SymbolIndex",
+        `Failed to remove ${filePath} from the cache: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   }
 
   /**

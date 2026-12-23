@@ -132,5 +132,39 @@ describe("Incremental Index Updates", () => {
       expect(result.updated).toHaveLength(0);
       expect(result.removed).toContain("deleted.ts");
     });
+
+    it("should drop a deleted file when the cache cannot be written", async () => {
+      vi.mocked(gitUtils.getGitHashAsync)
+        .mockResolvedValueOnce(ok("abc123"))
+        .mockResolvedValue(ok("def456"));
+      vi.mocked(gitUtils.getModifiedFilesAsync).mockResolvedValue(
+        ok(["deleted.ts"]),
+      );
+      mockCache.delete = vi.fn(() => {
+        throw new Error("attempt to write a readonly database");
+      });
+      const range = {
+        start: { line: 0, character: 0 },
+        end: { line: 5, character: 0 },
+      };
+      mockSymbolProvider.getDocumentSymbols.mockResolvedValue([
+        {
+          name: "Deleted",
+          kind: SymbolKind.Class,
+          range,
+          selectionRange: range,
+        },
+      ]);
+      await symbolIndex.indexFiles(["deleted.ts"]);
+      expect(symbolIndex.getStats().totalFiles).toBe(1);
+      mockFileSystem.exists.mockResolvedValue(false);
+
+      const result = await symbolIndex.updateIncremental();
+
+      expect(mockCache.delete).toHaveBeenCalledWith("/test/deleted.ts");
+      expect(result.removed).toEqual(["deleted.ts"]);
+      expect(symbolIndex.getStats().totalFiles).toBe(0);
+      expect(symbolIndex.getStats().lastGitHash).toBe("def456");
+    });
   });
 });
