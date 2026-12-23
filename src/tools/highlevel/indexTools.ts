@@ -19,7 +19,7 @@ import {
   getSymbolKindName,
   parseSymbolKind,
 } from "@internal/code-indexer";
-import { loadIndexConfig } from "@internal/code-indexer";
+import { isIgnoredFile, loadIndexConfig } from "@internal/code-indexer";
 import { getAdapterDefaultPattern } from "@internal/code-indexer";
 
 // Symbol query tools
@@ -122,7 +122,7 @@ export const searchSymbolsTool: McpToolDef<typeof searchSymbolSchema> = {
 
       // Determine pattern for initial indexing
       let pattern: string;
-      const config = loadIndexConfig(rootPath);
+      const config = loadIndexConfig(rootPath, context?.config);
 
       // Priority: 1. files from config, 2. files from context, 3. preset defaults, 4. empty (no auto-indexing)
       if (config?.files && config.files.length > 0) {
@@ -179,10 +179,8 @@ export const searchSymbolsTool: McpToolDef<typeof searchSymbolSchema> = {
 
       for (const p of patterns) {
         for await (const file of glob(p, { cwd: rootPath })) {
-          if (typeof file === "string") {
+          if (!isIgnoredFile(file, config)) {
             files.push(file);
-          } else if (file && typeof file === "object" && "name" in file) {
-            files.push((file as any).name);
           }
         }
       }

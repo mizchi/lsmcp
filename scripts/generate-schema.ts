@@ -43,16 +43,13 @@ schema.examples = [
     files: ["**/*.py", "**/*.pyi"],
   },
   {
-    lsp: {
-      bin: "deno",
-      args: ["lsp"],
-    },
+    bin: "deno",
+    args: ["lsp"],
     files: ["**/*.ts", "**/*.tsx"],
   },
   {
     preset: "tsgo",
     settings: {
-      autoIndex: true,
       indexConcurrency: 10,
     },
     symbolFilter: {

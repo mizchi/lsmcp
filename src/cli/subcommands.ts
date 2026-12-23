@@ -14,6 +14,7 @@ import { adapterCandidates, spawnFirstWorking } from "../utils/binFinder.ts";
 import {
   SymbolIndex,
   SQLiteCache,
+  isIgnoredFile,
   type IndexErrorEvent,
 } from "@internal/code-indexer";
 import { glob } from "gitaware-glob";
@@ -257,8 +258,10 @@ export async function indexCommand(
     }
   }
 
-  // Remove duplicates
-  const uniqueFiles = [...new Set(allFiles)];
+  // Remove duplicates and ignored files
+  const uniqueFiles = [...new Set(allFiles)].filter(
+    (file) => !isIgnoredFile(file, config),
+  );
 
   if (uniqueFiles.length === 0) {
     console.log("No files found matching the patterns.");

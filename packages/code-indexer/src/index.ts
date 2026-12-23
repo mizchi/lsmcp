@@ -28,6 +28,7 @@ export {
 } from "@internal/types";
 export { getAdapterDefaultPattern } from "./engine/adapterDefaults.ts";
 export { loadIndexConfig } from "./config/configLoader.ts";
+export { isIgnoredFile } from "./config/config.ts";
 
 // Utilities
 export { scheduleIndexUpdate } from "./utils/autoIndex.ts";

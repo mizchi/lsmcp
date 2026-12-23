@@ -16,11 +16,7 @@ const DEFAULT_BASE_CONFIG: LSMCPConfig = {
   // No default preset - must be specified explicitly
   files: [], // No default files - must be specified by preset or config
   settings: {
-    autoIndex: false,
     indexConcurrency: 5,
-    autoIndexDelay: 500,
-    enableWatchers: true,
-    memoryLimit: 1024,
   },
   symbolFilter: {
     excludeKinds: [
@@ -38,7 +34,6 @@ const DEFAULT_BASE_CONFIG: LSMCPConfig = {
     includeOnlyTopLevel: false,
   },
   ignorePatterns: ["**/node_modules/**", "**/dist/**", "**/.git/**"],
-  experiments: { memory: false },
 };
 
 /**

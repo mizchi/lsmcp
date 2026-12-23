@@ -114,6 +114,21 @@ describe("Incremental Index Updates", () => {
       expect(symbolIndex.getStats().lastGitHash).toBe("def456");
     });
 
+    it("should skip files that match ignorePatterns", async () => {
+      vi.mocked(gitUtils.getGitHashAsync).mockResolvedValue(ok("abc123"));
+      vi.mocked(gitUtils.getModifiedFilesAsync).mockResolvedValue(
+        ok(["dist/built.ts", "src/file1.ts"]),
+      );
+      vi.mocked(gitUtils.getUntrackedFilesAsync).mockResolvedValue(
+        ok(["packages/a/dist/built.ts"]),
+      );
+      await symbolIndex.indexFiles([]);
+
+      const result = await symbolIndex.updateIncremental();
+
+      expect(result.updated).toEqual(["src/file1.ts"]);
+    });
+
     it("should handle deleted files", async () => {
       // Setup git mocks - set up the sequence correctly
       vi.mocked(gitUtils.getGitHashAsync)

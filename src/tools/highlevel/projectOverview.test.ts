@@ -11,6 +11,7 @@ vi.mock("@internal/code-indexer", () => ({
   getIndexStats: vi.fn(),
   querySymbols: vi.fn(),
   loadIndexConfig: vi.fn(),
+  isIgnoredFile: () => false,
   getAdapterDefaultPattern: vi.fn(),
 }));
 

@@ -170,8 +170,7 @@ describe("ConfigLoader with Preset Language Features", () => {
       expect(result.preset).toBe("tsgo");
       expect(result.settings?.indexConcurrency).toBe(10);
       expect(result.symbolFilter?.excludeKinds).toEqual(["Variable"]);
-      // Other default settings should remain
-      expect(result.settings?.autoIndex).toBe(false);
+      // Other defaults should remain
       expect(result.ignorePatterns).toEqual([
         "**/node_modules/**",
         "**/dist/**",
@@ -193,7 +192,6 @@ describe("ConfigLoader with Preset Language Features", () => {
       const config = {
         files: ["**/*.py"],
         settings: {
-          autoIndex: true,
           indexConcurrency: 8,
         },
         ignorePatterns: ["**/venv/**", "**/dist/**"],
@@ -206,7 +204,6 @@ describe("ConfigLoader with Preset Language Features", () => {
       const result = await loader.load({ configFile: ".lsmcp/config.json" });
 
       expect(result.files).toEqual(["**/*.py"]);
-      expect(result.settings?.autoIndex).toBe(true);
       expect(result.settings?.indexConcurrency).toBe(8);
       expect(result.ignorePatterns).toEqual(["**/venv/**", "**/dist/**"]);
     });
@@ -268,18 +265,24 @@ describe("ConfigLoader with Preset Language Features", () => {
     });
   });
 
-  describe("experiments.* configuration enabling features", () => {
-    it("should have default experiments configuration", async () => {
-      const result = loader.loadFromPreset("tsgo");
-
-      expect(result.experiments).toBeDefined();
-      // tsgo preset doesn't define experiments, so it should use defaults (memory: false)
-      // But in practice, the default may vary based on configuration merging
-      expect(result.experiments?.memory).toBeDefined();
-    });
-  });
-
   describe("Configuration validation and error handling", () => {
+    it("should ignore options that no longer exist", async () => {
+      mkdirSync(join(tempDir, ".lsmcp"), { recursive: true });
+      writeFileSync(
+        join(tempDir, ".lsmcp", "config.json"),
+        JSON.stringify({
+          preset: "typescript",
+          settings: { autoIndex: true, enableWatchers: true, memoryLimit: 1 },
+          experiments: { memory: true },
+        }),
+      );
+
+      const result = await loader.load({ configFile: ".lsmcp/config.json" });
+
+      expect(result.settings).toEqual({ indexConcurrency: 5 });
+      expect(result).not.toHaveProperty("experiments");
+    });
+
     it("should validate configuration against schema", async () => {
       const result = loader.loadFromPreset("typescript");
 

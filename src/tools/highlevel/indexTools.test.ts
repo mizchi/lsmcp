@@ -76,6 +76,7 @@ vi.mock("@internal/code-indexer", () => {
     getOrCreateIndex: vi.fn(),
     // Config/helpers exposed from the same package entry
     loadIndexConfig: vi.fn(),
+    isIgnoredFile: () => false,
     getAdapterDefaultPattern: vi.fn(),
 
     // Symbol kind helpers/constants used at module init time

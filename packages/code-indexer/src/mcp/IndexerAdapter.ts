@@ -18,7 +18,9 @@ import type {
 import { errorLog } from "../../../../src/utils/debugLog.ts";
 
 /** What is needed to create an index */
-type IndexerDeps = Partial<Pick<McpContext, "lspClient" | "languageId">>;
+type IndexerDeps = Partial<
+  Pick<McpContext, "lspClient" | "languageId" | "config">
+>;
 
 // Global index instances by root path
 const indexInstances = new Map<string, SymbolIndex>();
@@ -55,6 +57,7 @@ export function getOrCreateIndex(
     ),
     nodeFileSystemApi,
     cache,
+    context.config,
   );
 
   // Store instance

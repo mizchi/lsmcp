@@ -11,7 +11,7 @@ import {
   updateIndexIncremental,
   indexFiles,
 } from "@internal/code-indexer";
-import { loadIndexConfig } from "@internal/code-indexer";
+import { isIgnoredFile, loadIndexConfig } from "@internal/code-indexer";
 import { glob } from "gitaware-glob";
 import { debugLogWithPrefix } from "../../utils/debugLog.ts";
 import { SymbolKind } from "vscode-languageserver-types";
@@ -171,13 +171,12 @@ export const getProjectOverviewTool: McpToolDef<
             "**/*.mts",
           ];
 
+          const config = loadIndexConfig(rootPath, context?.config);
           const files: string[] = [];
           for (const pattern of patterns) {
             for await (const file of glob(pattern, { cwd: rootPath })) {
-              if (typeof file === "string") {
+              if (!isIgnoredFile(file, config)) {
                 files.push(file);
-              } else if (file && typeof file === "object" && "name" in file) {
-                files.push((file as any).name);
               }
             }
           }

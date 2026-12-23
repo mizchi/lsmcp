@@ -5,7 +5,7 @@
 
 import { EventEmitter } from "events";
 import { pathToFileURL } from "url";
-import { resolve } from "path";
+import { relative, resolve } from "path";
 import type { FileSystemApi } from "@internal/types";
 import type {
   IndexedSymbol,
@@ -24,7 +24,11 @@ import {
 } from "../utils/gitUtils.ts";
 import { getContentHash } from "./contentHash.ts";
 import { loadIndexConfig } from "../config/configLoader.ts";
-import { shouldExcludeSymbol, type IndexConfig } from "../config/config.ts";
+import {
+  isIgnoredFile,
+  shouldExcludeSymbol,
+  type IndexConfig,
+} from "../config/config.ts";
 import { debugLogWithPrefix } from "../../../../src/utils/debugLog.ts";
 
 export class SymbolIndex extends EventEmitter {
@@ -45,6 +49,7 @@ export class SymbolIndex extends EventEmitter {
     private symbolProvider: SymbolProvider,
     private fileSystem: Pick<FileSystemApi, "readFile" | "exists">,
     private cache?: SymbolCache,
+    private activeConfig?: Pick<IndexConfig, "ignorePatterns">,
   ) {
     super();
   }
@@ -109,7 +114,7 @@ export class SymbolIndex extends EventEmitter {
    * Initialize index with configuration
    */
   async initialize(): Promise<void> {
-    this.config = loadIndexConfig(this.rootPath);
+    this.config = loadIndexConfig(this.rootPath, this.activeConfig);
     debugLogWithPrefix(
       "SymbolIndex",
       "Loaded config:",
@@ -144,6 +149,9 @@ export class SymbolIndex extends EventEmitter {
 
       // Load symbols for each cached file
       for (const filePath of cachedFiles) {
+        if (this.isIgnored(relative(this.rootPath, filePath))) {
+          continue;
+        }
         const cachedSymbols = await this.cache.get(filePath);
         if (cachedSymbols) {
           const uri = pathToFileURL(filePath).toString();
@@ -462,7 +470,10 @@ export class SymbolIndex extends EventEmitter {
     );
 
     // Combine modified and untracked files
-    const allFiles = [...new Set([...tsModifiedFiles, ...tsUntrackedFiles])];
+    // An ignored file is in the index only if it was asked for: keep it fresh
+    const allFiles = [
+      ...new Set([...tsModifiedFiles, ...tsUntrackedFiles]),
+    ].filter((file) => !this.isIgnored(file) || this.hasFile(file));
     const total = allFiles.length;
     const batchSize = 5;
 
@@ -501,6 +512,10 @@ export class SymbolIndex extends EventEmitter {
   }
 
   // Private methods
+
+  private isIgnored(file: string): boolean {
+    return this.config !== undefined && isIgnoredFile(file, this.config);
+  }
 
   private storeSymbols(
     uri: string,

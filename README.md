@@ -171,7 +171,6 @@ lsmcp includes built-in presets for popular language servers:
   "$schema": "../node_modules/@mizchi/lsmcp/lsmcp.schema.json",
   "preset": "tsgo",
   "settings": {
-    "autoIndex": true,
     "indexConcurrency": 10
   }
 }
@@ -254,10 +253,10 @@ LSMCP includes several performance optimizations:
 Configuration options in `.lsmcp/config.json`:
 ```json
 {
-  "indexConcurrency": 5,
-  "maxFileSize": 10485760,
-  "enableWatchers": true,
-  "memoryLimit": 1024
+  "settings": {
+    "indexConcurrency": 5
+  },
+  "ignorePatterns": ["**/node_modules/**", "**/dist/**", "**/.git/**"]
 }
 ```
 

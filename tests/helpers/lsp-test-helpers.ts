@@ -22,6 +22,7 @@ export interface LSPTestSetup {
 export async function setupLSPForTesting(
   workingDir: string,
   languageId: string = "typescript",
+  initializationOptions?: Record<string, unknown>,
 ): Promise<LSPTestSetup> {
   // Resolve typescript-language-server executable from node_modules/.bin
   const tsLspPath = join(
@@ -74,6 +75,7 @@ export async function setupLSPForTesting(
     process: lspProcess,
     rootPath: workingDir,
     languageId,
+    initializationOptions,
   });
 
   try {
