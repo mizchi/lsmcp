@@ -24,6 +24,27 @@ export interface IndexConfig {
   ignorePatterns?: string[];
 }
 
+/** Files to index when neither the configuration nor a preset names any */
+export const DEFAULT_FILES = [
+  "**/*.ts",
+  "**/*.tsx",
+  "**/*.js",
+  "**/*.jsx",
+  "**/*.mjs",
+  "**/*.mts",
+];
+
+/**
+ * Whether a file, given relative to the root, belongs in the index
+ */
+export function isIndexedFile(file: string, config: IndexConfig): boolean {
+  const path = file.split(sep).join("/");
+  const patterns = config.files?.length ? config.files : DEFAULT_FILES;
+  return (
+    patterns.some((p) => minimatch(path, p)) && !isIgnoredFile(file, config)
+  );
+}
+
 /**
  * Whether `ignorePatterns` keep a file, given relative to the root, out of
  * the index

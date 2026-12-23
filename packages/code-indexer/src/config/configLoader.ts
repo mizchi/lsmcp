@@ -10,17 +10,17 @@ import { errorLog } from "../../../../src/utils/debugLog.ts";
 /**
  * Load index configuration from .lsmcp/config.json
  * Returns IndexConfig with defaults merged. `active` is the configuration the
- * server was started with; its ignorePatterns apply when the file has none.
+ * server was started with; its files and ignorePatterns apply when the file has none.
  */
 export function loadIndexConfig(
   rootPath: string,
-  active?: Pick<IndexConfig, "ignorePatterns">,
+  active?: Pick<IndexConfig, "files" | "ignorePatterns">,
 ): IndexConfig {
   const configPath = join(rootPath, ".lsmcp", "config.json");
 
   // Import default config
   const defaultConfig: IndexConfig = {
-    files: [], // No default files - must be specified by preset or config
+    files: active?.files ?? [], // Must be specified by preset or config
     settings: {
       indexConcurrency: 5,
     },
