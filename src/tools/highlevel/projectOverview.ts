@@ -295,17 +295,15 @@ export const getProjectOverviewTool: McpToolDef<
       output += "\n⚠️ **No symbol index found**\n";
       output +=
         "The project has not been indexed yet. To enable fast symbol search:\n";
-      output += "1. Run `index_symbols` tool to create the initial index\n";
+      output += "1. Run `search_symbols`, which creates the initial index\n";
       output +=
         "2. The index will be automatically updated when files change\n";
-      output +=
-        "\nAlternatively, `search_symbols` will auto-create the index on first use.\n";
     } else if (stats.totalSymbols === 0) {
       output += "\n⚠️ **Index exists but no symbols found**\n";
       output += "This might mean:\n";
       output += "- The file patterns don't match any source files\n";
       output += "- The LSP server doesn't support symbol indexing\n";
-      output += "- Try running `index_symbols` with different file patterns\n";
+      output += "- Try other patterns for `files` in `.lsmcp/config.json`\n";
     }
     output += "\n";
 
@@ -446,10 +444,9 @@ export const getProjectOverviewTool: McpToolDef<
     // Suggestions
     output += "### Next Steps:\n";
     if (stats.totalFiles === 0) {
-      output += "1. Run `index_symbols` to build the symbol index\n";
       output +=
-        "2. Use `search_symbols` to find specific symbols (will auto-index)\n";
-      output += "3. Use `lsp_get_document_symbols` to explore specific files\n";
+        "1. Use `search_symbols` to find specific symbols (will auto-index)\n";
+      output += "2. Use `lsp_get_document_symbols` to explore specific files\n";
     } else {
       output += "1. Use `search_symbols` to find specific symbols\n";
       output += "2. Use `lsp_get_document_symbols` to explore specific files\n";

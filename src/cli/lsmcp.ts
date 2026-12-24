@@ -21,7 +21,8 @@ import type { Preset } from "../config/schema.ts";
 import { showHelp, showListWithConfigLoader, showNoArgsHelp } from "./help.ts";
 import { runLanguageServerWithConfig } from "../lspServerRunner.ts";
 import { splitCommand } from "../utils/binFinder.ts";
-import { getAllAvailableTools } from "../tools/getAllTools.ts";
+import { getAvailableTools } from "../tools/getAllTools.ts";
+import { typescriptTools } from "../tools/index.ts";
 import { parseFilePatterns } from "../utils/filePatternParser.ts";
 
 // Initialize configuration system
@@ -352,11 +353,12 @@ async function listTools(presetName?: string, disableList?: string) {
     : [];
 
   try {
+    let config: ExtendedLSMCPConfig | undefined;
     if (!presetName) {
       // Check for .lsmcp/config.json
       const configPath = join(process.cwd(), ".lsmcp", "config.json");
       if (existsSync(configPath)) {
-        await lspConfigLoader.load({ configFile: configPath });
+        config = await lspConfigLoader.load({ configFile: configPath });
         console.log(`Loading tools from: ${configPath}\n`);
       } else {
         // No preset and no config - show all tools
@@ -366,11 +368,11 @@ async function listTools(presetName?: string, disableList?: string) {
         );
       }
     } else {
-      await lspConfigLoader.load({ preset: presetName });
+      config = await lspConfigLoader.load({ preset: presetName });
       console.log(`Preset: ${presetName}\n`);
     }
 
-    const allTools = getAllAvailableTools();
+    const allTools = getAvailableTools(config);
     const filteredTools = allTools.filter(
       (tool) => !disabledTools.includes(tool.name),
     );
@@ -384,6 +386,7 @@ async function listTools(presetName?: string, disableList?: string) {
       "Project Overview",
       "Memory System",
       "Symbol Search & Indexing",
+      "External Libraries (TypeScript)",
       "File System",
       "Code Editing",
       // LSP tools second
@@ -401,6 +404,10 @@ async function listTools(presetName?: string, disableList?: string) {
       categories[cat] = [];
     }
 
+    const externalLibraryTools = new Set(
+      Object.values(typescriptTools).map((tool) => tool.name),
+    );
+
     // Categorize tools - high-level tools first, then LSP tools
     for (const tool of filteredTools) {
       const name = tool.name;
@@ -408,19 +415,17 @@ async function listTools(presetName?: string, disableList?: string) {
       // High-level tools
       if (name.includes("project_overview")) {
         categories["Project Overview"].push(tool);
-      } else if (name.includes("memory") || name === "index_onboarding") {
+      } else if (name.includes("memor") || name === "index_onboarding") {
         categories["Memory System"].push(tool);
       } else if (
         name === "search_symbols" ||
-        name.includes("index_symbols") ||
-        name.includes("clear_index") ||
-        name.includes("search_symbol") ||
-        name.includes("get_symbols_overview") ||
-        name.includes("find_file") ||
-        name === "index_files" ||
-        name === "query_symbols"
+        name === "get_symbol_details" ||
+        name === "get_symbols_overview" ||
+        name === "get_symbol_search_guidance"
       ) {
         categories["Symbol Search & Indexing"].push(tool);
+      } else if (externalLibraryTools.has(name)) {
+        categories["External Libraries (TypeScript)"].push(tool);
       } else if (name === "list_dir") {
         categories["File System"].push(tool);
       } else if (

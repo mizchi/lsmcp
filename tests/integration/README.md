@@ -24,15 +24,9 @@ Some integration tests may be flaky due to:
 
 To address these issues:
 
-- Vitest is configured to **retry failed tests up to 2 times**
+- Vitest is configured to **retry failed tests up to 2 times**, 3 in CI
 - Tests use appropriate delays and polling mechanisms
 - Temporary directories are used to isolate tests
-
-### Specific Flaky Tests
-
-- `lsp-diagnostics-stale-content.test.ts`: May fail on first run due to LSP
-  server initialization timing
-- `issue-8-file-system.test.ts`: File system operations may have race conditions
 
 ## Running Tests
 
@@ -41,10 +35,7 @@ To address these issues:
 pnpm test:integration
 
 # Run a specific test file
-pnpm test:integration tests/integration/lsp-diagnostics-stale-content.test.ts
-
-# Run tests with verbose output
-DEBUG=1 pnpm test:integration
+pnpm test:integration mcpClient
 ```
 
 ## Writing New Tests

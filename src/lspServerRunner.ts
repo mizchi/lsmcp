@@ -4,12 +4,9 @@
 
 import packageJson from "../package.json" with { type: "json" };
 import { debugLog, errorLog } from "./utils/debugLog.ts";
-import type { McpToolDef, McpContext } from "@internal/types";
+import type { McpContext } from "@internal/types";
 import { ErrorContext, formatError } from "./utils/errorHandler.ts";
-import { createLSPTools } from "./tools/lsp/createLspTools.ts";
-import { highLevelTools, onboardingToolsList } from "./tools/toolLists.ts";
-import { getSerenityToolsList } from "./tools/index.ts";
-import { createGetSymbolDetailsTool } from "./tools/highlevel/indexTools.ts";
+import { getServerTools } from "./tools/getAllTools.ts";
 import { adapterCandidates, spawnFirstWorking } from "./utils/binFinder.ts";
 import { type ExtendedLSMCPConfig } from "./config/loader.ts";
 import { promptHandlers } from "./mcp/prompts/promptHandlers.ts";
@@ -77,27 +74,7 @@ export async function runLanguageServerWithConfig(config: ExtendedLSMCPConfig) {
     // Set context in server
     server.setContext(mcpContext);
 
-    // Create LSP tools, without those that the config lists as unsupported
-    const unsupported = new Set(config.unsupported);
-    const lspTools = createLSPTools(lspClient).filter(
-      (tool) => !unsupported.has(tool.name),
-    );
-
-    const serenityTools = getSerenityToolsList(config);
-
-    // Create get_symbol_details tool with LSP client
-    const symbolDetailsTool = createGetSymbolDetailsTool(lspClient);
-
-    const allTools: McpToolDef<any>[] = [
-      ...lspTools,
-      ...highLevelTools, // Analysis tools are always available
-      symbolDetailsTool, // High-level tool for comprehensive symbol details
-      ...serenityTools, // Serenity tools for symbol editing and memory (config-based)
-      ...onboardingToolsList, // Onboarding tools for symbol indexing
-    ];
-
-    // Register tools with the server
-    server.registerTools(allTools);
+    server.registerTools(getServerTools(lspClient, config));
 
     // Register prompts with the server
     server.registerPrompts(promptHandlers);

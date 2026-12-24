@@ -1,18 +1,42 @@
 import type { LSPClient } from "@internal/lsp-client";
 import type { McpToolDef } from "@internal/types";
-import { createLSPTools } from "./lsp/createLspTools.ts";
+import { indexOnboardingTools } from "../features/memory/onboarding/onboardingTools.ts";
 import {
-  highLevelTools,
-  serenityToolsList,
-  onboardingToolsList,
-} from "./toolLists.ts";
+  createGetSymbolDetailsTool,
+  indexTools,
+} from "./highlevel/indexTools.ts";
+import { getSerenityToolsList, type ToolsConfig } from "./index.ts";
+import { createLSPTools } from "./lsp/createLspTools.ts";
 
-/** Every tool, to be listed but not run: there is no language server */
-export function getAllAvailableTools(): McpToolDef<any>[] {
+interface ServerToolsConfig extends ToolsConfig {
+  /** Names of LSP tools to leave out */
+  unsupported?: string[];
+}
+
+/** The tools that the server has with this configuration */
+export function getServerTools(
+  lspClient: LSPClient,
+  config: ServerToolsConfig,
+): McpToolDef<any>[] {
   return [
-    ...highLevelTools,
-    ...createLSPTools({} as LSPClient),
-    ...serenityToolsList,
-    ...onboardingToolsList,
+    ...createLSPTools(lspClient).filter(
+      (tool) => !config.unsupported?.includes(tool.name),
+    ),
+    ...indexTools,
+    createGetSymbolDetailsTool(lspClient),
+    ...getSerenityToolsList(config),
+    ...indexOnboardingTools,
   ];
+}
+
+/**
+ * The tools to be listed but not run, as there is no language server. Without
+ * a configuration, every tool.
+ */
+export function getAvailableTools(
+  config: ServerToolsConfig = {
+    languageFeatures: { typescript: { enabled: true } },
+  },
+): McpToolDef<any>[] {
+  return getServerTools({} as LSPClient, config);
 }

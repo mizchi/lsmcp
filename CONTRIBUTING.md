@@ -52,55 +52,54 @@ pnpm check:fix     # Format and apply lint fixes
 ```
 lsmcp/
 ├── src/
-│   ├── adapters/      # Language-specific LSP adapters
-│   ├── cli/           # CLI implementation
-│   ├── constants/     # Constants and defaults
-│   ├── core/          # Core functionality
-│   ├── indexer/       # Symbol indexing system
-│   ├── lsp/           # LSP client and tools
-│   ├── mcp/           # MCP server implementation
-│   ├── prompts/       # AI prompts and guidance
-│   ├── ts/            # TypeScript-specific utilities
-│   └── types/         # TypeScript type definitions
+│   ├── cli/            # The commands of the CLI
+│   ├── config/         # Configuration schema and loader
+│   ├── domain/         # Error messages
+│   ├── features/       # Onboarding guidance, TypeScript import analysis
+│   ├── infrastructure/ # File system access
+│   ├── mcp/            # MCP prompts
+│   ├── presets/        # Language server presets
+│   ├── tools/          # MCP tools
+│   └── utils/
+├── packages/
+│   ├── code-indexer/   # Symbol index and its cache
+│   ├── lsp-client/     # LSP client
+│   └── types/          # Shared types
 ├── tests/
-│   ├── adapters/      # Adapter-specific tests
-│   └── integration/   # Integration tests
-├── examples/          # Example projects for each language
-└── .lsmcp/           # Project configuration and memories
+│   ├── fixtures/       # Test projects for each language
+│   ├── integration/    # Tests of the built MCP server
+│   └── languages/      # Tests with each language server
+├── examples/           # Example projects for each language
+└── .lsmcp/             # Project configuration and memories
 ```
+
+The names and arguments of the tools are in [`docs/TOOL_REFERENCE.md`](docs/TOOL_REFERENCE.md). A unit test fails when it differs from the code.
 
 ## Language Adapter Development
 
-### Adding a New Language Adapter
+### Adding a New Preset
 
-1. Create a new adapter file in `src/adapters/`:
+1. Create the preset in `src/presets/`:
 
 ```typescript
-// src/adapters/myLanguage.ts
-import type { LspClientConfig } from "../types/lsp.ts";
+// src/presets/myLanguage.ts
+import type { Preset } from "../config/schema.ts";
 
-export const myLanguageAdapter: LspClientConfig = {
-  id: "my-language",
+export const myLanguageAdapter: Preset = {
+  presetId: "my-language",
   name: "My Language",
-  fileExtensions: [".ml", ".mli"],
-  defaultBin: "my-language-server",
-  defaultArgs: ["--stdio"],
+  bin: "my-language-server",
+  args: ["--stdio"],
+  files: ["**/*.ml", "**/*.mli"],
   initializationOptions: {
-    // Language-specific initialization options
-  },
-  serverCharacteristics: {
-    // Optional server-specific behavior
-  },
-  doctor: async () => {
-    // Health check implementation
-    return { success: true, message: "My Language LSP is ready" };
+    // Options of this language server
   },
 };
 ```
 
-2. Register the adapter in `src/adapters/registry.ts`
-3. Add tests in `tests/languages/language-tests/`
-4. Create an example project in `examples/my-language/`
+2. Register it in `src/config/presets.ts`
+3. Add a test in `tests/languages/language-tests/` and its project in `tests/fixtures/`
+4. Add an example project in `examples/`
 
 ### Language-Specific Setup Instructions
 
@@ -145,7 +144,7 @@ rustup component add rust-analyzer
 
 ```bash
 # Initialize test project
-cd tests/languages/fixtures/rust
+cd tests/fixtures/rust
 cargo check
 
 # Run tests
@@ -176,7 +175,7 @@ uv tool install python-lsp-server[all]
 
 ```bash
 # Initialize test project (if using uv)
-cd tests/languages/fixtures/python
+cd tests/fixtures/python
 uv sync
 
 # Run tests
@@ -224,7 +223,7 @@ go install golang.org/x/tools/gopls@latest
 **Testing:**
 
 ```bash
-pnpm exec vp test run tests/languages/language-tests/go.test.ts
+pnpm exec vp test run --project lsp-client gopls
 ```
 
 #### MoonBit
@@ -247,32 +246,13 @@ export PATH="$HOME/.moon/bin:$PATH"
 pnpm exec vp test run tests/languages/language-tests/moonbit.test.ts
 ```
 
-### CI Environment Variables
-
-When running tests in CI, set the following environment variables:
-
-```bash
-TEST_TYPESCRIPT=true  # Enable TypeScript tests
-TEST_TSGO=true       # Enable tsgo tests
-TEST_RUST=true       # Enable Rust tests
-TEST_PYTHON=true     # Enable Python tests
-TEST_FSHARP=true     # Enable F# tests
-TEST_GO=true         # Enable Go tests
-TEST_MOONBIT=true    # Enable MoonBit tests
-```
-
 ## Testing
 
 ### Test Structure
 
-```
-tests/
-├── adapters/
-│   ├── fixtures/      # Test projects for each language
-│   └── language-tests/ # Language-specific adapter tests
-├── integration/       # MCP server integration tests
-└── unit/             # Unit tests (in src/)
-```
+- Unit tests are next to the code, in `src/` and `packages/`, and in `tests/unit/` and `tests/indexer/`
+- `tests/integration/` has tests of the MCP server. They run the build in `dist/`
+- `tests/languages/` has tests that need the language server of each language
 
 ### Running Tests
 

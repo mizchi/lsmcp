@@ -1,19 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import type { LSPClient } from "@internal/lsp-client";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { getAllAvailableTools } from "../../tools/getAllTools.ts";
-import { createGetSymbolDetailsTool } from "../../tools/highlevel/indexTools.ts";
+import { getAvailableTools } from "../../tools/getAllTools.ts";
 import { McpServerManager } from "../../utils/mcpServerHelpers.ts";
 import { promptHandlers } from "./promptHandlers.ts";
 
 describe("MCP prompts", () => {
   it("only refer to tools that exist", async () => {
-    const tools = [
-      ...getAllAvailableTools(),
-      // Registered separately by the server runner
-      createGetSymbolDetailsTool({} as LSPClient),
-    ].map((tool) => tool.name);
+    const tools = getAvailableTools().map((tool) => tool.name);
     for (const prompt of promptHandlers) {
       const mentioned = [
         ...prompt.render({}).matchAll(/`([a-z]+(?:_[a-z]+)+)`/g),
