@@ -1,6 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { execFile } from "node:child_process";
-import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -97,6 +104,31 @@ describe("lsmcp index", () => {
     expect(await lsmcp("index")).toContain("No files found");
     await configure("src/**/*.ts");
     expect(await lsmcp("index")).toContain("No existing cache found");
+  });
+
+  it("should fail when the cache cannot be opened", async () => {
+    await mkdir(join(root, ".lsmcp/cache/symbols.db"), { recursive: true });
+    await expect(lsmcp("index")).rejects.toMatchObject({
+      code: 1,
+      stderr: expect.stringContaining("unable to open database file"),
+    });
+    await configure("none/*.ts");
+    await expect(lsmcp("index")).rejects.toMatchObject({
+      code: 1,
+      stderr: expect.stringContaining("Failed to clear the symbol cache"),
+    });
+  });
+
+  it("should change nothing for an unknown preset", async () => {
+    const error = {
+      code: 1,
+      stderr: expect.stringContaining("Unknown preset: nope"),
+    };
+    await writeFile(join(root, ".lsmcp/config.json"), '{"preset":"nope"}');
+    await expect(lsmcp("index")).rejects.toMatchObject(error);
+    await rm(join(root, ".lsmcp"), { recursive: true });
+    await expect(lsmcp("init", "-p", "nope")).rejects.toMatchObject(error);
+    expect((await readdir(root)).sort()).toEqual(["src", "tsconfig.json"]);
   });
 
   it("should index a changed file when the cache cannot be written", async () => {

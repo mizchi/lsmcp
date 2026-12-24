@@ -1,5 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
-import { mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  truncateSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -38,6 +47,35 @@ describe("SQLiteCache", () => {
       ...rest,
     };
   }
+
+  it("should replace a damaged database", async () => {
+    const path = join(root, ".lsmcp/cache/symbols.db");
+    const cache = new SQLiteCache(root);
+    for (let i = 0; i < 200; i++) {
+      writeFileSync(join(root, `${i}.ts`), "");
+      await cache.set(join(root, `${i}.ts`), [symbol("x".repeat(100), i)]);
+    }
+
+    for (const damage of [
+      () => truncateSync(path, 9000),
+      () => writeFileSync(path, "not a database".repeat(100)),
+    ]) {
+      damage();
+      const damaged = readFileSync(path);
+      const replaced = new SQLiteCache(root);
+      expect(readFileSync(`${path}.damaged`)).toEqual(damaged);
+      expect(await replaced.getAllFiles()).toEqual([]);
+      await replaced.set(file, [symbol("a", 1)]);
+      expect(await new SQLiteCache(root).getAllFiles()).toEqual([file]);
+    }
+  });
+
+  it("should keep what it cannot open for another reason", () => {
+    const path = join(root, ".lsmcp/cache/symbols.db");
+    mkdirSync(path, { recursive: true });
+    expect(() => new SQLiteCache(root)).toThrow("unable to open");
+    expect(existsSync(path)).toBe(true);
+  });
 
   it("should return the symbols as they were stored", async () => {
     const symbols = [

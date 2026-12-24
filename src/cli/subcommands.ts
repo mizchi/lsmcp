@@ -118,6 +118,11 @@ export async function initCommand(
     }
   }
 
+  if (preset && !adapterRegistry.get(preset)) {
+    errorLog(`❌ Unknown preset: ${preset}`);
+    process.exit(1);
+  }
+
   // 1. Create .lsmcp directory
   const lsmcpDir = join(projectRoot, ".lsmcp");
   if (!existsSync(lsmcpDir)) {
@@ -143,12 +148,6 @@ export async function initCommand(
 
   // If preset is provided, create minimal config with preset field
   if (preset) {
-    const adapter = adapterRegistry.get(preset);
-    if (!adapter) {
-      errorLog(`❌ Unknown preset: ${preset}`);
-      process.exit(1);
-    }
-
     // Create minimal config with just preset
     configContent = {
       preset: preset,
@@ -239,6 +238,11 @@ export async function indexCommand(
     process.exit(1);
   }
 
+  if (config.preset && !adapterRegistry.get(config.preset)) {
+    errorLog(`❌ Unknown preset: ${config.preset}`);
+    process.exit(1);
+  }
+
   if (!config.files || config.files.length === 0) {
     errorLog("❌ No files patterns found in config.json");
     process.exit(1);
@@ -258,7 +262,8 @@ export async function indexCommand(
     try {
       new SQLiteCache(projectRoot).clear();
     } catch (error) {
-      errorLog(`Failed to clear the symbol cache: ${error}`);
+      errorLog(`❌ Failed to clear the symbol cache: ${error}`);
+      process.exit(1);
     }
     return;
   }
@@ -272,10 +277,6 @@ export async function indexCommand(
 
   if (config.bin || config.binFindStrategy || config.preset) {
     try {
-      if (config.preset && !adapterRegistry.get(config.preset)) {
-        throw new Error(`Unknown preset: ${config.preset}`);
-      }
-
       console.log(
         `Starting ${config.name || config.id || config.bin} for indexing...`,
       );
@@ -318,6 +319,7 @@ export async function indexCommand(
       await index.initialize();
     } catch (error) {
       errorLog(formatError(error, { language: config.preset || config.id }));
+      await lspClient?.stop().catch(() => {});
 
       if (isFromInit) {
         console.log("\n⚠️  Symbol indexing skipped (LSP not available).");
@@ -470,5 +472,9 @@ export async function indexCommand(
         `Failed to stop LSP server: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
+  }
+
+  if (!result.success) {
+    process.exit(1);
   }
 }
