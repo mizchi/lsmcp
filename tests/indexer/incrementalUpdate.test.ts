@@ -5,8 +5,9 @@
 import { describe, it, expect, beforeEach, vi } from "vite-plus/test";
 import { SymbolIndex } from "@internal/code-indexer";
 import { SymbolKind } from "vscode-languageserver-types";
+import * as fileScan from "../../packages/code-indexer/src/utils/fileScan.ts";
 import * as gitUtils from "../../packages/code-indexer/src/utils/gitUtils.ts";
-import { ok } from "neverthrow";
+import { err, ok } from "neverthrow";
 import { resolve } from "node:path";
 
 // Mock git utilities
@@ -14,6 +15,11 @@ vi.mock("../../packages/code-indexer/src/utils/gitUtils.ts", () => ({
   getGitHashAsync: vi.fn(),
   getModifiedFilesAsync: vi.fn(),
   getUntrackedFilesAsync: vi.fn(),
+}));
+
+vi.mock("../../packages/code-indexer/src/utils/fileScan.ts", () => ({
+  findIndexedFiles: vi.fn().mockResolvedValue([]),
+  getFileStamp: vi.fn().mockResolvedValue("1:1"),
 }));
 
 describe("Incremental Index Updates", () => {
@@ -162,6 +168,62 @@ describe("Incremental Index Updates", () => {
       mockSymbolProvider.getDocumentSymbols.mockResolvedValue([]);
       await symbolIndex.updateIncremental();
       expect(symbolIndex.querySymbols({ name: "Kept" })).toHaveLength(0);
+    });
+
+    describe("with an indexed file", () => {
+      const range = {
+        start: { line: 0, character: 0 },
+        end: { line: 5, character: 0 },
+      };
+      const symbol = (name: string) => [
+        { name, kind: SymbolKind.Class, range, selectionRange: range },
+      ];
+      const names = () => symbolIndex.querySymbols({}).map((s) => s.name);
+      const gitLists = (files: string[]) =>
+        vi.mocked(gitUtils.getModifiedFilesAsync).mockResolvedValue(ok(files));
+
+      beforeEach(async () => {
+        vi.mocked(gitUtils.getGitHashAsync).mockResolvedValue(ok("abc123"));
+        mockSymbolProvider.getDocumentSymbols.mockResolvedValue(symbol("Old"));
+        await symbolIndex.indexFiles(["a.ts"]);
+      });
+
+      it("should retry a file until the provider answers", async () => {
+        mockFileSystem.readFile.mockResolvedValue("changed");
+        mockSymbolProvider.getDocumentSymbols.mockResolvedValue(null);
+        gitLists(["a.ts"]);
+        await symbolIndex.updateIncremental();
+
+        // Committed: git lists the file no more
+        gitLists([]);
+        await symbolIndex.updateIncremental();
+        await symbolIndex.updateIncremental();
+
+        mockSymbolProvider.getDocumentSymbols.mockResolvedValue(symbol("New"));
+        await symbolIndex.updateIncremental();
+        expect(names()).toEqual(["New"]);
+      });
+
+      it("should notice an undone change after git failed", async () => {
+        mockFileSystem.readFile.mockResolvedValue("changed");
+        mockSymbolProvider.getDocumentSymbols.mockResolvedValue(symbol("New"));
+        gitLists(["a.ts"]);
+        await symbolIndex.updateIncremental();
+        expect(names()).toEqual(["New"]);
+
+        // The scan finds nothing: the file was not written to since
+        vi.mocked(fileScan.findIndexedFiles).mockResolvedValue(["a.ts"]);
+        vi.mocked(gitUtils.getModifiedFilesAsync).mockResolvedValue(
+          err({ type: "TIMEOUT", message: "timed out", timeout: 1 }),
+        );
+        await symbolIndex.updateIncremental();
+
+        mockFileSystem.readFile.mockResolvedValue("test content");
+        mockSymbolProvider.getDocumentSymbols.mockResolvedValue(symbol("Old"));
+        gitLists([]);
+        await symbolIndex.updateIncremental();
+        expect(names()).toEqual(["Old"]);
+      });
     });
 
     it("should handle deleted files", async () => {
