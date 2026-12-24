@@ -33,6 +33,16 @@ function isBelow(root: string, path: string): boolean {
   );
 }
 
+/** Whether `path` is below one of `rootPaths`, following symlinks on both sides */
+export async function isInsideRoot(
+  path: string,
+  ...rootPaths: string[]
+): Promise<boolean> {
+  const roots = await Promise.all(rootPaths.map(resolveLinks));
+  const resolved = await resolveLinks(path);
+  return roots.some((root) => isBelow(root, resolved));
+}
+
 /**
  * The first file `edit` changes that is below none of `rootPaths`, following
  * symlinks on both sides; undefined when there is none. Anything but a file
@@ -43,7 +53,6 @@ export async function findEditOutsideRoot(
   edit: WorkspaceEdit,
   ...rootPaths: string[]
 ): Promise<string | undefined> {
-  const roots = await Promise.all(rootPaths.map(resolveLinks));
   const uris = Object.keys(edit.changes ?? {});
   for (const change of edit.documentChanges ?? []) {
     if ("textDocument" in change) {
@@ -51,11 +60,10 @@ export async function findEditOutsideRoot(
     }
   }
   for (const uri of uris) {
-    if (!uri.startsWith("file://")) {
-      return uri;
-    }
-    const path = await resolveLinks(toFilePath(uri));
-    if (!roots.some((root) => isBelow(root, path))) {
+    if (
+      !uri.startsWith("file://") ||
+      !(await isInsideRoot(toFilePath(uri), ...rootPaths))
+    ) {
       return uri;
     }
   }

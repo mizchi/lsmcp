@@ -5,7 +5,7 @@ import fs from "fs/promises";
 import { pathToFileURL } from "url";
 import { FormattingOptions, TextEdit } from "@internal/types";
 import type { McpToolDef } from "@internal/types";
-import { applyTextEdits } from "@internal/lsp-client";
+import { applyTextEdits, isInsideRoot } from "@internal/lsp-client";
 
 const schemaShape = {
   root: z.string().describe("Root directory for resolving relative paths"),
@@ -101,6 +101,13 @@ async function handleFormatDocument(
   const absolutePath = path.isAbsolute(relativePath)
     ? relativePath
     : path.join(root, relativePath);
+
+  if (
+    applyChanges &&
+    !(await isInsideRoot(absolutePath, root, client.rootPath))
+  ) {
+    throw new Error(`Outside the project root: ${relativePath}`);
+  }
 
   // Check if file exists
   await fs.access(absolutePath);

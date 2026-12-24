@@ -7,10 +7,18 @@ import {
   expect,
   it,
 } from "vite-plus/test";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createDeleteSymbolTool } from "../../src/tools/lsp/deleteSymbol.ts";
+import { createFormatDocumentTool } from "../../src/tools/lsp/formatting.ts";
 import { createRenameSymbolTool } from "../../src/tools/lsp/rename.ts";
 import {
   setupLSPForTesting,
@@ -29,6 +37,7 @@ describe("edits outside the project root", () => {
   beforeAll(async () => {
     dir = await mkdtemp(join(tmpdir(), "lsmcp-outside-"));
     await mkdir(join(dir, "project"));
+    await symlink("../other.ts", join(dir, "project/link.ts"));
     await writeFile(
       join(dir, "project/tsconfig.json"),
       JSON.stringify({ files: ["main.ts", "../other.ts"] }),
@@ -79,5 +88,27 @@ describe("edits outside the project root", () => {
         newName: "renamed",
       }),
     ).rejects.toThrow(/Outside the project root: .*other\.ts/);
+  });
+
+  it("should not be made by lsp_format_document", async () => {
+    const format = createFormatDocumentTool(setup.lspClient);
+    for (const relativePath of [
+      "../other.ts",
+      join(dir, "other.ts"),
+      "link.ts",
+    ]) {
+      await expect(
+        format.execute({
+          root: join(dir, "project"),
+          relativePath,
+          tabSize: 2,
+          insertSpaces: true,
+          trimTrailingWhitespace: true,
+          insertFinalNewline: true,
+          trimFinalNewlines: true,
+          applyChanges: true,
+        }),
+      ).rejects.toThrow(`Outside the project root: ${relativePath}`);
+    }
   });
 });

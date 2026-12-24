@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vite-plus/test";
 import { replaceRangeTool } from "./rangeEditTools.ts";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, realpath, writeFile } from "node:fs/promises";
 import * as codeIndexer from "@internal/code-indexer";
 
 vi.mock("node:fs/promises");
@@ -9,6 +9,7 @@ vi.mock("@internal/code-indexer");
 describe("replaceRangeTool", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(realpath).mockImplementation(async (path) => String(path));
   });
 
   it("should replace a single-line range", async () => {
