@@ -129,19 +129,35 @@ describe("lsmcp index", () => {
     expect(totals(second)).toEqual(first);
   });
 
-  it("should apply a new symbolFilter with --full", async () => {
-    await lsmcp("index");
+  it("should apply a new symbolFilter to unchanged files", async () => {
     await writeFile(
-      join(root, ".lsmcp/config.json"),
-      JSON.stringify({
-        preset: "typescript",
-        files: ["src/**/*.ts"],
-        symbolFilter: { excludePatterns: ["alpha"] },
-      }),
+      join(root, "src/kept.ts"),
+      "export const one = 1;\nexport class A { run() {} }\n",
     );
-    const output = await lsmcp("index", "--full");
-    expect(output).toContain("Total files: 3");
-    expect(output).toContain("Total symbols: 2");
+    const filter = async (symbolFilter?: object, ...args: string[]) => {
+      await writeFile(
+        join(root, ".lsmcp/config.json"),
+        JSON.stringify({
+          preset: "typescript",
+          files: ["src/**/*.ts"],
+          symbolFilter,
+        }),
+      );
+      return lsmcp("index", ...args);
+    };
+    // A, run, beta, gamma
+    expect(await filter()).toContain("Total symbols: 4");
+
+    const less = await filter({ excludePatterns: ["beta"] });
+    expect(less).toContain("Index is up to date");
+    expect(less).toContain("Total symbols: 3");
+    expect(await filter({ excludeKinds: [] })).toContain("Total symbols: 5");
+    expect(await filter({ includeOnlyTopLevel: true })).toContain(
+      "Total symbols: 3",
+    );
+    expect(await filter({ excludePatterns: ["beta"] }, "--full")).toContain(
+      "Total symbols: 3",
+    );
   });
 
   it("should report a file that cannot be read", async () => {
