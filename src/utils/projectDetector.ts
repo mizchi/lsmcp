@@ -5,6 +5,7 @@
 import { existsSync, readdirSync } from "fs";
 import { readFile } from "fs/promises";
 import { join } from "path";
+import { DEFAULT_SYMBOL_FILTER } from "../config/schema.ts";
 import { debugLog } from "./debugLog.ts";
 import { LSMCPError, ErrorCode } from "../domain/errors/index.ts";
 
@@ -146,43 +147,16 @@ export async function detectProjectType(
  * Generate boilerplate config for manual setup
  */
 export function generateManualConfigBoilerplate(): string {
-  return `{
-  "files": [
-    "**/*.ts",
-    "**/*.tsx",
-    "**/*.js",
-    "**/*.jsx"
-  ],
-  "settings": {
-    "indexConcurrency": 5
-  },
-  "symbolFilter": {
-    "excludeKinds": [
-      "Variable",
-      "Constant",
-      "String",
-      "Number",
-      "Boolean",
-      "Array",
-      "Object",
-      "Key",
-      "Null"
-    ],
-    "excludePatterns": [
-      "callback",
-      "temp",
-      "tmp",
-      "_",
-      "^[a-z]$"
-    ],
-    "includeOnlyTopLevel": false
-  },
-  "ignorePatterns": [
-    "**/node_modules/**",
-    "**/dist/**",
-    "**/.git/**"
-  ],
-  "bin": "your-language-server",
-  "args": ["--stdio"]
-}`;
+  return JSON.stringify(
+    {
+      files: ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx"],
+      settings: { indexConcurrency: 5 },
+      symbolFilter: DEFAULT_SYMBOL_FILTER,
+      ignorePatterns: ["**/node_modules/**", "**/dist/**", "**/.git/**"],
+      bin: "your-language-server",
+      args: ["--stdio"],
+    },
+    null,
+    2,
+  );
 }

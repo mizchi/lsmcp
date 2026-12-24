@@ -29,7 +29,7 @@
       "Key",
       "Null"
     ],
-    "excludePatterns": ["callback", "temp", "tmp", "_", "^[a-z]$"],
+    "excludePatterns": [" callback$", "^(_|temp|tmp|[a-z])$"],
     "includeOnlyTopLevel": false
   }
 }

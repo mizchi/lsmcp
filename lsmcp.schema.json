@@ -66,12 +66,12 @@
           "markdownDescription": "Symbol kinds to exclude from indexing"
         },
         "excludePatterns": {
-          "description": "Regex patterns for symbols to exclude",
+          "description": "Regular expressions for the names of symbols to exclude. They match anywhere in a name unless they use ^ and $",
           "type": "array",
           "items": {
             "type": "string"
           },
-          "markdownDescription": "Regex patterns for symbols to exclude"
+          "markdownDescription": "Regular expressions for the names of symbols to exclude. They match anywhere in a name unless they use ^ and $"
         },
         "includeOnlyTopLevel": {
           "description": "Whether to include only top-level symbols",

@@ -5,7 +5,11 @@
 import { existsSync, readFileSync } from "fs";
 import { join } from "path";
 import type { IndexConfig } from "./config.ts";
-import { configSchema, describeIssues } from "../../../../src/config/schema.ts";
+import {
+  configSchema,
+  DEFAULT_SYMBOL_FILTER,
+  describeIssues,
+} from "../../../../src/config/schema.ts";
 import { errorLog } from "../../../../src/utils/debugLog.ts";
 
 /**
@@ -26,21 +30,7 @@ export function loadIndexConfig(
     settings: {
       indexConcurrency: 5,
     },
-    symbolFilter: {
-      excludeKinds: [
-        "Variable",
-        "Constant",
-        "String",
-        "Number",
-        "Boolean",
-        "Array",
-        "Object",
-        "Key",
-        "Null",
-      ],
-      excludePatterns: ["callback", "temp", "tmp", "_", "^[a-z]$"],
-      includeOnlyTopLevel: false,
-    },
+    symbolFilter: DEFAULT_SYMBOL_FILTER,
     ignorePatterns: active?.ignorePatterns ?? [
       "**/node_modules/**",
       "**/dist/**",
