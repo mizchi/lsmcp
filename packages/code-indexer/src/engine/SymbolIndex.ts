@@ -116,8 +116,9 @@ export class SymbolIndex extends EventEmitter {
         return true;
       }
 
-      // Convert symbols
-      const symbols = this.convertSymbols(rawSymbols, uri);
+      const symbols = rawSymbols.map((symbol) =>
+        this.convertSymbol(symbol, uri),
+      );
 
       // Store in index with content hash
       this.storeSymbols(uri, symbols, contentHash);
@@ -128,7 +129,7 @@ export class SymbolIndex extends EventEmitter {
       this.stats.lastUpdated = new Date();
       this.updateStats();
 
-      // Update cache
+      // All symbols are cached, so that another symbolFilter can apply to them
       if (this.cache) {
         await this.cache.set(absolutePath, symbols);
       }
@@ -440,7 +441,10 @@ export class SymbolIndex extends EventEmitter {
     symbols: IndexedSymbol[],
     contentHash?: string,
   ): void {
-    this.fileIndex.set(uri, { contentHash, symbols });
+    this.fileIndex.set(uri, {
+      contentHash,
+      symbols: this.filterSymbolsByConfig(symbols),
+    });
   }
 
   /** The file at a path or, if it is not indexed, those with it in their path */
@@ -486,48 +490,18 @@ export class SymbolIndex extends EventEmitter {
     return results;
   }
 
-  private convertSymbols(rawSymbols: any[], uri: string): IndexedSymbol[] {
-    const symbols = rawSymbols.map((symbol) => this.convertSymbol(symbol, uri));
-
-    // Apply symbol filtering if configured
-    if (this.config?.symbolFilter) {
-      return this.filterSymbolsByConfig(symbols);
-    }
-
-    return symbols;
-  }
-
   private filterSymbolsByConfig(symbols: IndexedSymbol[]): IndexedSymbol[] {
     const filter = this.config?.symbolFilter;
     if (!filter) return symbols;
 
-    const filtered: IndexedSymbol[] = [];
-
-    for (const symbol of symbols) {
-      // Check if symbol should be excluded
-      if (shouldExcludeSymbol(symbol, filter)) {
-        continue;
-      }
-
-      // If symbol has children, filter them recursively
-      let filteredSymbol = symbol;
-      if (symbol.children) {
-        const filteredChildren = this.filterSymbolsByConfig(symbol.children);
-        if (filteredChildren.length > 0 || !filter.includeOnlyTopLevel) {
-          filteredSymbol = {
-            ...symbol,
-            children: filteredChildren,
-          };
-        } else {
-          // Skip parent if all children were filtered out
-          continue;
-        }
-      }
-
-      filtered.push(filteredSymbol);
-    }
-
-    return filtered;
+    return symbols
+      .filter((symbol) => !shouldExcludeSymbol(symbol, filter))
+      .map((symbol) => ({
+        ...symbol,
+        children: filter.includeOnlyTopLevel
+          ? undefined
+          : symbol.children && this.filterSymbolsByConfig(symbol.children),
+      }));
   }
 
   private convertSymbol(
