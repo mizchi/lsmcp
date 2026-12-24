@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { McpToolDef } from "@internal/types";
 import {
+  findIndexedFiles,
   getOrCreateIndex,
   indexFiles,
   querySymbols as queryIndexSymbols,
@@ -9,7 +10,6 @@ import {
 import { resolve } from "node:path";
 import { SymbolKind } from "vscode-languageserver-types";
 import { existsSync, statSync } from "node:fs";
-import { glob } from "gitaware-glob";
 import { errorLog } from "../../utils/debugLog.ts";
 
 // Export for testing
@@ -45,22 +45,9 @@ export async function getFilesRecursively(
     "mli",
   ];
 
-  // Use gitaware-glob for file discovery
   const pattern = `**/*.{${extensions.join(",")}}`;
 
-  const files: string[] = [];
-  try {
-    for await (const file of glob(pattern, { cwd: dir })) {
-      files.push(file as string);
-    }
-  } catch (err) {
-    // Some environments may contain broken symlinks or missing dirs during tests.
-    // Ignore ENOENT from filesystem while continuing discovery.
-    const code = (err as any)?.code ?? (err as any)?.cause?.code;
-    if (code !== "ENOENT") {
-      throw err;
-    }
-  }
+  const files = await findIndexedFiles(dir, { files: [pattern] });
 
   // Convert to relative paths from rootPath
   return files.map((file) => {

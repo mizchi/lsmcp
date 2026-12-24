@@ -28,9 +28,9 @@ export {
 } from "@internal/types";
 export { getAdapterDefaultFiles } from "./engine/adapterDefaults.ts";
 export { loadIndexConfig } from "./config/configLoader.ts";
-export { DEFAULT_FILES, isIgnoredFile } from "./config/config.ts";
 
 // Utilities
+export { findIndexedFiles } from "./utils/fileScan.ts";
 export { scheduleIndexUpdate } from "./utils/autoIndex.ts";
 
 // External libraries (node_modules)

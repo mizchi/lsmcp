@@ -11,7 +11,6 @@ import {
   updateIndexIncremental,
   getOrCreateIndex,
 } from "@internal/code-indexer";
-import { glob } from "gitaware-glob";
 import { relative } from "path";
 import { fileURLToPath } from "url";
 import {
@@ -19,7 +18,7 @@ import {
   getSymbolKindName,
   parseSymbolKind,
 } from "@internal/code-indexer";
-import { isIgnoredFile, loadIndexConfig } from "@internal/code-indexer";
+import { findIndexedFiles, loadIndexConfig } from "@internal/code-indexer";
 import { getAdapterDefaultFiles } from "@internal/code-indexer";
 
 // Symbol query tools
@@ -131,15 +130,10 @@ export const searchSymbolsTool: McpToolDef<typeof searchSymbolSchema> = {
       const concurrency = config?.settings?.indexConcurrency || 5;
 
       // Find files to index
-      const found = new Set<string>();
-      for (const pattern of patterns) {
-        for await (const file of glob(pattern, { cwd: rootPath })) {
-          if (!isIgnoredFile(file, config)) {
-            found.add(file);
-          }
-        }
-      }
-      const files = [...found];
+      const files = await findIndexedFiles(rootPath, {
+        ...config,
+        files: patterns,
+      });
 
       if (files.length === 0) {
         return `No files found matching pattern: ${patterns.join(", ")}`;

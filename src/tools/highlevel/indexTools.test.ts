@@ -4,9 +4,8 @@ import { resolve } from "path";
 import * as IndexerAdapter from "@internal/code-indexer";
 import { SymbolKind } from "vscode-languageserver-types";
 // Remove getLSPClient - no longer needed
-import { loadIndexConfig } from "@internal/code-indexer";
+import { findIndexedFiles, loadIndexConfig } from "@internal/code-indexer";
 import { getAdapterDefaultFiles } from "@internal/code-indexer";
-import { glob } from "gitaware-glob";
 import { searchSymbolsTool } from "./indexTools";
 
 // Mock the IndexerAdapter module
@@ -76,7 +75,7 @@ vi.mock("@internal/code-indexer", () => {
     getOrCreateIndex: vi.fn(),
     // Config/helpers exposed from the same package entry
     loadIndexConfig: vi.fn(),
-    isIgnoredFile: () => false,
+    findIndexedFiles: vi.fn(),
     getAdapterDefaultFiles: vi.fn(),
 
     // Symbol kind helpers/constants used at module init time
@@ -89,10 +88,6 @@ vi.mock("@internal/code-indexer", () => {
 // Mock other dependencies
 vi.mock("@internal/lsp-client", () => ({
   getLSPClient: vi.fn(),
-}));
-
-vi.mock("gitaware-glob", () => ({
-  glob: vi.fn(),
 }));
 
 describe("searchSymbolsTool", () => {
@@ -646,13 +641,7 @@ describe("searchSymbolsTool", () => {
       // Mock default pattern
       vi.mocked(getAdapterDefaultFiles).mockReturnValue(["**/*.{ts,tsx}"]);
 
-      // Mock glob finding files  - glob returns an async generator
-      vi.mocked(glob).mockReturnValue(
-        (async function* () {
-          yield "file1.ts";
-          yield "file2.ts";
-        })() as any,
-      );
+      vi.mocked(findIndexedFiles).mockResolvedValue(["file1.ts", "file2.ts"]);
 
       // Mock query symbols after indexing
       vi.mocked(IndexerAdapter.querySymbols).mockReturnValue([
@@ -691,8 +680,8 @@ describe("searchSymbolsTool", () => {
           },
         }),
       );
-      expect(glob).toHaveBeenCalledWith("**/*.{ts,tsx}", {
-        cwd: "/test",
+      expect(findIndexedFiles).toHaveBeenCalledWith("/test", {
+        files: ["**/*.{ts,tsx}"],
       });
       expect(mockIndex.indexFiles).toHaveBeenCalledWith(
         ["file1.ts", "file2.ts"],
@@ -753,11 +742,7 @@ describe("searchSymbolsTool", () => {
         settings: { indexConcurrency: 10 },
       } as any);
 
-      vi.mocked(glob).mockReturnValue(
-        (async function* () {
-          yield "src/file.js";
-        })() as any,
-      );
+      vi.mocked(findIndexedFiles).mockResolvedValue(["src/file.js"]);
 
       vi.mocked(IndexerAdapter.querySymbols).mockReturnValue([]);
 
@@ -766,13 +751,11 @@ describe("searchSymbolsTool", () => {
         root: "/test",
       } as any);
 
-      // Verify config patterns were used - split into separate calls
-      expect(glob).toHaveBeenCalledWith("src/**/*.js", {
-        cwd: "/test",
-      });
-      expect(glob).toHaveBeenCalledWith("lib/**/*.js", {
-        cwd: "/test",
-      });
+      // Verify config patterns were used
+      expect(findIndexedFiles).toHaveBeenCalledWith(
+        "/test",
+        expect.objectContaining({ files: ["src/**/*.js", "lib/**/*.js"] }),
+      );
 
       // Verify config concurrency was used
       expect(mockIndex.indexFiles).toHaveBeenCalledWith(["src/file.js"], 10);
