@@ -132,8 +132,13 @@ export class SymbolIndex extends EventEmitter {
       this.stats.lastUpdated = new Date();
       this.updateStats();
 
-      // All symbols are cached, so that another symbolFilter can apply to them
-      if (this.cache) {
+      // All symbols are cached, so that another symbolFilter can apply to them.
+      // Not if the file was written to meanwhile: the cache would take these
+      // for the symbols of the new content
+      if (
+        this.cache &&
+        (await getFileStamp(this.rootPath, filePath)) === stamp
+      ) {
         await this.cache.set(absolutePath, symbols);
       }
       return true;

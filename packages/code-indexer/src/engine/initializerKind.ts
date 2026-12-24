@@ -3,12 +3,44 @@ import { SymbolKind } from "vscode-languageserver-types";
 
 const JAVASCRIPT = /\.[cm]?[jt]sx?$/;
 const TEXT_OR_COMMENT =
-  /"(?:\\[^]|[^"\\])*"|'(?:\\[^]|[^'\\])*'|`(?:\\[^]|[^`\\])*`|\/\/[^\n]*|\/\*[^]*?\*\//y;
+  /"(?:\\[^]|[^"\\])*"|'(?:\\[^]|[^'\\])*'|\/\/[^\n]*|\/\*[^]*?\*\//y;
+const TEMPLATE_TEXT = /(?:\\[^]|\$(?!\{)|[^`\\$])*/y;
+const REGEX = /\/(?![*/])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n[])+\/\w*/y;
+/** What stands before a "/" that starts a regular expression */
+const BEFORE_REGEX = /(?:[(,=:[!&|?{;+*%~^-]|=>|\breturn|^)\s*$/;
 const SPACE = /(?:\s|\/\/[^\n]*|\/\*[^]*?\*\/)*/y;
+const NAME = /[\p{ID_Start}$_][\p{ID_Continue}$]*/uy;
 
 function skip(pattern: RegExp, code: string, offset: number): number {
   pattern.lastIndex = offset;
   return pattern.test(code) ? pattern.lastIndex : offset;
+}
+
+/** The offset after the template literal at `offset` */
+function skipTemplate(code: string, offset: number): number {
+  let i = skip(TEMPLATE_TEXT, code, offset + 1);
+  while (code.startsWith("${", i)) {
+    const close = findOutside(code, i + 2, (at) => code[at] === "}");
+    if (close === -1) {
+      return code.length;
+    }
+    i = skip(TEMPLATE_TEXT, code, close + 1);
+  }
+  return Math.min(i + 1, code.length);
+}
+
+/** The offset after a string, a comment or a regular expression at `offset` */
+function skipText(code: string, offset: number): number {
+  if (code[offset] === "`") {
+    return skipTemplate(code, offset);
+  }
+  const next = skip(TEXT_OR_COMMENT, code, offset);
+  // The few characters before are enough, and keep this fast
+  return next === offset &&
+    code[offset] === "/" &&
+    BEFORE_REGEX.test(code.slice(Math.max(0, offset - 20), offset))
+    ? skip(REGEX, code, offset)
+    : next;
 }
 
 /**
@@ -22,7 +54,7 @@ function findOutside(
 ): number {
   let depth = 0;
   for (let i = offset; i < code.length; i++) {
-    const next = skip(TEXT_OR_COMMENT, code, i);
+    const next = skipText(code, i);
     if (next > i) {
       i = next - 1;
     } else if (depth === 0 && isEnd(i)) {
@@ -40,11 +72,11 @@ function findOutside(
 
 /** The offset after the bracket that closes the one at `offset`, or -1 */
 function findAfterBracket(code: string, offset: number): number {
-  const close = { "(": ")", "<": ">" }[code[offset]];
-  // Counting only this kind keeps comparisons in default values apart
+  const close = { "(": ")", "<": ">", "{": "}" }[code[offset]];
+  // Counting only this kind keeps comparisons apart
   let depth = 0;
   for (let i = offset; i < code.length; i++) {
-    const next = skip(TEXT_OR_COMMENT, code, i);
+    const next = skipText(code, i);
     if (next > i) {
       i = next - 1;
     } else if (code.startsWith("=>", i)) {
@@ -60,9 +92,12 @@ function findAfterBracket(code: string, offset: number): number {
 
 /** `code` starts with an expression */
 function isArrowFunction(code: string): boolean {
-  let i = skip(/async\b(?!\s*=>)/y, code, 0);
-  i = skip(SPACE, code, i);
-  const afterName = skip(/[\p{ID_Start}$_][\p{ID_Continue}$]*/uy, code, i);
+  let i = skip(SPACE, code, skip(/async\b/y, code, 0));
+  if (code.startsWith("=>", i)) {
+    // A parameter with the name "async"
+    return i > 0;
+  }
+  const afterName = skip(NAME, code, i);
   if (afterName > i) {
     return code.startsWith("=>", skip(SPACE, code, afterName));
   }
@@ -77,8 +112,35 @@ function isArrowFunction(code: string): boolean {
       return false;
     }
   }
-  // With ":" the type of the result follows
-  return code.startsWith("=>", i) || code[i] === ":";
+  return (
+    code.startsWith("=>", i) ||
+    // The type of the result
+    (code[i] === ":" &&
+      findOutside(code, i + 1, (at) => code.startsWith("=>", at)) !== -1)
+  );
+}
+
+/**
+ * Nothing follows the body of the function or class that `code` starts with.
+ * Braces before the body, as in `(): { a: number } {`, are followed by it.
+ */
+function endsWithBody(code: string): boolean {
+  let i = 0;
+  while (i < code.length) {
+    const open = findOutside(code, i, (at) => code[at] === "{");
+    const end = open === -1 ? -1 : findAfterBracket(code, open);
+    if (end === -1) {
+      return false;
+    }
+    i = skip(SPACE, code, end);
+    if (i < code.length && !/[{[|&]/.test(code[i])) {
+      return false;
+    }
+    if (code.startsWith("||", i) || code.startsWith("&&", i)) {
+      return false;
+    }
+  }
+  return true;
 }
 
 /**
@@ -115,11 +177,13 @@ export function getInitializerKind(
   }
   const value = code.slice(skip(SPACE, code, equals + 1)).trimEnd();
   if (/^class\b/.test(value)) {
-    return SymbolKind.Class;
+    return endsWithBody(value) ? SymbolKind.Class : kind;
   }
-  // Not one that is called right away
-  const isFunction = /^(?:async\s+)?function\b/.test(value)
-    ? value.endsWith("}")
+  const afterAsync = value.slice(
+    skip(SPACE, value, skip(/async\b/y, value, 0)),
+  );
+  const isFunction = /^function\b/.test(afterAsync)
+    ? endsWithBody(afterAsync)
     : isArrowFunction(value);
   return isFunction ? SymbolKind.Function : kind;
 }
