@@ -64,6 +64,18 @@ describe("Symbol Resolver", () => {
       });
     });
 
+    it("should parse names marked as types", () => {
+      const [{ specifiers }] = parseImports(
+        "import { type A, type B as C, type, type as D } from 'lib';",
+      );
+      expect(specifiers).toEqual([
+        { imported: "A", local: "A" },
+        { imported: "B", local: "C" },
+        { imported: "type", local: "type" },
+        { imported: "type", local: "D" },
+      ]);
+    });
+
     it("should parse namespace imports", () => {
       const code = `
         import * as Result from 'neverthrow';
@@ -184,6 +196,51 @@ describe("Symbol Resolver", () => {
 
       expect(resolveModulePath("lib", join(tempDir, "test.ts"), tempDir)).toBe(
         join(dir, types),
+      );
+    });
+
+    it.each([
+      ["./a.ts", ["a.ts"], "a.ts"],
+      ["./a.js", ["a.ts"], "a.ts"],
+      ["./a.js", ["a.js", "a.d.ts"], "a.d.ts"],
+      ["./a.js", ["a.js"], "a.js"],
+      ["./a.jsx", ["a.tsx"], "a.tsx"],
+      ["./a.mjs", ["a.mts"], "a.mts"],
+      ["./a.test", ["a.test.ts"], "a.test.ts"],
+      ["./a", ["a/index.ts"], "a/index.ts"],
+      ["./missing.js", ["a.ts"], null],
+    ])("should resolve %s among %j", async (source, files, expected) => {
+      for (const file of files) {
+        await mkdir(join(tempDir, file, ".."), { recursive: true });
+        await writeFile(join(tempDir, file), "");
+      }
+      expect(resolveModulePath(source, join(tempDir, "x.ts"), tempDir)).toBe(
+        expected && join(tempDir, expected),
+      );
+    });
+
+    it.each([
+      ["lib", { types: "./a.d.ts" }, "a.d.ts"],
+      ["lib", "./a.js", "a.d.ts"],
+      ["lib", { ".": { import: { types: "./a.d.ts" } } }, "a.d.ts"],
+      ["lib", { ".": [{ default: "./a.js" }] }, "a.d.ts"],
+      ["lib", { ".": { custom: "./b.d.mts", default: "./a.js" } }, "a.d.ts"],
+      ["lib/sub", { "./sub": { types: "./b.d.mts" } }, "b.d.mts"],
+      ["lib/b", { "./*": "./*.mjs" }, "b.d.mts"],
+      ["lib/deep/b", { "./*": "./a.js", "./deep/*": "./*.mjs" }, "b.d.mts"],
+      ["lib/a", undefined, "a.d.ts"],
+      ["lib/a.js", undefined, "a.d.ts"],
+      ["lib/plain.js", undefined, null],
+      ["lib", { ".": null }, null],
+    ])("should resolve %s with exports %j", async (source, exports, types) => {
+      const dir = join(tempDir, "node_modules/lib");
+      await mkdir(dir, { recursive: true });
+      await writeFile(join(dir, "package.json"), JSON.stringify({ exports }));
+      for (const file of ["a.js", "a.d.ts", "b.mjs", "b.d.mts", "plain.js"]) {
+        await writeFile(join(dir, file), "");
+      }
+      expect(resolveModulePath(source, join(tempDir, "x.ts"), tempDir)).toBe(
+        types && join(dir, types),
       );
     });
 

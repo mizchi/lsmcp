@@ -6,7 +6,7 @@ import { readFile } from "fs/promises";
 import { resolve, dirname, join } from "path";
 import { pathToFileURL } from "url";
 import type { SymbolEntry } from "../symbolEntry.ts";
-import { existsSync } from "fs";
+import { existsSync, readFileSync, statSync } from "fs";
 import { errorLog } from "../../../../src/utils/debugLog.ts";
 
 /**
@@ -150,7 +150,8 @@ function parseSpecifiers(specifiersStr: string): ImportSpecifier[] {
   const parts = specifiersStr.split(",");
 
   for (const part of parts) {
-    const trimmed = part.trim();
+    // `type` can stand in front of a single name: import { type A, b }
+    const trimmed = part.trim().replace(/^type\s+(?!as\s+\w+$)/, "");
     if (!trimmed) continue;
 
     // Check for "as" alias
@@ -175,6 +176,90 @@ function parseSpecifiers(specifiersStr: string): ImportSpecifier[] {
   return specifiers;
 }
 
+const EXTENSIONS = [
+  ".ts",
+  ".tsx",
+  ".mts",
+  ".cts",
+  ".d.ts",
+  ".d.mts",
+  ".d.cts",
+  ".js",
+  ".jsx",
+  ".mjs",
+  ".cjs",
+];
+
+/**
+ * The file that an import of `path` reads. As in TypeScript, `./a.js` stands
+ * for `a.ts` when there is one.
+ */
+function resolveFile(path: string): string | null {
+  const [jsExtension, m, x] = /\.([mc]?)js(x?)$/.exec(path) ?? [];
+  const candidates: string[] = [];
+  if (jsExtension) {
+    const stem = path.slice(0, -jsExtension.length);
+    for (const extension of [`.${m}ts${x}`, ".tsx", `.d.${m}ts`, ".d.ts"]) {
+      candidates.push(stem + extension);
+    }
+  }
+  candidates.push(path, ...EXTENSIONS.map((extension) => path + extension));
+  for (const index of ["index", "main"]) {
+    candidates.push(...EXTENSIONS.map((e) => join(path, index + e)));
+  }
+  return (
+    candidates.find((c) => statSync(c, { throwIfNoEntry: false })?.isFile()) ??
+    null
+  );
+}
+
+const EXPORT_CONDITIONS = ["types", "import", "require", "node", "default"];
+
+/** The files that a value in the `exports` of a package.json names, in order */
+function exportTargets(value: unknown): string[] {
+  if (typeof value === "string") {
+    return [value];
+  }
+  if (Array.isArray(value)) {
+    return value.flatMap(exportTargets);
+  }
+  return Object.entries(value ?? {})
+    .filter(([condition]) => EXPORT_CONDITIONS.includes(condition))
+    .flatMap(([, target]) => exportTargets(target));
+}
+
+/** The files that `exports` names for a subpath such as "." or "./utils" */
+function resolveExports(exports: unknown, subpath: string): string[] {
+  const hasSubpaths =
+    typeof exports === "object" &&
+    Object.keys(exports ?? {}).some((key) => key.startsWith("."));
+  const map = (hasSubpaths ? exports : { ".": exports }) as Record<
+    string,
+    unknown
+  >;
+  if (subpath in map) {
+    return exportTargets(map[subpath]);
+  }
+  // Of several patterns, the one with the longest part before the * applies
+  const patterns = Object.keys(map)
+    .filter((key) => key.includes("*"))
+    .sort((a, b) => b.indexOf("*") - a.indexOf("*"));
+  for (const pattern of patterns) {
+    const [start, end] = pattern.split("*");
+    if (
+      subpath.length >= start.length + end.length &&
+      subpath.startsWith(start) &&
+      subpath.endsWith(end)
+    ) {
+      const matched = subpath.slice(start.length, subpath.length - end.length);
+      return exportTargets(map[pattern]).map((target) =>
+        target.replaceAll("*", () => matched),
+      );
+    }
+  }
+  return [];
+}
+
 /**
  * Resolve module path from import source
  */
@@ -185,77 +270,46 @@ export function resolveModulePath(
 ): string | null {
   // Handle relative imports
   if (importSource.startsWith(".")) {
-    const fromDir = dirname(fromFile);
-    const resolved = resolve(fromDir, importSource);
-
-    // Try with different extensions
-    const extensions = [".ts", ".tsx", ".d.ts", ".js", ".jsx", ".mjs"];
-    for (const ext of extensions) {
-      const withExt = resolved + ext;
-      if (existsSync(withExt)) {
-        return withExt;
-      }
-    }
-
-    // Try as directory with index file
-    for (const indexName of ["index", "main"]) {
-      for (const ext of extensions) {
-        const indexPath = join(resolved, `${indexName}${ext}`);
-        if (existsSync(indexPath)) {
-          return indexPath;
-        }
-      }
-    }
-
-    return null;
+    return resolveFile(resolve(dirname(fromFile), importSource));
   }
 
   // Handle node_modules imports
-  const nodeModulesPath = join(projectRoot, "node_modules", importSource);
+  const nodeModules = join(projectRoot, "node_modules");
+  const [, packageName, rest] =
+    /^((?:@[^/]+\/)?[^/]+)(.*)$/.exec(importSource) ?? [];
+  if (!packageName) {
+    return null;
+  }
 
-  // Check if it's a directory with package.json
-  const packageJsonPath = join(nodeModulesPath, "package.json");
+  const packagePath = join(nodeModules, packageName);
+  const packageJsonPath = join(packagePath, "package.json");
+  const targets: string[] = [];
   if (existsSync(packageJsonPath)) {
     try {
-      const packageJson = JSON.parse(
-        require("fs").readFileSync(packageJsonPath, "utf-8"),
-      );
-
-      // Try to find the types entry point
-      const typesEntry = packageJson.types || packageJson.typings;
-      if (typesEntry) {
-        const typesPath = join(nodeModulesPath, typesEntry);
-        if (existsSync(typesPath)) {
-          return typesPath;
-        }
-      }
-
-      // Try main entry point
-      const mainEntry = packageJson.main || "index.js";
-      const mainPath = join(nodeModulesPath, mainEntry);
-
-      // Look for the declarations next to it: .d.mts for .mjs, .d.cts for .cjs
-      for (const declaration of [".d.$1ts", ".d.ts"]) {
-        const dtsPath = mainPath.replace(/\.([mc]?)js$/, declaration);
-        if (dtsPath !== mainPath && existsSync(dtsPath)) {
-          return dtsPath;
-        }
+      const packageJson = JSON.parse(readFileSync(packageJsonPath, "utf-8"));
+      targets.push(...resolveExports(packageJson.exports, "." + rest));
+      if (!rest) {
+        targets.push(
+          ...[packageJson.types, packageJson.typings, packageJson.main].filter(
+            Boolean,
+          ),
+        );
       }
     } catch (error) {
       errorLog(`Failed to parse package.json for ${importSource}:`, error);
     }
   }
+  targets.push("." + rest);
 
-  // Try @types package
-  const typesPackagePath = join(
-    projectRoot,
-    "node_modules",
-    "@types",
-    importSource,
-  );
-  const typesIndexPath = join(typesPackagePath, "index.d.ts");
-  if (existsSync(typesIndexPath)) {
-    return typesIndexPath;
+  for (const target of [
+    ...targets.map((target) => join(packagePath, target)),
+    join(nodeModules, "@types", importSource),
+  ]) {
+    // Only files with types are of use, not the code of a package
+    const file = resolveFile(target);
+    if (file && /\.[mc]?tsx?$/.test(file)) {
+      return file;
+    }
   }
 
   return null;
