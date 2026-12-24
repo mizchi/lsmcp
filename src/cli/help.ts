@@ -27,7 +27,9 @@ Options:
   --bin <command>           Custom LSP server command (requires --files)
   --files <pattern>         File patterns to handle (comma-separated, e.g., "**/*.ts,**/*.tsx")
   --initializationOptions <json>  JSON string for LSP initialization options
+  --disable <tools>         Tools to leave out of the server (comma-separated names)
   --list                    List all supported languages and presets
+  --list-tools              List the tools of the configuration
   -h, --help               Show this help message
 
 Note: Either --preset, --config, --bin, or --files is required
@@ -42,6 +44,8 @@ Supported Presets:
   fsharp            F#
   moonbit           MoonBit
   deno              Deno (TypeScript/JavaScript)
+  hls               Haskell
+  ocaml             OCaml
 
 Custom LSP Server:
   For languages not in the preset list, use --bin with --files:

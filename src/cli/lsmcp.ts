@@ -21,7 +21,7 @@ import type { Preset } from "../config/schema.ts";
 import { showHelp, showListWithConfigLoader, showNoArgsHelp } from "./help.ts";
 import { runLanguageServerWithConfig } from "../lspServerRunner.ts";
 import { splitCommand } from "../utils/binFinder.ts";
-import { getAvailableTools } from "../tools/getAllTools.ts";
+import { getAvailableTools, withoutDisabled } from "../tools/getAllTools.ts";
 import { typescriptTools } from "../tools/index.ts";
 import { parseFilePatterns } from "../utils/filePatternParser.ts";
 
@@ -138,6 +138,7 @@ async function main() {
     !values.bin &&
     !values.help &&
     !values.list &&
+    !values["list-tools"] &&
     positionals.length === 0
   ) {
     // Check if .lsmcp/config.json exists
@@ -194,8 +195,10 @@ async function mainWithConfigLoader() {
   }
 
   // List tools if requested
+  const disabledTools = parseToolNames(values.disable);
+
   if (values["list-tools"]) {
-    await listTools(values.preset, values.disable);
+    await listTools(values.preset, disabledTools);
     process.exit(0);
   }
 
@@ -330,7 +333,7 @@ async function mainWithConfigLoader() {
     debugLog(`[lsmcp] ================================`);
 
     // Start LSP server with resolved configuration
-    await runLanguageServerWithConfig(config);
+    await runLanguageServerWithConfig(config, disabledTools);
   } catch (error) {
     errorLog(
       `Configuration error: ${
@@ -341,16 +344,25 @@ async function mainWithConfigLoader() {
   }
 }
 
+/** The names of tools in a comma-separated list, with a warning if unknown */
+function parseToolNames(list = ""): string[] {
+  const names = list
+    .split(",")
+    .map((name) => name.trim())
+    .filter(Boolean);
+  const known = new Set(getAvailableTools().map((tool) => tool.name));
+  const unknown = names.filter((name) => !known.has(name));
+  if (unknown.length > 0) {
+    errorLog(`Warning: --disable has unknown tools: ${unknown.join(", ")}`);
+  }
+  return names;
+}
+
 /**
  * List available MCP tools based on configuration
  */
-async function listTools(presetName?: string, disableList?: string) {
+async function listTools(presetName?: string, disabledTools: string[] = []) {
   console.log("\n🛠️  Available MCP Tools\n");
-
-  // Parse disable list
-  const disabledTools = disableList
-    ? disableList.split(",").map((t) => t.trim())
-    : [];
 
   try {
     let config: ExtendedLSMCPConfig | undefined;
@@ -373,9 +385,7 @@ async function listTools(presetName?: string, disableList?: string) {
     }
 
     const allTools = getAvailableTools(config);
-    const filteredTools = allTools.filter(
-      (tool) => !disabledTools.includes(tool.name),
-    );
+    const filteredTools = withoutDisabled(allTools, disabledTools);
     if (disabledTools.length > 0) {
       console.log(`User disabled tools: ${disabledTools.join(", ")}\n`);
     }

@@ -1,6 +1,6 @@
 # Tool Reference
 
-All MCP tools of lsmcp. A test compares the names and arguments below with the code (`src/tools/getAllTools.test.ts`). For the tools of a configuration, run `lsmcp --list-tools -p <preset>`.
+All MCP tools of lsmcp. A test compares the names and arguments below with the code (`src/tools/getAllTools.test.ts`). For the tools of a configuration, run `lsmcp --list-tools -p <preset>`. `--disable <names>` leaves tools out of the server.
 
 These are the names of the tools themselves. Clients can show them with the name of the server, such as `mcp__lsmcp__lsp_get_hover` in Claude Code.
 
