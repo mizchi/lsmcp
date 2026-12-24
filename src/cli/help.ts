@@ -10,7 +10,7 @@ export function showHelp(): void {
 
 Usage:
   lsmcp -p <preset>                        Start MCP server with preset
-  lsmcp --files <pattern>                  Start MCP server with file patterns (comma-separated)
+  lsmcp                                    Start with .lsmcp/config.json, or the preset detected for the project
   lsmcp --bin <command> --files <pattern>  Start with custom LSP
   lsmcp init [-p <preset>]                 Initialize project
   lsmcp index                              Build symbol index
@@ -25,14 +25,14 @@ Options:
   -p, --preset <preset>     Language adapter to use (see list below)
   --config <path>           Load language configuration from JSON file
   --bin <command>           Custom LSP server command (requires --files)
-  --files <pattern>         File patterns to handle (comma-separated, e.g., "**/*.ts,**/*.tsx")
+  --files <pattern>         File patterns to handle, in place of those of the preset (comma-separated, e.g., "**/*.ts,**/*.tsx")
   --initializationOptions <json>  JSON string for LSP initialization options
   --disable <tools>         Tools to leave out of the server (comma-separated names)
   --list                    List all supported languages and presets
   --list-tools              List the tools of the configuration
   -h, --help               Show this help message
 
-Note: Either --preset, --config, --bin, or --files is required
+Note: --preset, --config or --bin is required without .lsmcp/config.json, unless exactly one preset is detected
 
 Supported Presets:
   tsgo              TypeScript (Fast native implementation) - Recommended

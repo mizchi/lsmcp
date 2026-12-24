@@ -154,6 +154,9 @@ async function main() {
           `[lsmcp] Auto-detected ${detected[0].preset}: ${detected[0].reason}`,
         );
         values.preset = detected[0].preset;
+      } else if (values.files) {
+        // Meant to start the server, which the check below refuses
+        debugLog("[lsmcp] The files do not tell which language server to use");
       } else if (detected.length === 0) {
         // No detection - show help
         showNoArgsHelp(adapterRegistry);
@@ -213,29 +216,23 @@ async function mainWithConfigLoader() {
     const hasConfigFile = existsSync(configPath);
     const hasExplicitConfig = values.preset || values.config || values.bin;
 
-    // If no preset and no config file, --files is required
-    if (!values.preset && !values.config && !values.bin && !hasConfigFile) {
-      if (!values.files) {
-        errorLog(
-          "Error: Either --preset, --config, --bin, or --files is required",
-        );
-        errorLog("");
-        errorLog("Options:");
-        errorLog("  lsmcp --preset tsgo                    # Use a preset");
-        errorLog(
-          '  lsmcp --files "**/*.ts,**/*.tsx"       # Specify file patterns (comma-separated)',
-        );
-        errorLog(
-          '  lsmcp --bin "deno lsp" --files "**/*.ts"  # Custom LSP server',
-        );
-        errorLog("");
-        errorLog("Available presets:");
-        const presets = globalPresetRegistry.list();
-        presets.forEach((p) => {
-          errorLog(`  - ${p.presetId}: ${p.name || p.presetId}`);
-        });
-        process.exit(1);
-      }
+    if (!hasExplicitConfig && !hasConfigFile) {
+      errorLog(
+        "Error: Cannot tell which language server to use. Pass --preset, --config or --bin",
+      );
+      errorLog("");
+      errorLog("Options:");
+      errorLog("  lsmcp --preset tsgo                    # Use a preset");
+      errorLog(
+        '  lsmcp --bin "deno lsp" --files "**/*.ts"  # Custom LSP server',
+      );
+      errorLog("");
+      errorLog("Available presets:");
+      const presets = globalPresetRegistry.list();
+      presets.forEach((p) => {
+        errorLog(`  - ${p.presetId}: ${p.name || p.presetId}`);
+      });
+      process.exit(1);
     }
 
     if (hasConfigFile && !hasExplicitConfig) {
