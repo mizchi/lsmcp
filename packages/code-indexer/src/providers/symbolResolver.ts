@@ -37,13 +37,14 @@ interface SymbolResolution {
 }
 
 const NAME = String.raw`[\p{ID_Continue}$]+`;
+/** Matches code whose white space is single characters, to be fast on any */
 const IMPORT = new RegExp(
   [
-    String.raw`(?<=^\s*|[;}]\s*)import\b\s*`,
+    String.raw`import\b(?<=(?:^|[;}])\s?import)\s?`,
     // `type` can also be the name of a default import
-    String.raw`(?:(?<type>type)\b(?!\s*(?:,|from\s*["'])))?\s*`,
-    String.raw`(?:(?<name>${NAME})?\s*,?\s*`,
-    String.raw`(?:\*\s*as\s+(?<namespace>${NAME})|\{(?<names>[^}]*)\})?\s*from\s*)?`,
+    String.raw`(?:(?<type>type)\b(?!\s?(?:,|from\s?["'])))?\s?`,
+    String.raw`(?:(?<name>${NAME})?\s?,?\s?`,
+    String.raw`(?:\*\s?as\s(?<namespace>${NAME})|\{(?<names>[^{}]*)\})?\s?from\s?)?`,
     String.raw`(?<quote>["'])(?<source>[^"'\n]+)\k<quote>`,
   ].join(""),
   "gmu",
@@ -53,7 +54,10 @@ const IMPORT = new RegExp(
  * Parse import statements from TypeScript source code
  */
 export function parseImports(sourceCode: string): ImportInfo[] {
-  return [...stripComments(sourceCode).matchAll(IMPORT)].map(({ groups }) => {
+  const code = stripComments(sourceCode).replace(/\s+/g, (space) =>
+    space.includes("\n") ? "\n" : " ",
+  );
+  return [...code.matchAll(IMPORT)].map(({ groups }) => {
     const { type, name, namespace, names, source } = groups!;
     const specifiers: ImportSpecifier[] = [];
     if (name) {

@@ -65,6 +65,23 @@ describe("parseImports", () => {
     `;
     expect(parse(code)).toEqual([]);
   });
+
+  it("should read the imports above code that is cut off", () => {
+    for (const rest of ['"', "'", "`", "/*", "import {", "import a"]) {
+      expect(parse(`import a from "a";\n${rest} b`)).toEqual(["a: default>a"]);
+    }
+  });
+
+  it("should not hang on long repetitions", () => {
+    const parts = ['\\"', "\\'", "\\`", "/*a", "import {\n", "import type "];
+    for (const code of [
+      ...parts.map((part) => part.repeat(20_000)),
+      `import${" ".repeat(20_000)}`,
+      `import a${" ".repeat(20_000)}b`,
+    ]) {
+      expect(parse(code)).toEqual([]);
+    }
+  });
 });
 
 describe("resolveModulePath", () => {

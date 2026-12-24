@@ -32,7 +32,7 @@ export function directoriesUpTo(root: string, from: string): string[] {
 function readTsConfig(path: string): TsConfig {
   try {
     const json = stripComments(readFileSync(path, "utf-8")).replace(
-      /("(?:[^"\\]|\\.)*")|,(?=\s*[}\]])/g,
+      /("(?:[^"\\]|\\.)*"?)|,(?=\s*[}\]])/g,
       (_, text?: string) => text ?? "",
     );
     return JSON.parse(json) ?? {};
@@ -134,7 +134,7 @@ function applyOptions(
   const targets = matches
     .slice(0, 1)
     .flatMap(({ pattern, matched }) =>
-      paths[pattern].map((target) => target.replace("*", () => matched)),
+      paths[pattern].map((target) => target.replaceAll("*", () => matched)),
     );
   return baseUrl ? [...targets, join(baseUrl, importSource)] : targets;
 }
