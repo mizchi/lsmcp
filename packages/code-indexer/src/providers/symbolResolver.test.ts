@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from "vite-plus/test";
-import { mkdtemp, rm, writeFile, mkdir } from "fs/promises";
+import { mkdtemp, rm, symlink, writeFile, mkdir } from "fs/promises";
 import { join } from "path";
 import { tmpdir } from "os";
 import {
@@ -66,7 +66,7 @@ describe("Symbol Resolver", () => {
 
     it("should parse names marked as types", () => {
       const [{ specifiers }] = parseImports(
-        "import { type A, type B as C, type, type as D } from 'lib';",
+        "import { type A, type B as C, type, type  as D } from 'lib';",
       );
       expect(specifiers).toEqual([
         { imported: "A", local: "A" },
@@ -205,7 +205,9 @@ describe("Symbol Resolver", () => {
       ["./a.js", ["a.js", "a.d.ts"], "a.d.ts"],
       ["./a.js", ["a.js"], "a.js"],
       ["./a.jsx", ["a.tsx"], "a.tsx"],
+      ["./a.jsx", ["a.ts"], "a.ts"],
       ["./a.mjs", ["a.mts"], "a.mts"],
+      ["./a.mjs", ["a.tsx", "a.d.mts"], "a.d.mts"],
       ["./a.test", ["a.test.ts"], "a.test.ts"],
       ["./a", ["a/index.ts"], "a/index.ts"],
       ["./missing.js", ["a.ts"], null],
@@ -228,7 +230,11 @@ describe("Symbol Resolver", () => {
       ["lib/sub", { "./sub": { types: "./b.d.mts" } }, "b.d.mts"],
       ["lib/b", { "./*": "./*.mjs" }, "b.d.mts"],
       ["lib/deep/b", { "./*": "./a.js", "./deep/*": "./*.mjs" }, "b.d.mts"],
+      ["lib/b.mjs", { "./*": "./a.js", "./*.mjs": "./*.mjs" }, "b.d.mts"],
+      ["lib", { require: "./a.js", import: "./b.mjs" }, "b.d.mts"],
+      ["lib", { require: "./a.js" }, "a.d.ts"],
       ["lib/a", undefined, "a.d.ts"],
+      ["lib/directory", undefined, "directory/types.d.ts"],
       ["lib/a.js", undefined, "a.d.ts"],
       ["lib/plain.js", undefined, null],
       ["lib", { ".": null }, null],
@@ -239,9 +245,31 @@ describe("Symbol Resolver", () => {
       for (const file of ["a.js", "a.d.ts", "b.mjs", "b.d.mts", "plain.js"]) {
         await writeFile(join(dir, file), "");
       }
+      await mkdir(join(dir, "directory"));
+      await writeFile(join(dir, "directory/types.d.ts"), "");
+      await writeFile(
+        join(dir, "directory/package.json"),
+        JSON.stringify({ types: "types.d.ts", main: {} }),
+      );
       expect(resolveModulePath(source, join(tempDir, "x.ts"), tempDir)).toBe(
         types && join(dir, types),
       );
+    });
+
+    it("should pass over a link that leads nowhere", async () => {
+      await symlink(join(tempDir, "loop.ts"), join(tempDir, "loop.ts"));
+      expect(
+        resolveModulePath("./loop", join(tempDir, "x.ts"), tempDir),
+      ).toBeNull();
+    });
+
+    it("should resolve the types of a scoped package in @types", async () => {
+      const dir = join(tempDir, "node_modules/@types/scope__name");
+      await mkdir(dir, { recursive: true });
+      await writeFile(join(dir, "index.d.ts"), "");
+      expect(
+        resolveModulePath("@scope/name", join(tempDir, "x.ts"), tempDir),
+      ).toBe(join(dir, "index.d.ts"));
     });
 
     it("should resolve @types packages", async () => {
