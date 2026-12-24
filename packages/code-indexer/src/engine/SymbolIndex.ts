@@ -38,6 +38,7 @@ const MAX_TRIES = 3;
 export class SymbolIndex extends EventEmitter {
   private fileIndex: Map<string, FileSymbols> = new Map();
   private stats: IndexStats = {
+    partial: true,
     totalFiles: 0,
     totalSymbols: 0,
     indexingTime: 0,
@@ -208,14 +209,61 @@ export class SymbolIndex extends EventEmitter {
   }
 
   /**
-   * Index multiple files
+   * Index all files of the project
    */
   async indexFiles(filePaths: string[], concurrency = 5): Promise<void> {
-    // Load configuration if not already loaded
+    // Asked before reading the files, so that a commit in between is noticed
+    const hashResult = await getGitHashAsync(this.rootPath);
+    const hash = hashResult.isOk() ? hashResult.value : undefined;
+    // Git no longer lists these once the changes are undone
+    const uncommitted = hash ? await this.getGitChanges(hash) : null;
+
     if (!this.config) {
       await this.initialize();
     }
 
+    // Others can be in the index already, as they were asked for or cached
+    const files = new Set(filePaths.map((f) => resolve(this.rootPath, f)));
+    for (const uri of this.fileIndex.keys()) {
+      const path = fileURLToPath(uri);
+      if (files.has(path)) {
+        continue;
+      }
+      if (await this.fileSystem.exists(path)) {
+        files.add(path);
+      } else {
+        this.removeFile(path);
+      }
+    }
+    const failed = await this.indexAll(
+      [...files].map((path) => relative(this.rootPath, path)),
+      concurrency,
+    );
+
+    this.changedFiles.push(...(uncommitted ?? []), ...failed);
+    this.stats.lastGitHash = hash;
+    this.stats.partial = false;
+  }
+
+  /**
+   * Index files that were asked for, and nothing else. Changes to others are
+   * still found by the next update.
+   */
+  async refreshFiles(filePaths: string[], concurrency = 5): Promise<void> {
+    if (!this.config) {
+      await this.initialize();
+    }
+    await this.indexAll(filePaths, concurrency);
+    // Their changes can be undone before an update sees them
+    this.changedFiles.push(...filePaths);
+  }
+
+  /** Index files and return those that failed */
+  private async indexAll(
+    filePaths: string[],
+    concurrency: number,
+  ): Promise<string[]> {
+    const failed: string[] = [];
     const startTime = Date.now();
     const total = filePaths.length;
 
@@ -223,7 +271,7 @@ export class SymbolIndex extends EventEmitter {
     for (let i = 0; i < total; i += concurrency) {
       const chunk = filePaths.slice(i, i + concurrency);
       const done = await Promise.all(chunk.map((file) => this.indexFile(file)));
-      this.changedFiles.push(...chunk.filter((_, j) => !done[j]));
+      failed.push(...chunk.filter((_, j) => !done[j]));
 
       // Add a small delay between batches to prevent overwhelming the system
       if (i + concurrency < total) {
@@ -231,16 +279,11 @@ export class SymbolIndex extends EventEmitter {
       }
     }
 
-    // Save current git hash
-    const gitHashResult = await getGitHashAsync(this.rootPath);
-    if (gitHashResult.isOk()) {
-      this.stats.lastGitHash = gitHashResult.value;
-    }
-
     debugLogWithPrefix(
       "SymbolIndex",
       `Indexed ${total} files in ${Date.now() - startTime}ms`,
     );
+    return failed;
   }
 
   /**
@@ -302,7 +345,7 @@ export class SymbolIndex extends EventEmitter {
     errors: string[];
   }> {
     const config = this.config;
-    if (!config) {
+    if (!config || this.stats.partial) {
       return { updated: [], removed: [], errors: ["Nothing is indexed yet"] };
     }
 

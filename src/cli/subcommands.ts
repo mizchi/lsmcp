@@ -389,7 +389,7 @@ export async function indexCommand(
         console.log(
           `Detected ${updated.length} files to update, ${removed.length} files to remove`,
         );
-        await index.indexFiles(updated, concurrency);
+        await index.refreshFiles(updated, concurrency);
         mode = "incremental";
       } else {
         console.log("No changes detected. Index is up to date.");

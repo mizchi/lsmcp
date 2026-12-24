@@ -128,7 +128,7 @@ function getDirectoryStructure(
  */
 function checkIndexExists(rootPath: string): boolean {
   const stats = getIndexStats(rootPath);
-  return stats.totalFiles > 0;
+  return stats.totalFiles > 0 && !stats.partial;
 }
 
 export const getProjectOverviewTool: McpToolDef<
@@ -167,12 +167,8 @@ export const getProjectOverviewTool: McpToolDef<
             `Found ${files.length} files to index`,
           );
 
-          if (files.length > 0) {
-            await indexFiles(rootPath, files, {
-              concurrency: 5,
-              context,
-            });
-          }
+          // Without any, files that were indexed earlier are still removed
+          await indexFiles(rootPath, files, { concurrency: 5, context });
 
           const elapsed = Date.now() - startTime;
           debugLogWithPrefix(

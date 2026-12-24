@@ -67,12 +67,12 @@ export function getOrCreateIndex(
 }
 
 /**
- * Index files using the new implementation
+ * Index all files of a project or, with `partial`, only some that are needed
  */
 export async function indexFiles(
   rootPath: string,
   filePaths: string[],
-  options?: { concurrency?: number; context?: IndexerDeps },
+  options?: { concurrency?: number; context?: IndexerDeps; partial?: boolean },
 ): Promise<{
   success: boolean;
   totalFiles: number;
@@ -106,7 +106,11 @@ export async function indexFiles(
 
   try {
     // Index files
-    await index.indexFiles(filePaths, options?.concurrency);
+    if (options?.partial) {
+      await index.refreshFiles(filePaths, options.concurrency);
+    } else {
+      await index.indexFiles(filePaths, options?.concurrency);
+    }
 
     // Get stats
     const stats = index.getStats();
