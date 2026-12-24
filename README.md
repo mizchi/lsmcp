@@ -180,6 +180,14 @@ lsmcp includes built-in presets for popular language servers:
 
 For a comprehensive configuration example, see [examples/full-lsmcp-config.json](examples/full-lsmcp-config.json).
 
+To leave tools out of the server, pass their names to `--disable`:
+
+```bash
+lsmcp -p tsgo --disable write_memory,delete_memory
+```
+
+`lsmcp --list-tools` takes the same option and shows what is left.
+
 ## MCP Prompts
 
 lsmcp provides MCP prompts, which clients such as Claude Code expose as slash commands:

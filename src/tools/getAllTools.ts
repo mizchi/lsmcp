@@ -13,12 +13,21 @@ interface ServerToolsConfig extends ToolsConfig {
   unsupported?: string[];
 }
 
+/** The tools without those named by --disable */
+export function withoutDisabled(
+  tools: McpToolDef<any>[],
+  disabled: string[],
+): McpToolDef<any>[] {
+  return tools.filter((tool) => !disabled.includes(tool.name));
+}
+
 /** The tools that the server has with this configuration */
 export function getServerTools(
   lspClient: LSPClient,
   config: ServerToolsConfig,
+  disabled: string[] = [],
 ): McpToolDef<any>[] {
-  return [
+  const tools = [
     ...createLSPTools(lspClient).filter(
       (tool) => !config.unsupported?.includes(tool.name),
     ),
@@ -27,6 +36,7 @@ export function getServerTools(
     ...getSerenityToolsList(config),
     ...indexOnboardingTools,
   ];
+  return withoutDisabled(tools, disabled);
 }
 
 /**

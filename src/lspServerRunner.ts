@@ -11,7 +11,10 @@ import { adapterCandidates, spawnFirstWorking } from "./utils/binFinder.ts";
 import { type ExtendedLSMCPConfig } from "./config/loader.ts";
 import { promptHandlers } from "./mcp/prompts/promptHandlers.ts";
 
-export async function runLanguageServerWithConfig(config: ExtendedLSMCPConfig) {
+export async function runLanguageServerWithConfig(
+  config: ExtendedLSMCPConfig,
+  disabledTools: string[],
+) {
   debugLog(
     `[lsmcp] runLanguageServerWithConfig called with config: ${JSON.stringify(
       config,
@@ -74,7 +77,7 @@ export async function runLanguageServerWithConfig(config: ExtendedLSMCPConfig) {
     // Set context in server
     server.setContext(mcpContext);
 
-    server.registerTools(getServerTools(lspClient, config));
+    server.registerTools(getServerTools(lspClient, config, disabledTools));
 
     // Register prompts with the server
     server.registerPrompts(promptHandlers);
