@@ -108,7 +108,10 @@ describe("lsmcp index", () => {
 
   it("should fail when the cache cannot be opened", async () => {
     await mkdir(join(root, ".lsmcp/cache/symbols.db"), { recursive: true });
-    await expect(lsmcp("index")).rejects.toMatchObject({ code: 1 });
+    await expect(lsmcp("index")).rejects.toMatchObject({
+      code: 1,
+      stderr: expect.stringContaining("unable to open database file"),
+    });
     await configure("none/*.ts");
     await expect(lsmcp("index")).rejects.toMatchObject({
       code: 1,

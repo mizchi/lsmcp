@@ -26,8 +26,8 @@ type IndexerDeps = Partial<
 // Global index instances by root path
 const indexInstances = new Map<string, SymbolIndex>();
 
-/** The cache on disk or, where that is not possible, one in memory */
-function createCache(rootPath: string): SymbolCache {
+/** The cache on disk, or none where that is not possible */
+function createCache(rootPath: string): SymbolCache | undefined {
   // Use in-memory cache during vitest to avoid FS permissions under /test roots
   if (process.env.VITEST) {
     return new MemoryCache();
@@ -38,7 +38,7 @@ function createCache(rootPath: string): SymbolCache {
     errorLog(
       `[IndexerAdapter] The index will not be kept, as the symbol cache cannot be opened: ${error instanceof Error ? error.message : String(error)}`,
     );
-    return new MemoryCache();
+    return undefined;
   }
 }
 

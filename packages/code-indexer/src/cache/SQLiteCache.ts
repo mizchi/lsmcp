@@ -1,4 +1,4 @@
-import { mkdirSync, rmSync, statSync } from "node:fs";
+import { mkdirSync, renameSync, rmSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { SYMBOL_CACHE_SCHEMA_VERSION } from "@internal/types";
@@ -28,8 +28,12 @@ function openDatabase(path: string): DatabaseSync {
   }
 }
 
-/** Everything in the cache can be made again, so a damaged one is replaced */
+/**
+ * Everything in the cache can be made again, so a damaged one is moved away
+ * and replaced
+ */
 function openCache(path: string): DatabaseSync {
+  const inode = statSync(path, { throwIfNoEntry: false })?.ino;
   try {
     return openDatabase(path);
   } catch (error) {
@@ -38,9 +42,16 @@ function openCache(path: string): DatabaseSync {
     if (!DAMAGED.includes(code)) {
       throw error;
     }
-    errorLog(`The symbol cache is damaged and will be rebuilt: ${path}`);
-    for (const suffix of ["", "-journal", "-wal", "-shm"]) {
-      rmSync(path + suffix, { force: true });
+    // Another process can have replaced it in the meantime
+    if (statSync(path, { throwIfNoEntry: false })?.ino === inode) {
+      errorLog(
+        `The symbol cache is damaged and will be rebuilt. The old one is kept as ${path}.damaged`,
+      );
+      renameSync(path, `${path}.damaged`);
+      // SQLite would apply these to the new database
+      for (const suffix of ["-journal", "-wal", "-shm"]) {
+        rmSync(path + suffix, { force: true });
+      }
     }
     return openDatabase(path);
   }

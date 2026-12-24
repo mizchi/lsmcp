@@ -3,6 +3,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   truncateSync,
   utimesSync,
@@ -60,7 +61,9 @@ describe("SQLiteCache", () => {
       () => writeFileSync(path, "not a database".repeat(100)),
     ]) {
       damage();
+      const damaged = readFileSync(path);
       const replaced = new SQLiteCache(root);
+      expect(readFileSync(`${path}.damaged`)).toEqual(damaged);
       expect(await replaced.getAllFiles()).toEqual([]);
       await replaced.set(file, [symbol("a", 1)]);
       expect(await new SQLiteCache(root).getAllFiles()).toEqual([file]);
