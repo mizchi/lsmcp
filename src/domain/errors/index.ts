@@ -2,6 +2,8 @@
  * Unified error system for LSMCP
  */
 
+import { getInstallCommand } from "./installCommands.ts";
+
 /**
  * Error codes for categorizing errors
  */
@@ -142,17 +144,19 @@ export const errors = {
       ["find_references", "get_workspace_symbols"],
     ),
 
-  lspStartError: (language: string, error: string, context?: ErrorContext) =>
-    new LSMCPError(
+  lspStartError: (language: string, error: string, context?: ErrorContext) => {
+    const installCommand = getInstallCommand(language);
+    return new LSMCPError(
       ErrorCode.LSP_START_ERROR,
       `Failed to start ${language} language server: ${error}`,
       { ...context, language },
       [
         `Check if the ${language} language server is installed correctly`,
         "Try running the language server command manually to diagnose issues",
-        `Install command: ${getLSPInstallCommand(language)}`,
+        ...(installCommand ? [`Install command: ${installCommand}`] : []),
       ],
-    ),
+    );
+  },
 
   timeout: (operation: string, context?: ErrorContext) =>
     new LSMCPError(
@@ -198,30 +202,6 @@ export const errors = {
   generic: (message: string, context?: ErrorContext) =>
     new LSMCPError(ErrorCode.UNKNOWN_ERROR, message, context),
 };
-
-/**
- * Helper function to get LSP install command
- */
-function getLSPInstallCommand(language: string): string {
-  const commands: Record<string, string> = {
-    typescript: "npm install -g typescript typescript-language-server",
-    javascript: "npm install -g typescript typescript-language-server",
-    python: "pip install python-lsp-server[all]",
-    rust: "rustup component add rust-analyzer",
-    go: "go install golang.org/x/tools/gopls@latest",
-    java: "Download from https://download.eclipse.org/jdtls/",
-    "c++": "Install clangd from https://clangd.llvm.org/installation",
-    c: "Install clangd from https://clangd.llvm.org/installation",
-    ruby: "gem install solargraph",
-    fsharp: "dotnet tool install --global fsautocomplete",
-    moonbit: "moon update && moon install",
-  };
-
-  return (
-    commands[language.toLowerCase()] ||
-    `Check the documentation for ${language} language server installation`
-  );
-}
 
 /**
  * Get alternative tools for a language

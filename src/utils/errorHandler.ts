@@ -37,12 +37,18 @@ function handleKnownError(
     !context?.filePath
   ) {
     const language = context?.language || "unknown";
-    return errors.lspStartError(language, "Command not found", context);
+    const command = /spawn (.+) ENOENT/.exec(error.message)?.[1];
+    return errors.lspStartError(
+      language,
+      command ? `Command not found: ${command}` : "Command not found",
+      context,
+    );
   }
 
   // LSP server startup failed
   if (
     message.includes("lsp server exited") ||
+    message.includes("no lsp server binary") ||
     message.includes("failed to start")
   ) {
     const language = context?.language || "unknown";
@@ -106,12 +112,28 @@ if (import.meta.vitest) {
         const error = new Error("command not found: rust-analyzer");
         const context: ErrorContext = {
           operation: "LSP startup",
-          language: "rust",
+          language: "rust-analyzer",
         };
 
         const formatted = formatError(error, context);
-        expect(formatted).toContain("Failed to start rust language server");
+        expect(formatted).toContain(
+          "Failed to start rust-analyzer language server",
+        );
         expect(formatted).toContain("rustup component add rust-analyzer");
+      });
+
+      it("should name the missing command and how to install the server", () => {
+        const error = new Error("LSP server process error: spawn gopls ENOENT");
+        const formatted = formatError(error, { language: "gopls" });
+        expect(formatted).toContain("Command not found: gopls");
+        expect(formatted).toContain("go install golang.org/x/tools/gopls");
+      });
+
+      it("should tell how to install a server of which no binary was found", () => {
+        const error = new Error("No LSP server binary specified or found");
+        const formatted = formatError(error, { language: "ocaml" });
+        expect(formatted).toContain("Failed to start ocaml language server");
+        expect(formatted).toContain("opam install ocaml-lsp-server");
       });
 
       it("should format file not found error", () => {
