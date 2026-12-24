@@ -8,6 +8,8 @@ import { pathToFileURL } from "url";
 import type { SymbolEntry } from "../symbolEntry.ts";
 import { existsSync, readFileSync, statSync } from "fs";
 import { errorLog } from "../../../../src/utils/debugLog.ts";
+import { stripComments } from "../utils/stripComments.ts";
+import { directoriesUpTo, resolveTsconfigPaths } from "./tsconfigPaths.ts";
 
 /**
  * Import information extracted from source file
@@ -34,149 +36,59 @@ interface SymbolResolution {
   resolvedPath: string;
 }
 
+const NAME = String.raw`[\p{ID_Continue}$]+`;
+/** Matches code whose white space is single characters, to be fast on any */
+const IMPORT = new RegExp(
+  [
+    String.raw`import\b(?<=(?:^|[;}])\s?import)\s?`,
+    // `type` can also be the name of a default import
+    String.raw`(?:(?<type>type)\b(?!\s?(?:,|from\s?["'])))?\s?`,
+    String.raw`(?:(?<name>${NAME})?\s?,?\s?`,
+    String.raw`(?:\*\s?as\s(?<namespace>${NAME})|\{(?<names>[^{}]*)\})?\s?from\s?)?`,
+    String.raw`(?<quote>["'])(?<source>[^"'\n]+)\k<quote>`,
+  ].join(""),
+  "gmu",
+);
+
 /**
  * Parse import statements from TypeScript source code
  */
 export function parseImports(sourceCode: string): ImportInfo[] {
-  const imports: ImportInfo[] = [];
-
-  // Note: These patterns are for reference only, actual parsing is done below
-  // const patterns = [
-  //   // import { ok, Ok, Err } from 'neverthrow'
-  //   /import\s+(?:type\s+)?{([^}]+)}\s+from\s+['"]([^'"]+)['"]/g,
-  //   // import * as Result from 'neverthrow'
-  //   /import\s+(?:type\s+)?\*\s+as\s+(\w+)\s+from\s+['"]([^'"]+)['"]/g,
-  //   // import ok from 'neverthrow'
-  //   /import\s+(?:type\s+)?(\w+)\s+from\s+['"]([^'"]+)['"]/g,
-  //   // import ok, { Ok, Err } from 'neverthrow'
-  //   /import\s+(?:type\s+)?(\w+)\s*,\s*{([^}]+)}\s+from\s+['"]([^'"]+)['"]/g,
-  // ];
-
-  // Parse named imports
-  const namedImportRegex =
-    /import\s+(type\s+)?{([^}]+)}\s+from\s+['"]([^'"]+)['"]/g;
-  let match;
-
-  while ((match = namedImportRegex.exec(sourceCode)) !== null) {
-    const isTypeOnly = !!match[1];
-    const specifiersStr = match[2];
-    const source = match[3];
-
-    const specifiers = parseSpecifiers(specifiersStr);
-    imports.push({
-      source,
-      specifiers,
-      isTypeOnly,
-    });
-  }
-
-  // Parse namespace imports
-  const namespaceImportRegex =
-    /import\s+(type\s+)?\*\s+as\s+(\w+)\s+from\s+['"]([^'"]+)['"]/g;
-  sourceCode.replace(
-    namespaceImportRegex,
-    (fullMatch, typeKeyword, name, source) => {
-      imports.push({
-        source,
-        specifiers: [
-          {
-            imported: "*",
-            local: name,
-            isNamespace: true,
-          },
-        ],
-        isTypeOnly: !!typeKeyword,
-      });
-      return fullMatch;
-    },
+  const code = stripComments(sourceCode).replace(/\s+/g, (space) =>
+    space.includes("\n") ? "\n" : " ",
   );
-
-  // Parse default imports
-  const defaultImportRegex =
-    /import\s+(type\s+)?(\w+)\s+from\s+['"]([^'"]+)['"]/g;
-  sourceCode.replace(
-    defaultImportRegex,
-    (fullMatch, typeKeyword, name, source) => {
-      // Skip if this is part of a combined import (has comma after)
-      if (fullMatch.includes(",")) return fullMatch;
-
-      imports.push({
-        source,
-        specifiers: [
-          {
-            imported: "default",
-            local: name,
-            isDefault: true,
-          },
-        ],
-        isTypeOnly: !!typeKeyword,
-      });
-      return fullMatch;
-    },
-  );
-
-  // Parse combined default and named imports
-  const combinedImportRegex =
-    /import\s+(type\s+)?(\w+)\s*,\s*{([^}]+)}\s+from\s+['"]([^'"]+)['"]/g;
-  sourceCode.replace(
-    combinedImportRegex,
-    (fullMatch, typeKeyword, defaultName, namedSpecifiers, source) => {
-      const specifiers: ImportSpecifier[] = [
-        {
-          imported: "default",
-          local: defaultName,
-          isDefault: true,
-        },
-        ...parseSpecifiers(namedSpecifiers),
-      ];
-
-      imports.push({
-        source,
-        specifiers,
-        isTypeOnly: !!typeKeyword,
-      });
-      return fullMatch;
-    },
-  );
-
-  return imports;
+  return [...code.matchAll(IMPORT)].map(({ groups }) => {
+    const { type, name, namespace, names, source } = groups!;
+    const specifiers: ImportSpecifier[] = [];
+    if (name) {
+      specifiers.push({ imported: "default", local: name, isDefault: true });
+    }
+    if (namespace) {
+      specifiers.push({ imported: "*", local: namespace, isNamespace: true });
+    }
+    specifiers.push(...parseSpecifiers(names ?? ""));
+    return { source, specifiers, isTypeOnly: type !== undefined };
+  });
 }
+
+const SPECIFIER = new RegExp(
+  // `type` can stand in front of a single name: import { type A, b }
+  String.raw`^(?:type\s+(?!as\s+${NAME}$))?(?:(${NAME})|["'](.+)["'])(?:\s+as\s+(${NAME}))?$`,
+  "u",
+);
 
 /**
  * Parse import specifiers from a string like "ok, Ok as OkType, Err"
  */
 function parseSpecifiers(specifiersStr: string): ImportSpecifier[] {
-  const specifiers: ImportSpecifier[] = [];
-  const parts = specifiersStr.split(",");
-
-  for (const part of parts) {
-    // `type` can stand in front of a single name: import { type A, b }
-    const name = part.trim();
-    const trimmed = /^type\s+as\s+\w+$/.test(name)
-      ? name
-      : name.replace(/^type\s+/, "");
-    if (!trimmed) continue;
-
-    // Check for "as" alias
-    const asMatch = trimmed.match(/^(\w+)\s+as\s+(\w+)$/);
-    if (asMatch) {
-      specifiers.push({
-        imported: asMatch[1],
-        local: asMatch[2],
-      });
-    } else {
-      // No alias, imported name is same as local
-      const name = trimmed.match(/^(\w+)$/)?.[1];
-      if (name) {
-        specifiers.push({
-          imported: name,
-          local: name,
-        });
-      }
+  return specifiersStr.split(",").flatMap((part) => {
+    const match = part.trim().match(SPECIFIER);
+    if (!match) {
+      return [];
     }
-  }
-
-  return specifiers;
+    const imported = match[1] ?? match[2];
+    return [{ imported, local: match[3] ?? imported }];
+  });
 }
 
 const EXTENSIONS = [
@@ -304,21 +216,8 @@ function directoryTargets(directory: string): string[] {
   ];
 }
 
-/**
- * Resolve module path from import source
- */
-export function resolveModulePath(
-  importSource: string,
-  fromFile: string,
-  projectRoot: string,
-): string | null {
-  // Handle relative imports
-  if (importSource.startsWith(".")) {
-    return resolveFile(resolve(dirname(fromFile), importSource));
-  }
-
-  // Handle node_modules imports
-  const nodeModules = join(projectRoot, "node_modules");
+/** What an import of a package can read in a node_modules directory */
+function packageTargets(nodeModules: string, importSource: string): string[] {
   const parts = importSource.split("/");
   const packageName = parts
     .splice(0, importSource.startsWith("@") ? 2 : 1)
@@ -326,7 +225,7 @@ export function resolveModulePath(
   const packagePath = join(nodeModules, packageName);
   const subpath = ["."].concat(parts).join("/");
 
-  const targets = [
+  return [
     ...resolveExports(readManifest(packagePath)?.exports, subpath)
       // Others are not valid, as they can lead out of the package
       .filter(
@@ -340,11 +239,43 @@ export function resolveModulePath(
       join(nodeModules, "@types", importSource.replace(/^@([^/]+)\//, "$1__")),
     ),
   ];
+}
 
-  for (const target of targets) {
+/**
+ * Resolve module path from import source
+ */
+export function resolveModulePath(
+  importSource: string,
+  fromFile: string,
+  projectRoot: string,
+): string | null {
+  // Handle relative imports
+  if (importSource.startsWith(".")) {
+    return resolveFile(resolve(dirname(fromFile), importSource));
+  }
+
+  for (const path of resolveTsconfigPaths(
+    importSource,
+    fromFile,
+    projectRoot,
+  )) {
+    const file = directoryTargets(path).map(resolveFile).find(Boolean);
+    if (file) {
+      return file;
+    }
+  }
+
+  // A package of a workspace can have its own node_modules
+  for (const directory of directoriesUpTo(projectRoot, dirname(fromFile))) {
+    const targets = packageTargets(
+      join(directory, "node_modules"),
+      importSource,
+    );
     // Only files with types are of use, not the code of a package
-    const file = resolveFile(target);
-    if (file && /\.[mc]?tsx?$/.test(file)) {
+    const file = targets
+      .map(resolveFile)
+      .find((path) => path && /\.[mc]?tsx?$/.test(path));
+    if (file) {
       return file;
     }
   }
