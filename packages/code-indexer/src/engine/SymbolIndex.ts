@@ -5,7 +5,7 @@
 
 import { EventEmitter } from "events";
 import { fileURLToPath, pathToFileURL } from "url";
-import { relative, resolve } from "path";
+import { normalize, relative, resolve, sep } from "path";
 import type { FileSystemApi } from "@internal/types";
 import type {
   IndexedSymbol,
@@ -16,7 +16,6 @@ import type {
   SymbolCache,
   IndexErrorEvent,
 } from "./types.ts";
-import { SymbolKind } from "vscode-languageserver-types";
 import {
   getGitHashAsync,
   getModifiedFilesAsync,
@@ -38,9 +37,6 @@ const MAX_TRIES = 3;
 
 export class SymbolIndex extends EventEmitter {
   private fileIndex: Map<string, FileSymbols> = new Map();
-  private symbolIndex: Map<string, Set<string>> = new Map(); // name -> file URIs
-  private kindIndex: Map<SymbolKind, Set<string>> = new Map(); // kind -> file URIs
-  private containerIndex: Map<string, Set<string>> = new Map(); // container -> file URIs
   private stats: IndexStats = {
     totalFiles: 0,
     totalSymbols: 0,
@@ -263,10 +259,7 @@ export class SymbolIndex extends EventEmitter {
 
     this.fileStamps.delete(absolutePath);
     this.failures.delete(absolutePath);
-    const fileSymbols = this.fileIndex.get(uri);
-    if (fileSymbols) {
-      this.removeFromIndices(fileSymbols.symbols, uri);
-      this.fileIndex.delete(uri);
+    if (this.fileIndex.delete(uri)) {
       this.updateStats();
     }
 
@@ -285,103 +278,10 @@ export class SymbolIndex extends EventEmitter {
    * Query symbols
    */
   querySymbols(query: SymbolQuery): IndexedSymbol[] {
-    let fileUris = new Set<string>();
-
-    // Start with all files if no specific filters
-    if (!query.name && !query.kind && !query.file) {
-      fileUris = new Set(this.fileIndex.keys());
-    }
-
-    // Filter by name (partial match)
-    if (query.name) {
-      const nameUris = new Set<string>();
-      // Check all symbol names for partial match
-      for (const [symbolName, uris] of this.symbolIndex) {
-        if (symbolName.includes(query.name)) {
-          uris.forEach((uri) => nameUris.add(uri));
-        }
-      }
-      if (fileUris.size === 0) {
-        fileUris = nameUris;
-      } else {
-        fileUris = new Set([...fileUris].filter((uri) => nameUris.has(uri)));
-      }
-    }
-
-    // Filter by kind
-    if (query.kind) {
-      const kinds = Array.isArray(query.kind) ? query.kind : [query.kind];
-      const kindUris = new Set<string>();
-
-      for (const kind of kinds) {
-        const uris = this.kindIndex.get(kind) || new Set();
-        uris.forEach((uri) => kindUris.add(uri));
-      }
-
-      if (fileUris.size === 0) {
-        fileUris = kindUris;
-      } else {
-        fileUris = new Set([...fileUris].filter((uri) => kindUris.has(uri)));
-      }
-    }
-
-    // Filter by container
-    if (query.containerName) {
-      const containerUris =
-        this.containerIndex.get(query.containerName) || new Set();
-      if (fileUris.size === 0) {
-        fileUris = containerUris;
-      } else {
-        fileUris = new Set(
-          [...fileUris].filter((uri) => containerUris.has(uri)),
-        );
-      }
-    }
-
-    // Filter by file
-    if (query.file) {
-      const targetUri = pathToFileURL(
-        resolve(this.rootPath, query.file),
-      ).toString();
-      // Check if the file exists in the index
-      if (this.fileIndex.has(targetUri)) {
-        // If no other filters were applied, start with this file
-        if (
-          fileUris.size === 0 &&
-          !query.name &&
-          !query.kind &&
-          !query.containerName
-        ) {
-          fileUris = new Set([targetUri]);
-        } else if (fileUris.has(targetUri)) {
-          fileUris = new Set([targetUri]);
-        } else {
-          fileUris = new Set();
-        }
-      } else {
-        // Try to find a matching file by relative path
-        for (const [uri] of this.fileIndex) {
-          if (uri.endsWith(query.file) || uri.includes(query.file)) {
-            fileUris = new Set([uri]);
-            break;
-          }
-        }
-      }
-    }
-
-    // Collect matching symbols
-    const results: IndexedSymbol[] = [];
-
-    for (const uri of fileUris) {
-      const fileSymbols = this.fileIndex.get(uri);
-      if (!fileSymbols) continue;
-
-      const matchingSymbols = this.filterSymbols(fileSymbols.symbols, query);
-
-      results.push(...matchingSymbols);
-    }
-
-    return results;
+    const files = query.file
+      ? this.findFiles(query.file)
+      : [...this.fileIndex.values()];
+    return files.flatMap(({ symbols }) => this.filterSymbols(symbols, query));
   }
 
   /**
@@ -540,130 +440,49 @@ export class SymbolIndex extends EventEmitter {
     symbols: IndexedSymbol[],
     contentHash?: string,
   ): void {
-    // Store in file index
-    this.fileIndex.set(uri, {
-      contentHash,
-      symbols,
-    });
-
-    // Update indices
-    this.updateIndices(symbols, uri);
+    this.fileIndex.set(uri, { contentHash, symbols });
   }
 
-  private updateIndices(symbols: IndexedSymbol[], uri: string): void {
-    const processSymbol = (symbol: IndexedSymbol, containerName?: string) => {
-      // Update name index
-      if (!this.symbolIndex.has(symbol.name)) {
-        this.symbolIndex.set(symbol.name, new Set());
-      }
-      this.symbolIndex.get(symbol.name)!.add(uri);
-
-      // Update kind index
-      if (!this.kindIndex.has(symbol.kind)) {
-        this.kindIndex.set(symbol.kind, new Set());
-      }
-      this.kindIndex.get(symbol.kind)!.add(uri);
-
-      // Update container index
-      if (containerName) {
-        if (!this.containerIndex.has(containerName)) {
-          this.containerIndex.set(containerName, new Set());
-        }
-        this.containerIndex.get(containerName)!.add(uri);
-      }
-
-      // Process children
-      if (symbol.children) {
-        for (const child of symbol.children) {
-          processSymbol(child, symbol.name);
-        }
-      }
-    };
-
-    for (const symbol of symbols) {
-      processSymbol(symbol);
+  /** The file at a path or, if it is not indexed, those with it in their path */
+  private findFiles(file: string): FileSymbols[] {
+    const uri = pathToFileURL(resolve(this.rootPath, file)).toString();
+    const exact = this.fileIndex.get(uri);
+    if (exact) {
+      return [exact];
     }
-  }
-
-  private removeFromIndices(symbols: IndexedSymbol[], uri: string): void {
-    const processSymbol = (symbol: IndexedSymbol) => {
-      // Remove from name index
-      const nameUris = this.symbolIndex.get(symbol.name);
-      if (nameUris) {
-        nameUris.delete(uri);
-        if (nameUris.size === 0) {
-          this.symbolIndex.delete(symbol.name);
-        }
-      }
-
-      // Remove from kind index
-      const kindUris = this.kindIndex.get(symbol.kind);
-      if (kindUris) {
-        kindUris.delete(uri);
-        if (kindUris.size === 0) {
-          this.kindIndex.delete(symbol.kind);
-        }
-      }
-
-      // Process children
-      if (symbol.children) {
-        for (const child of symbol.children) {
-          processSymbol(child);
-        }
-      }
-    };
-
-    for (const symbol of symbols) {
-      processSymbol(symbol);
-    }
+    const part = normalize(file).split(sep).join("/");
+    return [...this.fileIndex]
+      .filter(([uri]) =>
+        relative(this.rootPath, fileURLToPath(uri))
+          .split(sep)
+          .join("/")
+          .includes(part),
+      )
+      .map(([, symbols]) => symbols);
   }
 
   private filterSymbols(
     symbols: IndexedSymbol[],
     query: SymbolQuery,
   ): IndexedSymbol[] {
+    const name = query.name?.toLowerCase();
+    const kinds = query.kind === undefined ? undefined : [query.kind].flat();
     const results: IndexedSymbol[] = [];
 
-    const processSymbol = (symbol: IndexedSymbol, containerName?: string) => {
-      let matches = true;
-
-      // Check name (case-insensitive)
+    const processSymbol = (symbol: IndexedSymbol) => {
       if (
-        query.name &&
-        !symbol.name.toLowerCase().includes(query.name.toLowerCase())
+        (!name || symbol.name.toLowerCase().includes(name)) &&
+        (!kinds || kinds.includes(symbol.kind)) &&
+        (!query.containerName || symbol.containerName === query.containerName)
       ) {
-        matches = false;
-      }
-
-      // Check kind
-      if (query.kind) {
-        const kinds = Array.isArray(query.kind) ? query.kind : [query.kind];
-        if (!kinds.includes(symbol.kind)) {
-          matches = false;
-        }
-      }
-
-      // Check container
-      if (query.containerName && containerName !== query.containerName) {
-        matches = false;
-      }
-
-      if (matches) {
         results.push(symbol);
       }
-
-      // Process children if needed
-      if (query.includeChildren !== false && symbol.children) {
-        for (const child of symbol.children) {
-          processSymbol(child, symbol.name);
-        }
+      if (query.includeChildren !== false) {
+        symbol.children?.forEach(processSymbol);
       }
     };
 
-    for (const symbol of symbols) {
-      processSymbol(symbol);
-    }
-
+    symbols.forEach(processSymbol);
     return results;
   }
 

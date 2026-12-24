@@ -199,6 +199,47 @@ describe("Indexer Integration", () => {
     expect(file2Symbols[0].name).toBe("File2Function");
   });
 
+  it.each([
+    [{ name: "userservice" }, ["UserService", "UserServiceTest"]],
+    [{ name: "LOAD" }, ["load"]],
+    [{ name: "missing", kind: SymbolKind.Class }, []],
+    [{ name: "load", containerName: "Missing" }, []],
+    [{ containerName: "UserService" }, ["load"]],
+    [{ kind: SymbolKind.Class }, ["UserService", "UserServiceTest"]],
+    [{ file: "user.ts" }, ["UserService", "load"]],
+    [{ file: "./src/" }, ["UserService", "load", "UserServiceTest"]],
+    [{ file: "user", name: "test" }, ["UserServiceTest"]],
+    [{ file: "missing" }, []],
+    // Not a part of the paths relative to the root
+    [{ file: "project" }, []],
+  ])("should find the symbols for %j", async (query, names) => {
+    const range = {
+      start: { line: 0, character: 0 },
+      end: { line: 1, character: 0 },
+    };
+    const symbol = (name: string, kind: SymbolKind, children: any[] = []) => ({
+      name,
+      kind,
+      range,
+      selectionRange: range,
+      children,
+    });
+    vi.mocked(mockLSPClient.getDocumentSymbols).mockImplementation(
+      async (uri: string) => [
+        uri.endsWith("user.ts")
+          ? symbol("UserService", SymbolKind.Class, [
+              symbol("load", SymbolKind.Method),
+            ])
+          : symbol("UserServiceTest", SymbolKind.Class),
+      ],
+    );
+    await symbolIndex.indexFiles(["src/user.ts", "src/user.test.ts"]);
+
+    // Files are indexed at the same time, so their order can differ
+    const found = symbolIndex.querySymbols(query).map((s) => s.name);
+    expect(found.sort()).toEqual([...names].sort());
+  });
+
   it("should use cache on second index", async () => {
     const symbols = [
       {
