@@ -6,7 +6,7 @@ import type { McpToolDef } from "@internal/types";
 const replaceRegexSchema = z.object({
   root: z.string().describe("Root directory for resolving relative paths"),
   relativePath: z.string().describe("The relative path to the file"),
-  regex: z.string().describe("Python-style regular expression to match"),
+  regex: z.string().describe("JavaScript regular expression to match"),
   repl: z
     .string()
     .describe("Replacement string with backreferences like $1, $2"),

@@ -42,7 +42,7 @@ const coreTools = {
 };
 
 // Tools for TypeScript projects
-const typescriptTools = {
+export const typescriptTools = {
   indexExternalLibraries: indexExternalLibrariesToolDef,
   getTypescriptDependencies: getTypescriptDependenciesToolDef,
   searchExternalLibrarySymbols: searchExternalLibrarySymbolsToolDef,
@@ -51,7 +51,7 @@ const typescriptTools = {
   parseImports: parseImportsToolDef,
 };
 
-interface ToolsConfig {
+export interface ToolsConfig {
   languageFeatures?: { typescript?: { enabled?: boolean } };
 }
 

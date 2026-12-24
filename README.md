@@ -1,7 +1,7 @@
 # lsmcp - Language Service Protocol MCP
 
 [![CI](https://github.com/mizchi/lsmcp/actions/workflows/ci.yml/badge.svg)](https://github.com/mizchi/lsmcp/actions/workflows/ci.yml)
-[![Language Server Tests](https://github.com/mizchi/lsmcp/actions/workflows/language-tests.yml/badge.svg)](https://github.com/mizchi/lsmcp/actions/workflows/language-tests.yml)
+[![Language Server Tests](https://github.com/mizchi/lsmcp/actions/workflows/ci-adapters.yml/badge.svg)](https://github.com/mizchi/lsmcp/actions/workflows/ci-adapters.yml)
 [![npm version](https://badge.fury.io/js/@mizchi%2Flsmcp.svg)](https://www.npmjs.com/package/@mizchi/lsmcp)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
@@ -154,7 +154,9 @@ lsmcp includes built-in presets for popular language servers:
 
 - **`tsgo`** - TypeScript (Recommended)
 - **`typescript`** - `tsc --lsp` for TypeScript 7+ or typescript-language-server for older
-- **`rust-analyzer`** - Rust Analyser
+- **`rust-analyzer`** - Rust Analyzer
+- **`pyright`** - Python (Pyright)
+- **`ruff`** - Python (Ruff)
 - **`moonbit`** - MoonBit
 - **`fsharp`** - F# (fsautocomplete)
 - **`deno`** - Deno TypeScript/JavaScript
@@ -188,9 +190,7 @@ lsmcp provides MCP prompts, which clients such as Claude Code expose as slash co
 
 ## Tools
 
-lsmcp provides comprehensive MCP tools for code analysis and manipulation:
-
-Note: Tool names listed below are the raw MCP tool names (snake_case, e.g. get_hover). Some clients display them with a server-qualified prefix (e.g. mcp**lsmcp**get_hover). For naming conventions and module boundaries, see [`docs/TOOL_REFERENCE.md`](docs/TOOL_REFERENCE.md).
+The arguments of each tool are in [docs/TOOL_REFERENCE.md](docs/TOOL_REFERENCE.md). Some clients show the names with a prefix, such as `mcp__lsmcp__lsp_get_hover`.
 
 ### Core LSP Tools
 
@@ -214,7 +214,7 @@ Note: Tool names listed below are the raw MCP tool names (snake_case, e.g. get_h
 - **search_symbols** - Fast symbol search using pre-built index (auto-creates index if needed)
 - **get_symbol_details** - Get comprehensive details about a symbol (hover, definition, references)
 
-### External Library Tools
+### External Library Tools (TypeScript)
 
 - **index_external_libraries** - Index TypeScript declaration files from node_modules
 - **get_typescript_dependencies** - List available TypeScript dependencies
@@ -240,16 +240,16 @@ Note: Tool names listed below are the raw MCP tool names (snake_case, e.g. get_h
 - **write_memory** - Create or update memories
 - **delete_memory** - Remove memories
 
-## Performance Optimization
+### Guidance
 
-LSMCP includes several performance optimizations:
+- **index_onboarding** - Get instructions to set up the symbol index
+- **get_symbol_search_guidance** - Get guidance on searching for symbols
+- **get_compression_guidance** - Get guidance on token compression analysis
 
-- **Incremental Indexing**: Only modified files are re-indexed
-- **Memory Monitoring**: Automatic garbage collection when memory usage is high
-- **Batch Processing**: Efficient concurrent file processing
-- **Smart Caching**: 15-minute cache for frequently accessed data
+## Symbol Index
 
-Configuration options in `.lsmcp/config.json`:
+The index of symbols is kept in `.lsmcp/cache/`, and only files that changed are indexed again. `indexConcurrency` is the number of files that are indexed at once, and `ignorePatterns` replaces the default patterns of files to leave out:
+
 ```json
 {
   "settings": {
@@ -268,9 +268,6 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for detailed development setup, testing i
 pnpm install
 pnpm build
 pnpm test
-
-# Run with memory monitoring
-node --expose-gc dist/lsmcp.js
 ```
 
 ### Debug Logging
