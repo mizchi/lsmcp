@@ -5,7 +5,7 @@ import fs from "fs/promises";
 import { pathToFileURL } from "url";
 import { SignatureHelp } from "@internal/types";
 import type { McpToolDef } from "@internal/types";
-import { resolveLineParameter } from "@internal/lsp-client";
+import { findEndOfText, resolveLineParameter } from "@internal/lsp-client";
 import { withLSPDocument } from "./common.ts";
 
 const schemaShape = {
@@ -133,17 +133,11 @@ async function handleGetSignatureHelp(
   if (column !== undefined) {
     character = column;
   } else if (textTarget) {
-    // Find the position within or after the textTarget text
-    const targetIndex = lineText.indexOf(textTarget);
-    if (targetIndex !== -1) {
-      // Position cursor inside the function call (usually after the opening parenthesis)
-      character = targetIndex + textTarget.length;
-      // Look for opening parenthesis after the textTarget
-      const afterTarget = lineText.substring(character);
-      const parenIndex = afterTarget.indexOf("(");
-      if (parenIndex !== -1) {
-        character += parenIndex + 1;
-      }
+    character = findEndOfText(lineText, textTarget);
+    // Go into the call, unless the text already leads there
+    const parenIndex = lineText.indexOf("(", character);
+    if (!textTarget.includes("(") && parenIndex !== -1) {
+      character = parenIndex + 1;
     }
   } else {
     // Default to first non-whitespace character

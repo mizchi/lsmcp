@@ -1,5 +1,5 @@
 import type { LSPClient } from "@internal/lsp-client";
-import type { McpToolDef } from "@internal/types";
+import type { McpToolDef, Position } from "@internal/types";
 import { z } from "zod";
 import { err, ok, type Result } from "neverthrow";
 import { readFileSync } from "fs";
@@ -7,7 +7,7 @@ import path from "path";
 import type { ErrorContext } from "@internal/lsp-client";
 import {
   formatError,
-  validateLineAndSymbol,
+  findSymbolPosition,
   toFilePath,
 } from "@internal/lsp-client";
 import { pathToFileURL } from "url";
@@ -35,7 +35,9 @@ const schema = z.object({
   column: z
     .number()
     .optional()
-    .describe("Character position in the line (0-based)"),
+    .describe(
+      "Position in the line (0-based), to choose if the symbol is there several times",
+    ),
   symbolName: z.string().describe("Name of the symbol to find references for"),
 });
 
@@ -83,17 +85,9 @@ async function findReferencesWithLSP(
     }
 
     // Validate line and symbol
-    let targetLine: number;
-    let symbolPosition: number;
+    let position: Position;
     try {
-      const result = validateLineAndSymbol(
-        fileContent,
-        request.line,
-        request.symbolName,
-        request.relativePath,
-      );
-      targetLine = result.lineIndex;
-      symbolPosition = result.symbolIndex;
+      position = findSymbolPosition(fileContent, request.symbolName, request);
     } catch (error) {
       const context: ErrorContext = {
         operation: "symbol validation",
@@ -110,10 +104,7 @@ async function findReferencesWithLSP(
     // Give LSP server time to process the document
     await new Promise<void>((resolve) => setTimeout(resolve, 1000));
     // Find references
-    const locations = await client.findReferences(fileUri, {
-      line: targetLine,
-      character: symbolPosition,
-    });
+    const locations = await client.findReferences(fileUri, position);
 
     // Convert LSP locations to our Reference format
     const references: Reference[] = [];

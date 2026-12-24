@@ -12,10 +12,9 @@ import { readFile } from "fs/promises";
 import { existsSync } from "fs";
 import {
   withLSPOperation,
-  resolveLineParameter,
+  findSymbolPosition,
   toFilePath,
 } from "@internal/lsp-client";
-import { findSymbolInLine } from "../../features/ts/utils/findSymbolInLine.ts";
 
 const schema = z.object({
   root: z.string().describe("Root directory for the project").optional(),
@@ -150,41 +149,14 @@ async function getSymbolDetailsImpl(
 
   try {
     const fileContent = await readFile(absolutePath, "utf-8");
-    const lines = fileContent.split("\n");
     const fileUri = pathToFileURL(absolutePath).toString();
-
-    // Resolve line number
-    const lineIndex = resolveLineParameter(lines, args.line);
-    if (lineIndex === -1) {
-      return {
-        symbol: args.symbol,
-        file: args.relativePath,
-        position: { line: 0, character: 0 },
-        error: `Line not found: ${args.line}`,
-      };
-    }
-
-    // Find symbol position in line
-    const symbolResult = findSymbolInLine(lines[lineIndex], args.symbol);
-    if ("error" in symbolResult) {
-      return {
-        symbol: args.symbol,
-        file: args.relativePath,
-        position: { line: lineIndex + 1, character: 0 },
-        error: `Symbol "${args.symbol}" not found on line ${lineIndex + 1}`,
-      };
-    }
-
-    const position = {
-      line: lineIndex,
-      character: symbolResult.characterIndex,
-    };
+    const position = findSymbolPosition(fileContent, args.symbol, args);
     const result: SymbolDetails = {
       symbol: args.symbol,
       file: args.relativePath,
       position: {
-        line: lineIndex + 1,
-        character: symbolResult.characterIndex + 1,
+        line: position.line + 1,
+        character: position.character + 1,
       },
     };
 
@@ -322,12 +294,12 @@ async function getSymbolDetailsImpl(
 function formatSymbolDetails(details: SymbolDetails): string {
   let output = `## Symbol Details: ${details.symbol}\n\n`;
 
-  output += `**Location:** ${details.file}:${details.position.line}:${details.position.character}\n\n`;
-
   if (details.error) {
-    output += `**Error:** ${details.error}\n`;
+    output += `**File:** ${details.file}\n\n**Error:** ${details.error}\n`;
     return output;
   }
+
+  output += `**Location:** ${details.file}:${details.position.line}:${details.position.character}\n\n`;
 
   // Hover information
   if (details.hover) {

@@ -5,7 +5,7 @@ import { err, ok, type Result } from "neverthrow";
 import type { McpToolDef } from "@internal/types";
 import {
   debug,
-  validateLineAndSymbol,
+  findSymbolPosition,
   toFilePath,
   toFileUri,
 } from "@internal/lsp-client";
@@ -33,12 +33,20 @@ const schema = z.object({
   line: commonSchemas.line,
   column: commonSchemas.character
     .optional()
-    .describe("Character position in the line (0-based)"),
+    .describe(
+      "Position in the line (0-based), to choose if the symbol is there several times",
+    ),
   symbolName: commonSchemas.symbolName.describe(
     "Name of the symbol to get definitions for",
   ),
-  before: commonSchemas.before.optional(),
-  after: commonSchemas.after.optional(),
+  before: z
+    .number()
+    .optional()
+    .describe("Number of lines to show before the definition (default: 2)"),
+  after: z
+    .number()
+    .optional()
+    .describe("Number of lines to show after the definition (default: 2)"),
   includeBody: commonSchemas.includeBody
     .optional()
     .describe(
@@ -138,13 +146,11 @@ async function getDefinitionsWithLSP(
     );
 
     // Validate line and symbol
-    const { lineIndex: targetLine, symbolIndex: symbolPosition } =
-      validateLineAndSymbol(
-        fileContent,
-        request.line,
-        request.symbolName,
-        request.relativePath,
-      );
+    const position = findSymbolPosition(
+      fileContent,
+      request.symbolName,
+      request,
+    );
 
     // Open document in LSP
     client.openDocument(fileUri, fileContent);
@@ -154,15 +160,12 @@ async function getDefinitionsWithLSP(
 
     debug("[lspGetDefinitions] Getting definition for:", {
       fileUri,
-      position: { line: targetLine, character: symbolPosition },
+      position,
       symbolName: request.symbolName,
     });
 
     // Get definition
-    const result = await client.getDefinition(fileUri, {
-      line: targetLine,
-      character: symbolPosition,
-    });
+    const result = await client.getDefinition(fileUri, position);
 
     // Normalize result to array
     const locations = result ? (Array.isArray(result) ? result : [result]) : [];
@@ -178,8 +181,8 @@ async function getDefinitionsWithLSP(
 
     // Convert LSP locations to our Definition format
     const definitions: Definition[] = [];
-    const contextBefore = request.before || 2;
-    const contextAfter = request.after || 2;
+    const contextBefore = request.before ?? 2;
+    const contextAfter = request.after ?? 2;
 
     if (locations.length === 0) {
       debug("[lspGetDefinitions] No definitions found");
