@@ -61,11 +61,11 @@ export { toFilePath, toFileUri } from "./utils/uri.ts";
 export { findEditOutsideRoot, isInsideRoot } from "./managers/workspace.ts";
 export { applyTextEdits } from "./utils/textEdits.ts";
 export { withTemporaryDocument } from "./utils/documentManager.ts";
-export { validateLineAndSymbol } from "./utils/validation.ts";
 export {
-  resolveLineIndexOrThrow,
+  findEndOfText,
+  findSymbolPosition,
   resolveLineParameter,
-} from "./utils/lineResolver.ts";
+} from "./utils/position.ts";
 export { type ErrorContext, formatError } from "./utils/formatError.ts";
 export { loadFileContext } from "./utils/fileContext.ts";
 export { withLSPOperation } from "./client/lspOperations.ts";

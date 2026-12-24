@@ -6,7 +6,8 @@ import type { McpToolDef } from "@internal/types";
 import {
   loadFileContext,
   withTemporaryDocument,
-  resolveLineIndexOrThrow,
+  findEndOfText,
+  resolveLineParameter,
   filterCompletionItems,
 } from "@internal/lsp-client";
 
@@ -137,21 +138,17 @@ async function handleGetCompletion(
     relativePath,
     client.fileSystemApi,
   );
-  const lineIndex = resolveLineIndexOrThrow(content, line, relativePath);
+  const lines = content.split("\n");
+  const lineIndex = resolveLineParameter(lines, line);
 
   // Determine character position
-  const lines = content.split("\n");
   const lineText = lines[lineIndex];
   let character = lineText.length; // Default to end of line
 
   if (column !== undefined) {
     character = column;
   } else if (textTarget) {
-    // Find the position after the textTarget text
-    const targetIndex = lineText.indexOf(textTarget);
-    if (targetIndex !== -1) {
-      character = targetIndex + textTarget.length;
-    }
+    character = findEndOfText(lineText, textTarget);
   }
 
   return withTemporaryDocument(client, fileUri, content, async () => {

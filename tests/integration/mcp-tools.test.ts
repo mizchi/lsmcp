@@ -518,7 +518,7 @@ export const DEFAULT_USER = createUser("Default", "default@example.com");
         arguments: {
           root: tempDir,
           relativePath: "helper.ts",
-          line: 7,
+          line: 8,
           textTarget: "createUser(",
         },
       });
@@ -526,11 +526,8 @@ export const DEFAULT_USER = createUser("Default", "default@example.com");
       const typedResult = result as ToolResult;
       const content = typedResult.content[0]?.text || "";
 
-      // Signature help might not be available initially
-      if (!content.includes("No signature help")) {
-        expect(content).toContain("name: string");
-        expect(content).toContain("email: string");
-      }
+      expect(content).toContain("name: string");
+      expect(content).toContain("email: string");
     });
   });
 

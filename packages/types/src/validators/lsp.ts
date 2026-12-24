@@ -18,23 +18,6 @@ const lspSchemas = {
 
   character: z.number().describe("Character position in the line (0-based)"),
 
-  symbolIndex: z
-    .number()
-    .default(0)
-    .describe(
-      "Index of the symbol occurrence if it appears multiple times on the line (0-based)",
-    ),
-
-  before: z
-    .number()
-    .default(0)
-    .describe("Number of lines to show before the definition"),
-
-  after: z
-    .number()
-    .default(0)
-    .describe("Number of lines to show after the definition"),
-
   textTarget: z.string().optional().describe("Text to find in the file"),
 
   column: z

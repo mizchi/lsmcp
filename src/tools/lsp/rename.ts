@@ -4,51 +4,10 @@ import { err, ok, type Result } from "neverthrow";
 import {
   applyTextEdits,
   findEditOutsideRoot,
+  findSymbolPosition,
   toFilePath,
   toFileUri,
 } from "@internal/lsp-client";
-// Helper functions
-function parseLineNumber(content: string, line: number | string): number {
-  if (typeof line === "number") {
-    return line - 1;
-  }
-  const lines = content.split("\n");
-  const index = lines.findIndex((l) => l.includes(line));
-  if (index === -1) {
-    throw new Error(`Line containing "${line}" not found`);
-  }
-  return index;
-}
-
-function findSymbolInLine(
-  lineContent: string,
-  symbolName: string,
-  occurrence = 0,
-): number {
-  let index = -1;
-  for (let i = 0; i <= occurrence; i++) {
-    index = lineContent.indexOf(symbolName, index + 1);
-    if (index === -1) {
-      throw new Error(`Symbol "${symbolName}" not found`);
-    }
-  }
-  return index;
-}
-
-function findTargetInFile(
-  content: string,
-  target: string,
-): { line: number; character: number } {
-  const lines = content.split("\n");
-  for (let i = 0; i < lines.length; i++) {
-    const index = lines[i].indexOf(target);
-    if (index !== -1) {
-      return { line: i, character: index };
-    }
-  }
-  throw new Error(`Target "${target}" not found in file`);
-}
-
 import type { McpToolDef } from "@internal/types";
 import { readdirSync, readFileSync, statSync, writeFileSync } from "fs";
 import path from "path";
@@ -85,80 +44,13 @@ interface RenameSymbolSuccess {
 }
 
 /**
- * Helper to handle rename request when line is not provided
- */
-async function performRenameWithoutLine(
-  request: RenameSymbolRequest,
-  client: LSPClient,
-): Promise<Result<RenameSymbolSuccess, string>> {
-  try {
-    // Read file content
-    const absolutePath = path.resolve(request.root, request.relativePath);
-    const fileContent = readFileSync(absolutePath, "utf-8");
-    const fileUri = toFileUri(absolutePath);
-    // const lines = fileContent.split("\n");  // Currently unused
-
-    // Find target text in file
-    const targetResult = findTargetInFile(fileContent, request.textTarget);
-    const targetLine = targetResult.line;
-    const symbolPosition = targetResult.character;
-
-    return performRenameAtPosition(
-      request,
-      fileUri,
-      fileContent,
-      targetLine,
-      symbolPosition,
-      client,
-    );
-  } catch (error) {
-    return err(error instanceof Error ? error.message : String(error));
-  }
-}
-
-/**
- * Handle rename request when line is provided
- */
-async function performRenameWithLine(
-  request: RenameSymbolRequest,
-  client: LSPClient,
-): Promise<Result<RenameSymbolSuccess, string>> {
-  try {
-    // Read file content
-    const absolutePath = path.resolve(request.root, request.relativePath);
-    const fileContent = readFileSync(absolutePath, "utf-8");
-    const fileUri = toFileUri(absolutePath);
-
-    // Parse line parameter
-    const targetLine = parseLineNumber(fileContent, request.line!);
-    const lines = fileContent.split("\n");
-    const lineText = lines[targetLine] || "";
-
-    // Find symbol position in line
-    const symbolPosition = findSymbolInLine(lineText, request.textTarget);
-
-    return performRenameAtPosition(
-      request,
-      fileUri,
-      fileContent,
-      targetLine,
-      symbolPosition,
-      client,
-    );
-  } catch (error) {
-    return err(error instanceof Error ? error.message : String(error));
-  }
-}
-
-/**
  * Perform rename at a specific position
  */
 async function performRenameAtPosition(
   request: RenameSymbolRequest,
   fileUri: string,
   fileContent: string,
-  targetLine: number,
-  symbolPosition: number,
+  position: Position,
   client: LSPClient,
 ): Promise<Result<RenameSymbolSuccess, string>> {
   try {
@@ -183,19 +75,14 @@ async function performRenameAtPosition(
     client.openDocument(fileUri, fileContent);
     await new Promise<void>((resolve) => setTimeout(resolve, 1000));
 
-    const position: Position = {
-      line: targetLine,
-      character: symbolPosition,
-    };
-
     // Optional: Check if rename is possible at this position
     try {
       const prepareResult = await client.prepareRename(fileUri, position);
 
       if (prepareResult === null) {
         return err(
-          `Cannot rename symbol at line ${targetLine + 1}, column ${
-            symbolPosition + 1
+          `Cannot rename symbol at line ${position.line + 1}, column ${
+            position.character + 1
           }`,
         );
       }
@@ -416,11 +303,15 @@ async function handleRenameSymbol(
   client: LSPClient,
 ): Promise<Result<RenameSymbolSuccess, string>> {
   try {
-    if (request.line !== undefined) {
-      return performRenameWithLine(request, client);
-    } else {
-      return performRenameWithoutLine(request, client);
-    }
+    const absolutePath = path.resolve(request.root, request.relativePath);
+    const fileContent = readFileSync(absolutePath, "utf-8");
+    return await performRenameAtPosition(
+      request,
+      toFileUri(absolutePath),
+      fileContent,
+      findSymbolPosition(fileContent, request.textTarget, request),
+      client,
+    );
   } catch (error) {
     return err(error instanceof Error ? error.message : String(error));
   }

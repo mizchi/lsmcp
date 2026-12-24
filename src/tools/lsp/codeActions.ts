@@ -128,6 +128,11 @@ async function handleGetCodeActions(
   let endLineIndex = startLineIndex;
   if (endLine !== undefined) {
     endLineIndex = resolveLineParameter(lines, endLine);
+    if (endLineIndex < startLineIndex) {
+      throw new Error(
+        `Invalid end line ${endLineIndex + 1}. Must be >= ${startLineIndex + 1}.`,
+      );
+    }
   }
 
   // Use common LSP document wrapper

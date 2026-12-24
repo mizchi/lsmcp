@@ -3,18 +3,9 @@ import { z } from "zod";
 import path from "path";
 import fs from "fs/promises";
 import { fileURLToPath, pathToFileURL } from "url";
-import {
-  Location,
-  Position,
-  Range,
-  TextEdit,
-  WorkspaceEdit,
-} from "@internal/types";
+import { Location, Range, TextEdit, WorkspaceEdit } from "@internal/types";
 import type { McpToolDef } from "@internal/types";
-import {
-  findEditOutsideRoot,
-  resolveLineParameter,
-} from "@internal/lsp-client";
+import { findEditOutsideRoot, findSymbolPosition } from "@internal/lsp-client";
 
 const schemaShape = {
   root: z.string().describe("Root directory for resolving relative paths"),
@@ -72,26 +63,8 @@ async function handleDeleteSymbol(
   let locations: Location[] = [];
 
   try {
-    // Resolve line parameter
     const lines = content.split("\n");
-    const lineIndex = resolveLineParameter(lines, line);
-    const resolvedLine = lineIndex + 1; // Convert back to 1-based
-
-    // Find the symbol position on the line
-    const lineContent = lines[lineIndex];
-    const symbolIndex = lineContent.indexOf(textTarget);
-
-    if (symbolIndex === -1) {
-      throw new Error(
-        `Symbol "${textTarget}" not found on line ${resolvedLine}: "${lineContent.trim()}"`,
-      );
-    }
-
-    // Create position for the symbol
-    const position: Position = {
-      line: lineIndex, // LSP uses 0-based line numbers
-      character: symbolIndex,
-    };
+    const position = findSymbolPosition(content, textTarget, { line });
 
     // First, find all references if removeReferences is true
     locations = removeReferences
