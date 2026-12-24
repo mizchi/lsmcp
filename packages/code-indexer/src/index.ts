@@ -26,7 +26,7 @@ export {
   getSymbolKindName,
   parseSymbolKind,
 } from "@internal/types";
-export { getAdapterDefaultPattern } from "./engine/adapterDefaults.ts";
+export { getAdapterDefaultFiles } from "./engine/adapterDefaults.ts";
 export { loadIndexConfig } from "./config/configLoader.ts";
 export { DEFAULT_FILES, isIgnoredFile } from "./config/config.ts";
 

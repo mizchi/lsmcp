@@ -67,6 +67,20 @@ describe("index of configured files", () => {
     );
   });
 
+  it("should contain the files of all patterns, with braces or not", async () => {
+    await writeFile(
+      join(root, ".lsmcp/config.json"),
+      JSON.stringify({
+        preset: "typescript",
+        files: ["**/*.{ts,cts}", "**/*.js"],
+      }),
+    );
+    expect(await call("search_symbols", { name: "first" })).toContain("a.cts");
+    expect(await call("search_symbols", { name: "script" })).toContain(
+      "tool.js",
+    );
+  });
+
   it("should follow changed and new files", async () => {
     expect(await call("search_symbols", { name: "first" })).toContain("a.cts");
     await writeFile(join(root, "a.cts"), "export function second() {}\n");

@@ -13,7 +13,7 @@ vi.mock("@internal/code-indexer", () => ({
   loadIndexConfig: vi.fn(),
   isIgnoredFile: () => false,
   DEFAULT_FILES: ["**/*.ts"],
-  getAdapterDefaultPattern: vi.fn(),
+  getAdapterDefaultFiles: vi.fn(),
 }));
 
 vi.mock("fs/promises", () => ({
@@ -27,7 +27,7 @@ vi.mock("@internal/lsp-client", () => ({
 
 /* loadIndexConfig is mocked via @internal/code-indexer above */
 
-/* getAdapterDefaultPattern is mocked via @internal/code-indexer above */
+/* getAdapterDefaultFiles is mocked via @internal/code-indexer above */
 
 vi.mock("gitaware-glob", () => ({
   glob: vi.fn(),
@@ -36,7 +36,7 @@ vi.mock("gitaware-glob", () => ({
 import { glob } from "gitaware-glob";
 // Remove getLSPClient - no longer needed
 import {
-  getAdapterDefaultPattern,
+  getAdapterDefaultFiles,
   loadIndexConfig,
 } from "@internal/code-indexer";
 import { getProjectOverviewTool } from "./projectOverview";
@@ -62,7 +62,7 @@ describe("getProjectOverviewTool", () => {
     // LSP client mocking no longer needed
 
     // Setup default adapter pattern
-    vi.mocked(getAdapterDefaultPattern).mockReturnValue("**/*.{ts,tsx}");
+    vi.mocked(getAdapterDefaultFiles).mockReturnValue(["**/*.{ts,tsx}"]);
 
     // Setup default config
     vi.mocked(loadIndexConfig).mockReturnValue(null as any);
