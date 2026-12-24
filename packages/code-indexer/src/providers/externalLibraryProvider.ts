@@ -15,7 +15,6 @@ import type { DocumentSymbol } from "vscode-languageserver-types";
 import type { SymbolEntry } from "../symbolEntry.ts";
 import { pathToFileURL } from "url";
 import type { LSPClient } from "@internal/lsp-client";
-import { withTemporaryDocument } from "@internal/lsp-client";
 
 // stdout carries the MCP protocol, so progress goes to the debug log
 function logProgress(message: string): void {
@@ -65,7 +64,6 @@ export async function getNodeModulesDeclarations(
 
   const patterns = config?.includePatterns || ["node_modules/**/*.d.ts"];
   const excludePatterns = config?.excludePatterns || [
-    "**/node_modules/**/node_modules/**",
     "**/test/**",
     "**/tests/**",
     "**/*.test.d.ts",
@@ -79,9 +77,10 @@ export async function getNodeModulesDeclarations(
     const files = await glob(pattern, {
       cwd: rootPath,
       absolute: true,
-      ignore: excludePatterns,
+      // Linked workspace packages can link to each other in a circle
+      ignore: ["**/node_modules/**/node_modules/**", ...excludePatterns],
       nodir: true,
-      follow: false,
+      follow: true, // pnpm links the packages
     });
 
     allFiles.push(...files);
@@ -213,14 +212,14 @@ export async function indexDeclarationFile(
     const content = await readFile(filePath, "utf-8");
     const fileUri = pathToFileURL(filePath).toString();
 
-    const symbols = await withTemporaryDocument(
-      client,
-      fileUri,
-      content,
-      async () => {
-        return await client.getDocumentSymbols(fileUri);
-      },
-    );
+    // Servers handle messages in order, so there is no need to wait in between
+    client.openDocument(fileUri, content);
+    let symbols;
+    try {
+      symbols = await client.getDocumentSymbols(fileUri);
+    } finally {
+      client.closeDocument(fileUri);
+    }
 
     if (!symbols || !Array.isArray(symbols)) {
       return null;
