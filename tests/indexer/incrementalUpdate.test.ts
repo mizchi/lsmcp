@@ -54,23 +54,14 @@ describe("Incremental Index Updates", () => {
   });
 
   describe("updateIncremental", () => {
-    it("should handle non-git repository", async () => {
-      vi.mocked(gitUtils.getGitHashAsync).mockResolvedValue(ok(null as any));
+    it("should do nothing before anything is indexed", async () => {
+      vi.mocked(gitUtils.getGitHashAsync).mockResolvedValue(ok("abc123"));
 
       const result = await symbolIndex.updateIncremental();
 
-      expect(result.errors).toContain("Not a git repository");
+      expect(result.errors).toEqual(["Nothing is indexed yet"]);
       expect(result.updated).toHaveLength(0);
       expect(result.removed).toHaveLength(0);
-    });
-
-    it("should handle first-time indexing", async () => {
-      vi.mocked(gitUtils.getGitHashAsync).mockResolvedValue(ok("abc123"));
-      // No previous hash in stats
-
-      const result = await symbolIndex.updateIncremental();
-
-      expect(result.errors).toContain("No previous git hash found");
     });
 
     it("should update modified files", async () => {

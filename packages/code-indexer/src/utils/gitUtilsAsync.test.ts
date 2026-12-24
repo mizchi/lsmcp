@@ -66,13 +66,22 @@ describe("gitUtils (async)", () => {
       expect(true).toBe(true);
     });
 
-    it("should handle not git repository", async () => {
+    it("should fail when git finds no repository", async () => {
       vi.mocked(existsSync).mockReturnValue(false);
+      vi.mocked(spawn).mockImplementation(() => {
+        const proc = new MockProcess();
+        setTimeout(() => {
+          proc.stderr.emit("data", Buffer.from("fatal: not a git repository"));
+          proc.emit("close", 128);
+        }, 0);
+        return proc as any;
+      });
 
       const result = await getGitHashAsync("/test/path");
 
-      expect(result.isErr()).toBe(true);
-      expect(result._unsafeUnwrapErr().type).toBe("NOT_GIT_REPO");
+      expect(result._unsafeUnwrapErr().message).toContain(
+        "not a git repository",
+      );
     });
   });
 

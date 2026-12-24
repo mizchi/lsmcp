@@ -4,7 +4,7 @@
  */
 
 import { EventEmitter } from "events";
-import { pathToFileURL } from "url";
+import { fileURLToPath, pathToFileURL } from "url";
 import { relative, resolve } from "path";
 import type { FileSystemApi } from "@internal/types";
 import type {
@@ -22,6 +22,7 @@ import {
   getModifiedFilesAsync,
   getUntrackedFilesAsync,
 } from "../utils/gitUtils.ts";
+import { findIndexedFiles, getFileStamp } from "../utils/fileScan.ts";
 import { getContentHash } from "./contentHash.ts";
 import { loadIndexConfig } from "../config/configLoader.ts";
 import {
@@ -46,6 +47,8 @@ export class SymbolIndex extends EventEmitter {
   private config?: IndexConfig;
   /** Files that the last incremental update found changed */
   private changedFiles: string[] = [];
+  /** Stamps of the files as they were indexed, by absolute path */
+  private fileStamps: Map<string, string> = new Map();
 
   constructor(
     private rootPath: string,
@@ -66,11 +69,18 @@ export class SymbolIndex extends EventEmitter {
     const startTime = Date.now();
 
     try {
+      // Taken before reading, so that a write in between is noticed later
+      const stamp = await getFileStamp(this.rootPath, filePath);
+      const setStamp = () => {
+        if (stamp) this.fileStamps.set(absolutePath, stamp);
+      };
+
       // Read file content first (we need it for content hash)
       const content = await this.fileSystem.readFile(absolutePath);
 
       const contentHash = getContentHash(content);
       if (this.fileIndex.get(uri)?.contentHash === contentHash) {
+        setStamp();
         return; // Content hasn't changed
       }
 
@@ -79,6 +89,7 @@ export class SymbolIndex extends EventEmitter {
         const cachedSymbols = await this.cache.get(absolutePath);
         if (cachedSymbols) {
           this.storeSymbols(uri, cachedSymbols, contentHash);
+          setStamp();
           return;
         }
       }
@@ -91,6 +102,7 @@ export class SymbolIndex extends EventEmitter {
       }
       if (rawSymbols.length === 0) {
         this.removeFile(filePath);
+        setStamp();
         return;
       }
 
@@ -99,6 +111,7 @@ export class SymbolIndex extends EventEmitter {
 
       // Store in index with content hash
       this.storeSymbols(uri, symbols, contentHash);
+      setStamp();
 
       // Update stats
       this.stats.indexingTime += Date.now() - startTime;
@@ -359,115 +372,43 @@ export class SymbolIndex extends EventEmitter {
   }
 
   /**
-   * Update index incrementally based on git changes
+   * Update the index with the files that changed. Git names them; where it
+   * cannot, all files are looked at.
    */
   async updateIncremental(): Promise<{
     updated: string[];
     removed: string[];
     errors: string[];
   }> {
-    debugLogWithPrefix(
-      "SymbolIndex",
-      `updateIncremental started for ${this.rootPath}`,
-    );
-
-    const currentHashResult = await getGitHashAsync(this.rootPath);
-
-    if (currentHashResult.isErr()) {
-      debugLogWithPrefix(
-        "SymbolIndex",
-        `Git hash error: ${currentHashResult.error.message}`,
-      );
-      // Not a git repository or error, fall back to full index
-      return {
-        updated: [],
-        removed: [],
-        errors: [currentHashResult.error.message],
-      };
-    }
-
-    const currentHash = currentHashResult.value;
-    debugLogWithPrefix("SymbolIndex", `Current git hash: ${currentHash}`);
-
-    // Check if not a git repository
-    if (!currentHash) {
-      return {
-        updated: [],
-        removed: [],
-        errors: ["Not a git repository"],
-      };
+    const config = this.config;
+    if (!config) {
+      return { updated: [], removed: [], errors: ["Nothing is indexed yet"] };
     }
 
     const lastHash = this.stats.lastGitHash;
-    debugLogWithPrefix("SymbolIndex", `Last git hash: ${lastHash}`);
+    const hashResult = await getGitHashAsync(this.rootPath);
+    const currentHash = hashResult.isOk() ? hashResult.value : undefined;
 
-    if (!lastHash) {
-      // First time, do full index
-      return {
-        updated: [],
-        removed: [],
-        errors: ["No previous git hash found"],
-      };
-    }
-
-    debugLogWithPrefix(
-      "SymbolIndex",
-      `Getting modified files since ${lastHash}`,
-    );
-    const modifiedFilesResult = await getModifiedFilesAsync(
-      this.rootPath,
-      lastHash,
-    );
-
-    if (modifiedFilesResult.isErr()) {
-      debugLogWithPrefix(
-        "SymbolIndex",
-        `Error getting modified files: ${modifiedFilesResult.error.message}`,
+    const gitChanges =
+      currentHash && lastHash ? await this.getGitChanges(lastHash) : null;
+    let allFiles: string[];
+    if (gitChanges) {
+      // Git no longer lists a change that was undone, or renamed or deleted
+      // before it was committed, so look at the files of the last update again
+      const candidates = new Set([...gitChanges, ...this.changedFiles]);
+      // Another file is in the index only if it was asked for: keep it fresh
+      allFiles = [...candidates].filter(
+        (file) => isIndexedFile(file, config) || this.hasFile(file),
       );
-      // If we can't get diff, fall back to full reindex
-      return {
-        updated: [],
-        removed: [],
-        errors: [modifiedFilesResult.error.message],
-      };
+    } else {
+      allFiles = await this.scanChanges(config);
     }
-
-    const modifiedFiles = modifiedFilesResult.value;
+    this.changedFiles = gitChanges ?? allFiles;
     debugLogWithPrefix(
       "SymbolIndex",
-      `Found ${modifiedFiles.length} modified files`,
+      `${allFiles.length} files to look at, found by ${gitChanges ? "git" : "a scan"}`,
     );
 
-    debugLogWithPrefix("SymbolIndex", "Getting untracked files");
-    const untrackedFilesResult = await getUntrackedFilesAsync(this.rootPath);
-
-    if (untrackedFilesResult.isErr()) {
-      debugLogWithPrefix(
-        "SymbolIndex",
-        `Error getting untracked files: ${untrackedFilesResult.error.message}`,
-      );
-      // Continue with just modified files if untracked fails
-    }
-
-    const untrackedFiles = untrackedFilesResult.isOk()
-      ? untrackedFilesResult.value
-      : [];
-    debugLogWithPrefix(
-      "SymbolIndex",
-      `Found ${untrackedFiles.length} untracked files`,
-    );
-
-    // Git no longer lists a change that was undone, or renamed or deleted
-    // before it was committed, so look at the files of the last update again
-    const changedFiles = [...new Set([...modifiedFiles, ...untrackedFiles])];
-    const candidates = new Set([...changedFiles, ...this.changedFiles]);
-    this.changedFiles = changedFiles;
-
-    // Another file is in the index only if it was asked for: keep it fresh
-    const config = this.config ?? {};
-    const allFiles = [...candidates].filter(
-      (file) => isIndexedFile(file, config) || this.hasFile(file),
-    );
     const total = allFiles.length;
     const batchSize = 5;
 
@@ -495,7 +436,9 @@ export class SymbolIndex extends EventEmitter {
 
     // Update git hash
     this.stats.lastGitHash = currentHash;
-    this.stats.lastUpdated = new Date();
+    if (updated.length > 0 || removed.length > 0) {
+      this.stats.lastUpdated = new Date();
+    }
 
     debugLogWithPrefix(
       "SymbolIndex",
@@ -506,6 +449,44 @@ export class SymbolIndex extends EventEmitter {
   }
 
   // Private methods
+
+  /** Files that differ from a commit, or null when git cannot tell */
+  private async getGitChanges(sinceHash: string): Promise<string[] | null> {
+    const results = await Promise.all([
+      getModifiedFilesAsync(this.rootPath, sinceHash),
+      getUntrackedFilesAsync(this.rootPath),
+    ]);
+    const files = new Set<string>();
+    for (const result of results) {
+      if (result.isErr()) {
+        debugLogWithPrefix("SymbolIndex", `Git: ${result.error.message}`);
+        return null;
+      }
+      result.value.forEach((file) => files.add(file));
+    }
+    return [...files];
+  }
+
+  /** Files that were added, changed or deleted since they were indexed */
+  private async scanChanges(config: IndexConfig): Promise<string[]> {
+    const indexed = [...this.fileIndex.keys()].map((uri) =>
+      relative(this.rootPath, fileURLToPath(uri)),
+    );
+    const files = [
+      ...new Set([
+        ...(await findIndexedFiles(this.rootPath, config)),
+        ...indexed,
+      ]),
+    ];
+    const stamps = await Promise.all(
+      files.map((file) => getFileStamp(this.rootPath, file)),
+    );
+    return files.filter(
+      (file, i) =>
+        stamps[i] === undefined ||
+        stamps[i] !== this.fileStamps.get(resolve(this.rootPath, file)),
+    );
+  }
 
   private isIgnored(file: string): boolean {
     return this.config !== undefined && isIgnoredFile(file, this.config);
