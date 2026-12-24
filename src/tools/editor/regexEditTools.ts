@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { editFile, withLineEndsOf } from "./editFile.ts";
 import type { McpToolDef } from "@internal/types";
@@ -33,10 +34,14 @@ export const replaceRegexTool: McpToolDef<typeof replaceRegexSchema> = {
         );
       }
 
-      const newContent = content.replace(
-        pattern,
-        withLineEndsOf(content, repl),
-      );
+      // A "\r" that was not matched may stand before a new line end, so these
+      // are only put in once the rest is replaced
+      const mark = `\0${randomUUID()}\0`;
+      const lineEnd = withLineEndsOf(content, "\n");
+      const newContent = content
+        .replace(pattern, repl.replace(/\r?\n/g, mark))
+        .replaceAll(lineEnd === "\r\n" ? `\r${mark}` : mark, lineEnd)
+        .replaceAll(mark, lineEnd);
       if (newContent === content) {
         throw new Error(
           "No changes made - replacement resulted in identical content",

@@ -116,6 +116,15 @@ describe("tools that edit a file", () => {
     expect(read()).toMatch(/3\r\n4\r\n$/);
   });
 
+  it("should not double the \\r when a regex matches only the \\n", async () => {
+    write("one\r\ntwo");
+    expect((await replaceRegex("\\n", "\n")).error).toContain(
+      "No changes made",
+    );
+    await replaceRegex("(one.)\\n(t)", "$1\n\n$2");
+    expect(read()).toBe("one\r\n\r\ntwo");
+  });
+
   it("should reject a range that ends before it starts", async () => {
     write("abcdef\n");
     expect((await replaceRange([1, 5], [1, 2], "-")).error).toBe(

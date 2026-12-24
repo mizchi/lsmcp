@@ -97,15 +97,10 @@ async function handleFormatDocument(
     throw new Error("LSP client not initialized");
   }
 
-  // Convert to absolute path
-  const absolutePath = path.isAbsolute(relativePath)
-    ? relativePath
-    : path.join(root, relativePath);
+  // Without ".." from here on: the file system would follow a link before it
+  const absolutePath = path.resolve(root, relativePath);
 
-  if (
-    applyChanges &&
-    !(await isInsideRoot(absolutePath, root, client.rootPath))
-  ) {
+  if (applyChanges && !(await isInsideRoot(absolutePath, root))) {
     throw new Error(`Outside the project root: ${relativePath}`);
   }
 
