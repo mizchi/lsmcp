@@ -1,8 +1,14 @@
 import { z } from "zod";
-import { join } from "node:path";
-import { existsSync, readdirSync, statSync } from "node:fs";
-import { glob as gitawareGlob } from "gitaware-glob";
+import { statSync } from "node:fs";
+import { join, relative, resolve, sep } from "node:path";
+import { walkDirectory } from "@internal/code-indexer";
+import { isInsideRoot } from "@internal/lsp-client";
 import type { McpToolDef } from "@internal/types";
+
+/** Also true for a link to a directory, and false when there is nothing */
+function isDirectory(path: string): boolean {
+  return statSync(path, { throwIfNoEntry: false })?.isDirectory() ?? false;
+}
 
 const listDirSchema = z.object({
   relativePath: z
@@ -29,77 +35,37 @@ export const listDirTool: McpToolDef<typeof listDirSchema> = {
   execute: async ({ relativePath, recursive, maxAnswerChars }) => {
     try {
       const rootPath = process.cwd();
-      const absolutePath = join(rootPath, relativePath);
-
-      if (!existsSync(absolutePath)) {
-        return JSON.stringify({
-          error: `Directory not found: ${relativePath}`,
-        });
+      const directory = resolve(rootPath, relativePath);
+      if (!(await isInsideRoot(directory, rootPath))) {
+        throw new Error(`Outside the project root: ${relativePath}`);
+      }
+      if (!isDirectory(directory)) {
+        throw new Error(`Directory not found: ${relativePath}`);
       }
 
-      // Use gitaware-glob for consistent gitignore handling
-      const globPattern = recursive
-        ? join(relativePath, "**", "*")
-        : join(relativePath, "*");
-      const globOptions = {
-        cwd: rootPath,
-        gitignore: true,
-        onlyFiles: false,
-        markDirectories: true,
-        absolute: false,
-      };
-
+      const prefix = relative(rootPath, directory).split(sep).join("/");
       const result: { directories: string[]; files: string[] } = {
         directories: [],
         files: [],
       };
-
-      // Collect files
-      for await (const path of gitawareGlob(globPattern, globOptions)) {
-        const isDirectory = path.endsWith("/");
-        const cleanPath = isDirectory ? path.slice(0, -1) : path;
-
-        if (isDirectory) {
-          result.directories.push(cleanPath);
-        } else {
-          result.files.push(cleanPath);
-        }
+      for (const entry of await walkDirectory(directory, { recursive })) {
+        const isDirectoryLink =
+          entry.isLink && isDirectory(join(directory, entry.path));
+        const list =
+          entry.isDirectory || isDirectoryLink
+            ? result.directories
+            : result.files;
+        list.push(prefix ? `${prefix}/${entry.path}` : entry.path);
       }
-
-      // For non-recursive mode, also explicitly check for directories
-      if (!recursive) {
-        const entries = readdirSync(absolutePath);
-        for (const entry of entries) {
-          const entryPath = join(absolutePath, entry);
-          if (statSync(entryPath).isDirectory()) {
-            const relativeDirPath = join(relativePath, entry);
-            // Check if not already in the list and not gitignored
-            if (!result.directories.includes(relativeDirPath)) {
-              // Skip common ignored directories
-              const ignoredDirs = [
-                "node_modules",
-                ".git",
-                "dist",
-                "build",
-                ".next",
-                ".nuxt",
-                "coverage",
-              ];
-              if (!ignoredDirs.includes(entry) && !entry.startsWith(".")) {
-                result.directories.push(relativeDirPath);
-              }
-            }
-          }
-        }
-      }
+      result.directories.sort();
+      result.files.sort();
 
       const output = JSON.stringify(result, null, 2);
       if (output.length > maxAnswerChars) {
-        return JSON.stringify({
-          error: `Output too long (${output.length} chars). Try with a more specific path or without recursion.`,
-        });
+        throw new Error(
+          `Output too long (${output.length} chars). Try with a more specific path or without recursion.`,
+        );
       }
-
       return output;
     } catch (error) {
       return JSON.stringify({
