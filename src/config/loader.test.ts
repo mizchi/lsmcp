@@ -283,6 +283,17 @@ describe("ConfigLoader with Preset Language Features", () => {
       expect(result).not.toHaveProperty("experiments");
     });
 
+    it.each([
+      [{ ignorePatterns: "dist/**" }, /^ignorePatterns: .*expected array/],
+      [{ files: [1] }, /^files\.0: .*expected string/],
+      [{ symbolFilter: "x" }, /^symbolFilter: .*expected object/],
+      [{ settings: ["x"] }, /^settings: .*expected object/],
+    ])("should name the invalid field of %j", async (config, message) => {
+      await expect(
+        loader.load({ config: { preset: "typescript", ...config } as any }),
+      ).rejects.toThrow(message);
+    });
+
     it("should validate configuration against schema", async () => {
       const result = loader.loadFromPreset("typescript");
 
