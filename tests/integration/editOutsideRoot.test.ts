@@ -7,10 +7,18 @@ import {
   expect,
   it,
 } from "vite-plus/test";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createDeleteSymbolTool } from "../../src/tools/lsp/deleteSymbol.ts";
+import { createFormatDocumentTool } from "../../src/tools/lsp/formatting.ts";
 import { createRenameSymbolTool } from "../../src/tools/lsp/rename.ts";
 import {
   setupLSPForTesting,
@@ -29,6 +37,10 @@ describe("edits outside the project root", () => {
   beforeAll(async () => {
     dir = await mkdtemp(join(tmpdir(), "lsmcp-outside-"));
     await mkdir(join(dir, "project"));
+    await symlink("../other.ts", join(dir, "project/link.ts"));
+    await mkdir(join(dir, "project/sub"));
+    await mkdir(join(dir, "elsewhere/sub"), { recursive: true });
+    await symlink("../elsewhere/sub", join(dir, "project/linked"));
     await writeFile(
       join(dir, "project/tsconfig.json"),
       JSON.stringify({ files: ["main.ts", "../other.ts"] }),
@@ -79,5 +91,45 @@ describe("edits outside the project root", () => {
         newName: "renamed",
       }),
     ).rejects.toThrow(/Outside the project root: .*other\.ts/);
+  });
+
+  const format = (root: string, relativePath: string) =>
+    createFormatDocumentTool(setup.lspClient).execute({
+      root,
+      relativePath,
+      tabSize: 2,
+      insertSpaces: true,
+      trimTrailingWhitespace: true,
+      insertFinalNewline: true,
+      trimFinalNewlines: true,
+      applyChanges: true,
+    });
+
+  it("should not be made by lsp_format_document", async () => {
+    for (const relativePath of [
+      "../other.ts",
+      join(dir, "other.ts"),
+      "link.ts",
+    ]) {
+      await expect(format(join(dir, "project"), relativePath)).rejects.toThrow(
+        `Outside the project root: ${relativePath}`,
+      );
+    }
+  });
+
+  it("should not be made by lsp_format_document outside the root it is given", async () => {
+    await expect(
+      format(join(dir, "project/sub"), "../main.ts"),
+    ).rejects.toThrow("Outside the project root: ../main.ts");
+  });
+
+  it("should not be made by lsp_format_document through link/..", async () => {
+    // The file system takes this for elsewhere/unformatted.ts
+    const file = join(dir, "elsewhere/unformatted.ts");
+    await writeFile(file, "const  a=1;\n");
+    await expect(
+      format(join(dir, "project"), `${dir}/project/linked/../unformatted.ts`),
+    ).rejects.toThrow("ENOENT");
+    expect(await readFile(file, "utf-8")).toBe("const  a=1;\n");
   });
 });

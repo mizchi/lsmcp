@@ -1,13 +1,6 @@
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
-// Define SerenityEditResult type locally
-export interface SerenityEditResult {
-  success: boolean;
-  error?: string;
-  filesChanged?: string[];
-}
-import { readFile, writeFile } from "node:fs/promises";
-import { resolve } from "node:path";
-import { scheduleIndexUpdate } from "@internal/code-indexer";
+import { editFile, withLineEndsOf } from "./editFile.ts";
 import type { McpToolDef } from "@internal/types";
 
 const replaceRegexSchema = z.object({
@@ -28,74 +21,32 @@ export const replaceRegexTool: McpToolDef<typeof replaceRegexSchema> = {
   description:
     "Replace content using regular expressions with dotall and multiline flags",
   schema: replaceRegexSchema,
-  execute: async ({
-    root,
-    relativePath,
-    regex,
-    repl,
-    allowMultipleOccurrences,
-  }) => {
-    try {
-      const absolutePath = resolve(root, relativePath);
-
-      // Read the file
-      const fileContent = await readFile(absolutePath, "utf-8");
-
-      // Create regex with dotall (s) and multiline (m) flags
-      const regexObj = new RegExp(regex, "sm");
-
-      // Test how many matches there are
-      const matches = Array.from(
-        fileContent.matchAll(new RegExp(regex, "gms")),
-      );
-
-      if (matches.length === 0) {
-        return JSON.stringify({
-          success: false,
-          error: `No matches found for regex: ${regex}`,
-        } as SerenityEditResult);
+  execute: ({ root, relativePath, regex, repl, allowMultipleOccurrences }) =>
+    editFile(root, relativePath, (content) => {
+      const pattern = new RegExp(regex, "gms");
+      const count = [...content.matchAll(pattern)].length;
+      if (count === 0) {
+        throw new Error(`No matches found for regex: ${regex}`);
+      }
+      if (!allowMultipleOccurrences && count > 1) {
+        throw new Error(
+          `Multiple occurrences found (${count}). Set allowMultipleOccurrences to true or use a more specific regex.`,
+        );
       }
 
-      if (!allowMultipleOccurrences && matches.length > 1) {
-        return JSON.stringify({
-          success: false,
-          error: `Multiple occurrences found (${matches.length}). Set allowMultipleOccurrences to true or use a more specific regex.`,
-        } as SerenityEditResult);
+      // A "\r" that was not matched may stand before a new line end, so these
+      // are only put in once the rest is replaced
+      const mark = `\0${randomUUID()}\0`;
+      const lineEnd = withLineEndsOf(content, "\n");
+      const newContent = content
+        .replace(pattern, repl.replace(/\r?\n/g, mark))
+        .replaceAll(lineEnd === "\r\n" ? `\r${mark}` : mark, lineEnd)
+        .replaceAll(mark, lineEnd);
+      if (newContent === content) {
+        throw new Error(
+          "No changes made - replacement resulted in identical content",
+        );
       }
-
-      // Perform replacement
-      let newContent: string;
-      if (allowMultipleOccurrences) {
-        // Replace all occurrences
-        newContent = fileContent.replace(new RegExp(regex, "gms"), repl);
-      } else {
-        // Replace only the first occurrence
-        newContent = fileContent.replace(regexObj, repl);
-      }
-
-      // Check if content actually changed
-      if (newContent === fileContent) {
-        return JSON.stringify({
-          success: false,
-          error: "No changes made - replacement resulted in identical content",
-        } as SerenityEditResult);
-      }
-
-      // Write back
-      await writeFile(absolutePath, newContent, "utf-8");
-
-      // Mark file as modified for auto-indexing
-      scheduleIndexUpdate(root);
-
-      return JSON.stringify({
-        success: true,
-        filesChanged: [relativePath],
-      } as SerenityEditResult);
-    } catch (error) {
-      return JSON.stringify({
-        success: false,
-        error: error instanceof Error ? error.message : String(error),
-      } as SerenityEditResult);
-    }
-  },
+      return newContent;
+    }),
 };

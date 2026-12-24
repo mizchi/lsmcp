@@ -34,6 +34,18 @@ function isBelow(root: string, path: string): boolean {
 }
 
 /**
+ * Whether `path` is below `rootPath`, following symlinks on both sides. Read
+ * and write `resolve(path)` afterwards: the file system takes `link/..` for
+ * another directory than this check does.
+ */
+export async function isInsideRoot(
+  path: string,
+  rootPath: string,
+): Promise<boolean> {
+  return isBelow(await resolveLinks(rootPath), await resolveLinks(path));
+}
+
+/**
  * The first file `edit` changes that is below none of `rootPaths`, following
  * symlinks on both sides; undefined when there is none. Anything but a file
  * URI counts as outside: a raw path may hold `link/..`, which this check and
