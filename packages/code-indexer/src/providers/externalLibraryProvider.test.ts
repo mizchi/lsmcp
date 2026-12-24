@@ -173,6 +173,41 @@ describe("ExternalLibraryProvider", () => {
       },
     );
 
+    it("should find .d.mts and .d.cts files, but not the same declarations twice", async () => {
+      const nodeModules = join(tempDir, "node_modules");
+      const files = [
+        "cjs/index.d.cts",
+        "dual/index.d.cts",
+        "dual/index.d.ts",
+        "esm/index.d.mts",
+        "esm/index.test.d.mts",
+        "modules/index.d.cts",
+        "modules/index.d.mts",
+      ];
+      for (const file of files) {
+        await mkdir(join(nodeModules, file, ".."), { recursive: true });
+        await writeFile(join(nodeModules, file), "");
+      }
+      const find = async (includePatterns?: string[]) =>
+        (await getNodeModulesDeclarations(tempDir, { includePatterns }))
+          .map((f) => f.slice(nodeModules.length + 1).replace(/\\/g, "/"))
+          .sort();
+
+      expect(await find()).toEqual([
+        "@types/node/index.d.ts",
+        "cjs/index.d.cts",
+        "dual/index.d.ts",
+        "esm/index.d.mts",
+        "mock-lib/index.d.ts",
+        "modules/index.d.mts",
+      ]);
+      // Whoever names files gets them
+      expect(await find(["node_modules/modules/*.d.*"])).toEqual([
+        "modules/index.d.cts",
+        "modules/index.d.mts",
+      ]);
+    });
+
     it("should respect maxFiles limit", async () => {
       const files = await getNodeModulesDeclarations(tempDir, { maxFiles: 1 });
       expect(files.length).toBeLessThanOrEqual(1);
@@ -212,6 +247,19 @@ describe("ExternalLibraryProvider", () => {
 
       expect(deps).toContain("mock-lib");
       expect(deps).toContain("@types/node");
+    });
+
+    it("should list a dependency that only has .d.mts files", async () => {
+      const dir = join(tempDir, "node_modules/esm");
+      await mkdir(dir);
+      await writeFile(join(dir, "index.d.mts"), "");
+      await writeFile(
+        join(tempDir, "package.json"),
+        JSON.stringify({ dependencies: { esm: "1.0.0" } }),
+      );
+      expect(await getAvailableTypescriptDependencies(tempDir)).toEqual([
+        "esm",
+      ]);
     });
 
     it("should handle missing package.json", async () => {
