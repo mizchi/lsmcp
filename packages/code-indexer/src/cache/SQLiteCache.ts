@@ -11,9 +11,15 @@ import type { IndexedSymbol, SymbolCache } from "../engine/types.ts";
 /** SQLITE_CORRUPT and SQLITE_NOTADB */
 const DAMAGED = [11, 26];
 
+/**
+ * How long to wait, in milliseconds, for another process that writes. A write
+ * is the symbols of one file, so this is only reached if something is wrong.
+ */
+const BUSY_TIMEOUT = 5000;
+
 /** Open a database. Throws an error if it is damaged. */
 function openDatabase(path: string): DatabaseSync {
-  const db = new DatabaseSync(path);
+  const db = new DatabaseSync(path, { timeout: BUSY_TIMEOUT });
   try {
     const check = db.prepare("PRAGMA quick_check(1)").get();
     if (check?.quick_check !== "ok") {
@@ -67,7 +73,15 @@ export class SQLiteCache implements SymbolCache {
     const cacheDir = join(rootPath, ".lsmcp", "cache");
     mkdirSync(cacheDir, { recursive: true });
     this.db = openCache(join(cacheDir, "symbols.db"));
-    this.createTables();
+    // Only one process at a time may look at the version and change the tables
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      this.createTables();
+      this.db.exec("COMMIT");
+    } catch (error) {
+      this.db.close();
+      throw error;
+    }
   }
 
   private createTables(): void {
