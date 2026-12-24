@@ -87,7 +87,8 @@ export class SQLiteCache implements SymbolCache {
         `Updating schema from version ${version} to ${SYMBOL_CACHE_SCHEMA_VERSION}`,
       );
       // Version 2 and older had one row for each symbol in "symbols", and
-      // version 3 lacked the symbols that symbolFilter excluded
+      // version 3 lacked the symbols that symbolFilter excluded. Version 4 had
+      // the kind of a constant for functions such as `const f = () => {}`
       this.db.exec(`
         DROP TABLE IF EXISTS symbols;
         DROP TABLE IF EXISTS files;
