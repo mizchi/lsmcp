@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from "vite-plus/test";
-import { mkdtemp, rm, writeFile, mkdir } from "fs/promises";
+import { mkdtemp, rm, symlink, writeFile, mkdir } from "fs/promises";
 import { join } from "path";
 import { tmpdir } from "os";
 import {
@@ -125,6 +125,53 @@ describe("ExternalLibraryProvider", () => {
       ).toBe(true);
       expect(files.every((f) => f.endsWith(".d.ts"))).toBe(true);
     });
+
+    it.each([undefined, ["**/other/**"]])(
+      "should find the files of linked packages once (excludePatterns: %j)",
+      async (excludePatterns) => {
+        const nodeModules = join(tempDir, "node_modules");
+        const link = async (target: string, path: string) => {
+          await mkdir(join(path, ".."), { recursive: true });
+          await symlink(target, path, "junction");
+        };
+
+        // As pnpm lays out a dependency
+        const store = join(nodeModules, ".pnpm/linked@1.0.0/node_modules");
+        await mkdir(join(store, "linked/dist/deep"), { recursive: true });
+        await writeFile(join(store, "linked/dist/deep/a.d.ts"), "");
+        await link(join(store, "linked"), join(nodeModules, "linked"));
+
+        // Two workspace packages that depend on each other
+        for (const [name, other] of [
+          ["one", "two"],
+          ["two", "one"],
+        ]) {
+          const dir = join(tempDir, "packages", name);
+          await mkdir(join(dir, "types"), { recursive: true });
+          await writeFile(join(dir, "types/index.d.ts"), "");
+          await link(dir, join(nodeModules, "@scope", name));
+          await link(
+            join(tempDir, "packages", other),
+            join(dir, "node_modules/@scope", other),
+          );
+        }
+
+        const files = await getNodeModulesDeclarations(tempDir, {
+          excludePatterns,
+        });
+        expect(
+          files
+            .map((f) => f.slice(nodeModules.length + 1).replace(/\\/g, "/"))
+            .sort(),
+        ).toEqual([
+          "@scope/one/types/index.d.ts",
+          "@scope/two/types/index.d.ts",
+          "@types/node/index.d.ts",
+          "linked/dist/deep/a.d.ts",
+          "mock-lib/index.d.ts",
+        ]);
+      },
+    );
 
     it("should respect maxFiles limit", async () => {
       const files = await getNodeModulesDeclarations(tempDir, { maxFiles: 1 });
