@@ -8,7 +8,7 @@ import {
   type SymbolQuery,
 } from "@internal/code-indexer";
 import { resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { SymbolKind } from "vscode-languageserver-types";
 import { existsSync, statSync } from "node:fs";
 import { errorLog } from "../../utils/debugLog.ts";
@@ -140,9 +140,9 @@ export const getSymbolsOverviewTool: McpToolDef<
         };
 
         // A file without symbols is not in the index: others can match then
-        const uri = pathToFileURL(resolve(rootPath, file)).toString();
+        const path = resolve(rootPath, file);
         const symbols = queryIndexSymbols(rootPath, query).filter(
-          (symbol) => symbol.location.uri === uri,
+          (symbol) => fileURLToPath(symbol.location.uri) === path,
         );
 
         // Convert to simplified format

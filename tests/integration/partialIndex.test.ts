@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { execFileSync } from "node:child_process";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -83,6 +83,41 @@ describe("what the index knows of the project", () => {
     git("checkout", "-q", "b.ts");
     expect(await search("beta")).toContain("b.ts");
     expect(await search("draft")).toContain(NONE);
+  });
+
+  it("should notice that a change shown in an overview is undone", async () => {
+    await search("beta");
+    await writeFunction("b.ts", "draft");
+    expect(await overview("b.ts")).toContain("draft");
+    git("checkout", "-q", "b.ts");
+    expect(await search("beta")).toContain("b.ts");
+    expect(await search("draft")).toContain(NONE);
+  });
+
+  it("should forget deleted files when no others are left", async () => {
+    await overview("a.ts");
+    await rm(join(root, "a.ts"));
+    await rm(join(root, "b.ts"));
+    expect(await call("get_project_overview", { root })).toContain(
+      "**Files:** 0",
+    );
+    await writeFunction("a.ts", "alpha");
+    await overview("a.ts");
+    await rm(join(root, "a.ts"));
+    expect(await search("alpha")).not.toContain("a.ts");
+  });
+
+  it("should refresh a file outside the patterns with the project", async () => {
+    await mkdir(join(root, ".lsmcp"));
+    await writeFile(
+      join(root, ".lsmcp/config.json"),
+      JSON.stringify({ preset: "typescript", files: ["a.ts"] }),
+    );
+    await overview("b.ts");
+    await writeFunction("b.ts", "gamma");
+    git("commit", "-q", "-am", "change");
+    expect(await search("gamma")).toContain("b.ts");
+    expect(await search("beta")).toContain(NONE);
   });
 
   it("should only show the symbols of the file that was asked for", async () => {

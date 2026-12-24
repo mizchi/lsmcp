@@ -218,18 +218,29 @@ export class SymbolIndex extends EventEmitter {
     // Git no longer lists these once the changes are undone
     const uncommitted = hash ? await this.getGitChanges(hash) : null;
 
-    await this.refreshFiles(filePaths, concurrency);
+    if (!this.config) {
+      await this.initialize();
+    }
 
-    // Files that were indexed earlier can be gone
-    const given = new Set(filePaths.map((f) => resolve(this.rootPath, f)));
+    // Others can be in the index already, as they were asked for or cached
+    const files = new Set(filePaths.map((f) => resolve(this.rootPath, f)));
     for (const uri of this.fileIndex.keys()) {
       const path = fileURLToPath(uri);
-      if (!given.has(path) && !(await this.fileSystem.exists(path))) {
+      if (files.has(path)) {
+        continue;
+      }
+      if (await this.fileSystem.exists(path)) {
+        files.add(path);
+      } else {
         this.removeFile(path);
       }
     }
+    const failed = await this.indexAll(
+      [...files].map((path) => relative(this.rootPath, path)),
+      concurrency,
+    );
 
-    this.changedFiles.push(...(uncommitted ?? []));
+    this.changedFiles.push(...(uncommitted ?? []), ...failed);
     this.stats.lastGitHash = hash;
     this.stats.partial = false;
   }
@@ -239,11 +250,20 @@ export class SymbolIndex extends EventEmitter {
    * still found by the next update.
    */
   async refreshFiles(filePaths: string[], concurrency = 5): Promise<void> {
-    // Load configuration if not already loaded
     if (!this.config) {
       await this.initialize();
     }
+    await this.indexAll(filePaths, concurrency);
+    // Their changes can be undone before an update sees them
+    this.changedFiles.push(...filePaths);
+  }
 
+  /** Index files and return those that failed */
+  private async indexAll(
+    filePaths: string[],
+    concurrency: number,
+  ): Promise<string[]> {
+    const failed: string[] = [];
     const startTime = Date.now();
     const total = filePaths.length;
 
@@ -251,7 +271,7 @@ export class SymbolIndex extends EventEmitter {
     for (let i = 0; i < total; i += concurrency) {
       const chunk = filePaths.slice(i, i + concurrency);
       const done = await Promise.all(chunk.map((file) => this.indexFile(file)));
-      this.changedFiles.push(...chunk.filter((_, j) => !done[j]));
+      failed.push(...chunk.filter((_, j) => !done[j]));
 
       // Add a small delay between batches to prevent overwhelming the system
       if (i + concurrency < total) {
@@ -263,6 +283,7 @@ export class SymbolIndex extends EventEmitter {
       "SymbolIndex",
       `Indexed ${total} files in ${Date.now() - startTime}ms`,
     );
+    return failed;
   }
 
   /**

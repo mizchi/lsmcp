@@ -136,6 +136,8 @@ export const searchSymbolsTool: McpToolDef<typeof searchSymbolSchema> = {
       });
 
       if (files.length === 0) {
+        // Files that were indexed earlier are gone
+        await index.indexFiles([]);
         return `No files found matching pattern: ${patterns.join(", ")}`;
       }
 
