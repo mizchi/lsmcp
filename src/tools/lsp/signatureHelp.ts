@@ -135,8 +135,8 @@ async function handleGetSignatureHelp(
   } else if (textTarget) {
     character = findEndOfText(lineText, textTarget);
     // Go into the call, unless the text ends in its arguments
-    const isInCall =
-      textTarget.split("(").length > textTarget.split(")").length;
+    const code = textTarget.replace(/(["'`])(?:\\.|(?!\1).)*\1/g, "");
+    const isInCall = code.split("(").length > code.split(")").length;
     const parenIndex = lineText.indexOf("(", character);
     if (!isInCall && parenIndex !== -1) {
       character = parenIndex + 1;

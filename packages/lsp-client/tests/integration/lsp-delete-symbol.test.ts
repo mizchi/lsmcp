@@ -66,16 +66,12 @@ export { foo };`;
     expect(result).toContain("Successfully deleted symbol");
     expect(result).toContain("delete-variable.ts");
 
-    // Verify file content - all foo references should be removed
-    const actualContent = await fs.readFile(testFile, "utf-8");
-    expect(actualContent).not.toContain("foo");
+    expect(result).toContain("Fix these places");
+    expect(result).toMatch(/delete-variable\.ts:2\n\s*delete-variable\.ts:3$/);
 
-    // Check that foo is replaced with empty string
-    const lines = actualContent.split("\n");
-    // First line should have foo removed: "const  = 1;"
-    expect(lines[0]).toBe("const  = 1;");
-    // Second line should have foo removed: "const bar =  + 2;"
-    expect(lines[1]).toBe("const bar =  + 2;");
+    expect(await fs.readFile(testFile, "utf-8")).toBe(
+      "const bar =  + 2;\nconsole.log();\n",
+    );
   });
 
   it("should delete only declaration when removeReferences is false", async () => {
@@ -102,12 +98,28 @@ console.log(processData("world"));`;
     // Verify result
     expect(result).toContain("Successfully deleted symbol");
 
-    // Verify file content - declaration should still exist since removeReferences is false
-    const actualContent = await fs.readFile(testFile, "utf-8");
-    // When removeReferences is false, it should only try to delete the symbol at that specific location
-    // But since it's a function declaration, it might not be deletable without breaking syntax
-    // So we check that the function still exists
-    expect(actualContent).toContain("function processData");
+    expect(await fs.readFile(testFile, "utf-8")).toBe(
+      'const result = processData("hello");\nconsole.log(processData("world"));',
+    );
+  });
+
+  it("should change nothing when there is no declaration", async () => {
+    const testContent = "const a = 1;\nconsole.log(a);\n";
+    const testFile = path.join(tmpDir, "usage-only.ts");
+    await fs.writeFile(testFile, testContent);
+
+    const result = await lspDeleteSymbolTool.execute({
+      root: tmpDir,
+      relativePath: "usage-only.ts",
+      line: 2,
+      textTarget: "a",
+      removeReferences: false,
+    });
+
+    expect(result).toBe(
+      'Failed to delete symbol: The language server lists no declaration of "a" on line 2',
+    );
+    expect(await fs.readFile(testFile, "utf-8")).toBe(testContent);
   });
 
   it("should handle deletion errors gracefully", async () => {

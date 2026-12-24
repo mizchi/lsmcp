@@ -2,10 +2,28 @@ import type { LSPClient } from "@internal/lsp-client";
 import { z } from "zod";
 import path from "path";
 import fs from "fs/promises";
-import { fileURLToPath, pathToFileURL } from "url";
-import { Location, Range, TextEdit, WorkspaceEdit } from "@internal/types";
+import { pathToFileURL } from "url";
+import type {
+  DocumentSymbol,
+  Location,
+  Position,
+  Range,
+  SymbolInformation,
+  TextEdit,
+} from "@internal/types";
 import type { McpToolDef } from "@internal/types";
-import { findEditOutsideRoot, findSymbolPosition } from "@internal/lsp-client";
+import {
+  findEditOutsideRoot,
+  findSymbolPosition,
+  toFilePath,
+} from "@internal/lsp-client";
+import {
+  findDeclaration,
+  findImportOrExport,
+  mergeSpans,
+  withEmptyLines,
+  type Span,
+} from "./deletionSpans.ts";
 
 const schemaShape = {
   root: z.string().describe("Root directory for resolving relative paths"),
@@ -20,16 +38,106 @@ const schemaShape = {
     .boolean()
     .optional()
     .default(true)
-    .describe("Also delete all references to the symbol"),
+    .describe(
+      "Also delete all references: the imports and exports, and the name in code that uses it",
+    ),
 };
 
 const schema = z.object(schemaShape);
 
-interface DeleteSymbolResult {
-  applied: boolean;
-  deletedFromFiles: Set<string>;
-  totalDeleted: number;
-  failureReason?: string;
+type AnySymbol = DocumentSymbol | SymbolInformation;
+
+/** The deletions in one file */
+interface FileDeletions {
+  spans: Span[];
+  declarations: number;
+  /** 1-based lines where the name was in other code than imports and exports */
+  usages: number[];
+}
+
+function toOffset(lines: string[], { line, character }: Position): number {
+  let offset = character;
+  for (let i = 0; i < line; i++) {
+    offset += lines[i].length + 1;
+  }
+  return offset;
+}
+
+function toPosition(content: string, offset: number): Position {
+  const lines = content.slice(0, offset).split("\n");
+  return { line: lines.length - 1, character: lines.at(-1)!.length };
+}
+
+function toSpan(lines: string[], { start, end }: Range): Span {
+  return { start: toOffset(lines, start), end: toOffset(lines, end) };
+}
+
+/** The ranges of all declarations in a file, with those of their names */
+function listDeclarations(
+  content: string,
+  symbols: AnySymbol[],
+): Array<{ span: Span; name: Span }> {
+  const lines = content.split("\n");
+  return symbols.flatMap((symbol) => {
+    if ("selectionRange" in symbol) {
+      const { range, selectionRange, children = [] } = symbol;
+      return [
+        { span: toSpan(lines, range), name: toSpan(lines, selectionRange) },
+        ...listDeclarations(content, children),
+      ];
+    }
+    const span = toSpan(lines, symbol.location.range);
+    const start = content.indexOf(symbol.name, span.start);
+    return start === -1 || start >= span.end
+      ? []
+      : [{ span, name: { start, end: start + symbol.name.length } }];
+  });
+}
+
+function findDeletions(
+  content: string,
+  symbols: AnySymbol[],
+  ranges: Range[],
+): FileDeletions {
+  const lines = content.split("\n");
+  const all = listDeclarations(content, symbols);
+  const declarations: Span[] = [];
+  const others: Span[] = [];
+  const usages: Array<{ line: number; name: Span }> = [];
+
+  for (const range of ranges) {
+    const name = toSpan(lines, range);
+    const declared = all
+      .filter((d) => d.name.start <= name.start && name.end <= d.name.end)
+      .sort((a, b) => a.name.end - a.name.start - (b.name.end - b.name.start))
+      .at(0);
+    const line = range.start.line + 1;
+    if (declared) {
+      const declaration = findDeclaration(content, declared.span, name);
+      if (!declaration) {
+        throw new Error(
+          `Cannot tell what to delete for the declaration on line ${line}. Use an edit tool instead.`,
+        );
+      }
+      declarations.push(declaration);
+      continue;
+    }
+    const item = findImportOrExport(content, name);
+    others.push(item ?? withEmptyLines(content, name));
+    if (!item) {
+      usages.push({ line, name });
+    }
+  }
+  return {
+    spans: mergeSpans([...declarations, ...others]),
+    declarations: declarations.length,
+    usages: usages
+      .filter(
+        ({ name }) =>
+          !declarations.some((d) => d.start <= name.start && name.end <= d.end),
+      )
+      .map(({ line }) => line),
+  };
 }
 
 async function handleDeleteSymbol(
@@ -41,171 +149,94 @@ async function handleDeleteSymbol(
     removeReferences,
   }: z.infer<typeof schema>,
   client: LSPClient,
-): Promise<DeleteSymbolResult> {
-  if (!client) {
-    throw new Error("LSP client not initialized");
-  }
-
-  // Convert to absolute path
-  const absolutePath = path.isAbsolute(relativePath)
-    ? relativePath
-    : path.join(root, relativePath);
-
-  // Convert to file URI
+): Promise<string> {
+  const absolutePath = path.resolve(root, relativePath);
   const fileUri = pathToFileURL(absolutePath).toString();
-
-  // Read the file content
   const content = await fs.readFile(absolutePath, "utf-8");
-
-  // Open the document in LSP
+  const opened = new Set([fileUri]);
   client.openDocument(fileUri, content);
 
-  let locations: Location[] = [];
-
   try {
-    const lines = content.split("\n");
-    const position = findSymbolPosition(content, textTarget, { line });
-
-    // First, find all references if removeReferences is true
-    locations = removeReferences
-      ? await client.findReferences(fileUri, position)
-      : [{ uri: fileUri, range: { start: position, end: position } }];
-
-    if (locations.length === 0) {
-      return {
-        applied: false,
-        deletedFromFiles: new Set(),
-        totalDeleted: 0,
-        failureReason: "No references found for the symbol",
-      };
-    }
-
-    // Create workspace edit
-    const workspaceEdit: WorkspaceEdit = {
-      changes: {},
+    const start = findSymbolPosition(content, textTarget, { line });
+    const end = {
+      line: start.line,
+      character: start.character + textTarget.length,
     };
-
-    // Group locations by file
-    const fileChanges = new Map<string, Range[]>();
-
-    for (const location of locations) {
-      const ranges = fileChanges.get(location.uri) || [];
-      ranges.push(location.range);
-      fileChanges.set(location.uri, ranges);
+    const locations: Location[] = removeReferences
+      ? await client.findReferences(fileUri, start)
+      : [{ uri: fileUri, range: { start, end } }];
+    if (locations.length === 0) {
+      return fail("No references found for the symbol");
     }
 
-    // Create text edits for each file
-    for (const [uri, ranges] of fileChanges) {
-      // Sort ranges in reverse order to avoid position shifts
-      const sortedRanges = ranges.sort((a, b) => {
-        if (a.start.line !== b.start.line) {
-          return b.start.line - a.start.line;
-        }
-        return b.start.character - a.start.character;
-      });
-
-      // Read file content if it's different from the current file
-      let fileContent: string;
-      let fileLines: string[];
-
-      if (uri === fileUri) {
-        fileContent = content;
-        fileLines = lines;
-      } else {
-        const absoluteFilePath = fileURLToPath(uri);
-        fileContent = await fs.readFile(absoluteFilePath, "utf-8");
-        fileLines = fileContent.split("\n");
-        // Open document for editing
-        client.openDocument(uri, fileContent);
+    const changes: Record<string, TextEdit[]> = {};
+    const usages: string[] = [];
+    let declarations = 0;
+    for (const uri of new Set(locations.map((l) => l.uri))) {
+      const file = toFilePath(uri);
+      const text = uri === fileUri ? content : await fs.readFile(file, "utf-8");
+      if (!opened.has(uri)) {
+        client.openDocument(uri, text);
+        opened.add(uri);
       }
-
-      const edits: TextEdit[] = [];
-
-      for (const range of sortedRanges) {
-        // Check if this is a complete line deletion
-        const lineText = fileLines[range.start.line];
-        const beforeSymbol = lineText
-          .substring(0, range.start.character)
-          .trim();
-        const afterSymbol = lineText.substring(range.end.character).trim();
-
-        if (!beforeSymbol && !afterSymbol) {
-          // Delete the entire line
-          edits.push({
-            range: {
-              start: { line: range.start.line, character: 0 },
-              end: { line: range.start.line + 1, character: 0 },
-            },
-            newText: "",
-          });
-        } else {
-          // Delete just the symbol
-          edits.push({
-            range,
-            newText: "",
-          });
-        }
-      }
-
-      workspaceEdit.changes![uri] = edits;
+      const deletions = findDeletions(
+        text,
+        await client.getDocumentSymbols(uri),
+        locations.filter((l) => l.uri === uri).map((l) => l.range),
+      );
+      declarations += deletions.declarations;
+      usages.push(
+        ...deletions.usages.map((l) => `${path.relative(root, file)}:${l}`),
+      );
+      changes[uri] = deletions.spans.map((span) => ({
+        range: {
+          start: toPosition(text, span.start),
+          end: toPosition(text, span.end),
+        },
+        newText: "",
+      }));
     }
 
     const outside = await findEditOutsideRoot(
-      workspaceEdit,
+      { changes },
       root,
       client.rootPath,
     );
     if (outside !== undefined) {
-      return {
-        applied: false,
-        deletedFromFiles: new Set(),
-        totalDeleted: 0,
-        failureReason: `Outside the project root: ${outside}`,
-      };
+      return fail(`Outside the project root: ${outside}`);
+    }
+    if (declarations === 0) {
+      return fail(
+        `The language server lists no declaration of "${textTarget}"` +
+          (removeReferences ? "" : ` on line ${start.line + 1}`),
+      );
     }
 
-    // Apply the workspace edit
-    const result = await client.applyEdit(workspaceEdit);
-
+    const result = await client.applyEdit({ changes });
     if (!result.applied) {
-      return {
-        applied: false,
-        deletedFromFiles: new Set(),
-        totalDeleted: 0,
-        failureReason: result.failureReason || "Failed to apply workspace edit",
-      };
+      return fail(result.failureReason || "Failed to apply workspace edit");
     }
 
-    return {
-      applied: true,
-      deletedFromFiles: new Set(fileChanges.keys()),
-      totalDeleted: locations.length,
-    };
+    const files = Object.keys(changes);
+    const messages = [
+      `Successfully deleted symbol from ${files.length} file(s) with ${locations.length} occurrence(s)`,
+      `Modified files:\n  ${files.map(toFilePath).join("\n  ")}`,
+    ];
+    if (usages.length > 0) {
+      messages.push(
+        `The name was also deleted from code that used it. Fix these places (lines before the deletion):\n  ${usages.join("\n  ")}`,
+      );
+    }
+    return messages.join("\n\n");
   } finally {
-    // Close all opened documents
-    for (const uri of new Set([fileUri, ...locations.map((l) => l.uri)])) {
+    for (const uri of opened) {
       client.closeDocument(uri);
     }
   }
 }
 
-function formatDeleteSymbolResult(result: DeleteSymbolResult): string {
-  if (!result.applied) {
-    return `Failed to delete symbol: ${result.failureReason}`;
-  }
-
-  const fileCount = result.deletedFromFiles.size;
-  const fileList = Array.from(result.deletedFromFiles)
-    .map((uri) => {
-      try {
-        return fileURLToPath(uri);
-      } catch {
-        return uri;
-      }
-    })
-    .join("\n  ");
-
-  return `Successfully deleted symbol from ${fileCount} file(s) with ${result.totalDeleted} occurrence(s)\n\nModified files:\n  ${fileList}`;
+function fail(reason: string): string {
+  return `Failed to delete symbol: ${reason}`;
 }
 
 export function createDeleteSymbolTool(
@@ -214,11 +245,8 @@ export function createDeleteSymbolTool(
   return {
     name: "lsp_delete_symbol",
     description:
-      "Delete a symbol and optionally all its references using LSP. Requires exact line:column position of the symbol.",
+      "Delete the declaration of a symbol and optionally all its references using LSP. Tells which code that used the symbol has to be fixed.",
     schema,
-    execute: async (args) => {
-      const result = await handleDeleteSymbol(args, client);
-      return formatDeleteSymbolResult(result);
-    },
+    execute: (args) => handleDeleteSymbol(args, client),
   };
 }
