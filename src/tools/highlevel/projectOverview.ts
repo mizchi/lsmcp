@@ -22,7 +22,6 @@ import { SymbolKind } from "vscode-languageserver-types";
 import * as fs from "fs/promises";
 import * as path from "path";
 import { fileURLToPath } from "url";
-import { getProjectDiagnostics } from "./getDiagnostics.ts";
 
 const getProjectOverviewSchema = z.object({
   root: z.string().describe("Root directory for the project").optional(),
@@ -237,29 +236,6 @@ export const getProjectOverviewTool: McpToolDef<
     // Get statistics
     const stats = getIndexStats(rootPath);
 
-    // Get diagnostics using internal function
-    let errorCount = 0;
-    let warningCount = 0;
-
-    // Only get diagnostics if LSP client is available
-    if (context?.lspClient) {
-      try {
-        const diagnostics = await getProjectDiagnostics(
-          { root: rootPath },
-          context.lspClient,
-          context,
-        );
-        errorCount = diagnostics.errorCount;
-        warningCount = diagnostics.warningCount;
-      } catch (error) {
-        // Silently ignore diagnostic errors
-        debugLogWithPrefix(
-          "get_project_overview",
-          `Failed to get diagnostics: ${error}`,
-        );
-      }
-    }
-
     // Get all symbols once and filter in memory (much faster than multiple queries)
     const allSymbols = querySymbols(rootPath, {});
 
@@ -329,13 +305,6 @@ export const getProjectOverviewTool: McpToolDef<
         output += `  - *${filtered.join("/")} excluded by config*\n`;
       }
       if (enums.length > 0) output += `  - Enums: ${enums.length}\n`;
-    }
-
-    // Diagnostics section
-    if (errorCount > 0 || warningCount > 0) {
-      output += "\n**Diagnostics:**\n";
-      output += `  - Errors: ${errorCount}\n`;
-      output += `  - Warnings: ${warningCount}\n`;
     }
 
     // Index status and guidance

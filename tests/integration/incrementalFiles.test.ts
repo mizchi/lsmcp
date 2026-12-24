@@ -81,6 +81,23 @@ describe("index of configured files", () => {
     );
   });
 
+  it("should contain the files given on the command line when the configuration lists none", async () => {
+    await writeFile(
+      join(root, ".lsmcp/config.json"),
+      JSON.stringify({ files: [] }),
+    );
+    await client.close();
+    client = new Client({ name: "test", version: "1.0.0" });
+    await client.connect(
+      new StdioClientTransport({
+        command: process.execPath,
+        args: [LSMCP, "-p", "typescript", "--files", "**/*.cts"],
+        cwd: root,
+      }),
+    );
+    expect(await call("search_symbols", { name: "first" })).toContain("a.cts");
+  });
+
   it("should follow changed and new files", async () => {
     expect(await call("search_symbols", { name: "first" })).toContain("a.cts");
     await writeFile(join(root, "a.cts"), "export function second() {}\n");
