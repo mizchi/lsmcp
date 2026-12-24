@@ -206,7 +206,7 @@ Note: Tool names listed below are the raw MCP tool names (snake_case, e.g. get_h
 - **lsp_rename_symbol** - Rename symbols across the codebase
 - **lsp_get_code_actions** - Get available quick fixes and refactorings
 - **lsp_delete_symbol** - Delete a symbol and optionally all its references
-- **lsp_check_capabilities** - Check supported LSP features
+- **lsp_check_capabilities** - Show what the running language server supports, which differs between servers
 
 ### High-Level Tools
 

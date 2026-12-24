@@ -40,7 +40,6 @@
     "bench:watch": "vp test bench --watch --project \"bench (bench)\"",
     "coverage": "vp test run --coverage",
     "generate-schema": "vpx scripts/generate-schema.ts",
-    "build:supported-table": "vpx scripts/build-supported-table.ts",
     "prepare": "vp config --no-agent",
     "changelog": "conventional-changelog -p angular",
     "version": "conventional-changelog -p angular && git add CHANGELOG.md"
