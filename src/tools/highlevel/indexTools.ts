@@ -98,7 +98,7 @@ export const searchSymbolsTool: McpToolDef<typeof searchSymbolSchema> = {
 
     // Get index stats first
     const stats = getIndexStats(rootPath);
-    if (stats.totalFiles === 0) {
+    if (stats.totalFiles === 0 || stats.partial) {
       // Auto-create index if it doesn't exist
       debugLogWithPrefix(
         "search_symbol_from_index",

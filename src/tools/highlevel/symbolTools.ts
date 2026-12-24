@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { McpToolDef } from "@internal/types";
+import type { McpContext, McpToolDef } from "@internal/types";
 import {
   findIndexedFiles,
   getOrCreateIndex,
@@ -8,6 +8,7 @@ import {
   type SymbolQuery,
 } from "@internal/code-indexer";
 import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { SymbolKind } from "vscode-languageserver-types";
 import { existsSync, statSync } from "node:fs";
 import { errorLog } from "../../utils/debugLog.ts";
@@ -79,7 +80,7 @@ export const getSymbolsOverviewTool: McpToolDef<
   description:
     "Gets an overview of the given file or directory.\nFor each analyzed file, we list the top-level symbols in the file (name_path, kind).\nUse this tool to get a high-level understanding of the code symbols.\nCalling this is often a good idea before more targeted reading, searching or editing operations on the code symbols.\nBefore requesting a symbol overview, it is usually a good idea to narrow down the scope of the overview\nby first understanding the basic directory structure of the repository that you can get from memories\nor by using the `list_dir` and `find_file` tools (or similar). Returns a JSON object mapping relative paths of all contained files to info about top-level symbols in the file (name_path, kind).",
   schema: getSymbolsOverviewSchema,
-  execute: async ({ relativePath, maxAnswerChars }) => {
+  execute: async ({ relativePath, maxAnswerChars }, context?: McpContext) => {
     try {
       const rootPath = process.cwd();
       const absolutePath = resolve(rootPath, relativePath);
@@ -89,7 +90,7 @@ export const getSymbolsOverviewTool: McpToolDef<
       }
 
       // Try to get or create index
-      const index = getOrCreateIndex(rootPath, null);
+      const index = getOrCreateIndex(rootPath, context);
       if (!index) {
         return JSON.stringify({
           error: "Failed to create symbol index. Make sure LSP is running.",
@@ -115,7 +116,10 @@ export const getSymbolsOverviewTool: McpToolDef<
       }
 
       // Index the files
-      const indexResult = await indexFiles(rootPath, filesToIndex);
+      const indexResult = await indexFiles(rootPath, filesToIndex, {
+        context,
+        partial: true,
+      });
 
       if (!indexResult.success && indexResult.errors.length > 0) {
         return JSON.stringify({
@@ -135,7 +139,11 @@ export const getSymbolsOverviewTool: McpToolDef<
           includeChildren: false, // Only top-level symbols
         };
 
-        const symbols = queryIndexSymbols(rootPath, query);
+        // A file without symbols is not in the index: others can match then
+        const uri = pathToFileURL(resolve(rootPath, file)).toString();
+        const symbols = queryIndexSymbols(rootPath, query).filter(
+          (symbol) => symbol.location.uri === uri,
+        );
 
         // Convert to simplified format
         result[file] = symbols.map((symbol) => {

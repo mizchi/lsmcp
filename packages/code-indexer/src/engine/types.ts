@@ -40,6 +40,8 @@ export interface SymbolQuery {
  * Index statistics
  */
 export interface IndexStats {
+  /** Whether only files that were asked for are indexed, not the project */
+  partial?: boolean;
   totalFiles: number;
   totalSymbols: number;
   indexingTime: number;

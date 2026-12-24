@@ -128,7 +128,7 @@ function getDirectoryStructure(
  */
 function checkIndexExists(rootPath: string): boolean {
   const stats = getIndexStats(rootPath);
-  return stats.totalFiles > 0;
+  return stats.totalFiles > 0 && !stats.partial;
 }
 
 export const getProjectOverviewTool: McpToolDef<

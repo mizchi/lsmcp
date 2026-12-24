@@ -38,6 +38,7 @@ const MAX_TRIES = 3;
 export class SymbolIndex extends EventEmitter {
   private fileIndex: Map<string, FileSymbols> = new Map();
   private stats: IndexStats = {
+    partial: true,
     totalFiles: 0,
     totalSymbols: 0,
     indexingTime: 0,
@@ -208,9 +209,36 @@ export class SymbolIndex extends EventEmitter {
   }
 
   /**
-   * Index multiple files
+   * Index all files of the project
    */
   async indexFiles(filePaths: string[], concurrency = 5): Promise<void> {
+    // Asked before reading the files, so that a commit in between is noticed
+    const hashResult = await getGitHashAsync(this.rootPath);
+    const hash = hashResult.isOk() ? hashResult.value : undefined;
+    // Git no longer lists these once the changes are undone
+    const uncommitted = hash ? await this.getGitChanges(hash) : null;
+
+    await this.refreshFiles(filePaths, concurrency);
+
+    // Files that were indexed earlier can be gone
+    const given = new Set(filePaths.map((f) => resolve(this.rootPath, f)));
+    for (const uri of this.fileIndex.keys()) {
+      const path = fileURLToPath(uri);
+      if (!given.has(path) && !(await this.fileSystem.exists(path))) {
+        this.removeFile(path);
+      }
+    }
+
+    this.changedFiles.push(...(uncommitted ?? []));
+    this.stats.lastGitHash = hash;
+    this.stats.partial = false;
+  }
+
+  /**
+   * Index files that were asked for, and nothing else. Changes to others are
+   * still found by the next update.
+   */
+  async refreshFiles(filePaths: string[], concurrency = 5): Promise<void> {
     // Load configuration if not already loaded
     if (!this.config) {
       await this.initialize();
@@ -229,12 +257,6 @@ export class SymbolIndex extends EventEmitter {
       if (i + concurrency < total) {
         await new Promise((resolve) => setTimeout(resolve, 20));
       }
-    }
-
-    // Save current git hash
-    const gitHashResult = await getGitHashAsync(this.rootPath);
-    if (gitHashResult.isOk()) {
-      this.stats.lastGitHash = gitHashResult.value;
     }
 
     debugLogWithPrefix(
@@ -302,7 +324,7 @@ export class SymbolIndex extends EventEmitter {
     errors: string[];
   }> {
     const config = this.config;
-    if (!config) {
+    if (!config || this.stats.partial) {
       return { updated: [], removed: [], errors: ["Nothing is indexed yet"] };
     }
 
