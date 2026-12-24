@@ -23,6 +23,7 @@ import {
 } from "../utils/gitUtils.ts";
 import { findIndexedFiles, getFileStamp } from "../utils/fileScan.ts";
 import { getContentHash } from "./contentHash.ts";
+import { getInitializerKind } from "./initializerKind.ts";
 import { loadIndexConfig } from "../config/configLoader.ts";
 import {
   isIgnoredFile,
@@ -117,8 +118,9 @@ export class SymbolIndex extends EventEmitter {
         return true;
       }
 
+      const lines = content.split("\n");
       const symbols = rawSymbols.map((symbol) =>
-        this.convertSymbol(symbol, uri),
+        this.convertSymbol(symbol, uri, lines),
       );
 
       // Store in index with content hash
@@ -550,13 +552,20 @@ export class SymbolIndex extends EventEmitter {
   private convertSymbol(
     symbol: any,
     uri: string,
+    lines: string[],
     containerName?: string,
   ): IndexedSymbol {
     // Handle DocumentSymbol format
     if ("selectionRange" in symbol) {
       const converted: IndexedSymbol = {
         name: symbol.name,
-        kind: symbol.kind,
+        kind: getInitializerKind(
+          uri,
+          lines,
+          symbol.kind,
+          symbol.range,
+          symbol.selectionRange,
+        ),
         location: {
           uri,
           range: symbol.range,
@@ -565,7 +574,7 @@ export class SymbolIndex extends EventEmitter {
         deprecated: symbol.deprecated,
         detail: symbol.detail,
         children: symbol.children?.map((child: any) =>
-          this.convertSymbol(child, uri, symbol.name),
+          this.convertSymbol(child, uri, lines, symbol.name),
         ),
       };
       return converted;

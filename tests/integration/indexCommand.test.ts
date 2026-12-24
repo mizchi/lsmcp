@@ -198,6 +198,16 @@ describe("lsmcp index", () => {
     expect(await lsmcp("index")).toContain("Total symbols: 3");
   });
 
+  it("should index functions and classes that are the value of a const", async () => {
+    await configure("src/values.ts");
+    await writeFile(
+      join(root, "src/values.ts"),
+      "export const arrow = () => 1;\nexport const named = function () {};\nexport const Made = class {};\nexport const plain = arrow();\n",
+    );
+    expect(await lsmcp("index")).toContain("Total symbols: 3");
+    expect(await lsmcp("index")).toContain("Total symbols: 3");
+  });
+
   it("should report a file that cannot be read", async () => {
     await symlink("missing.ts", join(root, "src/broken.ts"));
     const output = await lsmcp("index");
