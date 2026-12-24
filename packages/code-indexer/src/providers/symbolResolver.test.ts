@@ -171,6 +171,22 @@ describe("Symbol Resolver", () => {
       expect(resolved).toBe(typesPath);
     });
 
+    it.each([
+      ["index.mjs", "index.d.mts"],
+      ["index.cjs", "index.d.cts"],
+      ["index.mjs", "index.d.ts"],
+      ["index.js", "index.d.ts"],
+    ])("should find the declarations next to %s in %s", async (main, types) => {
+      const dir = join(tempDir, "node_modules", "lib");
+      await mkdir(dir, { recursive: true });
+      await writeFile(join(dir, "package.json"), JSON.stringify({ main }));
+      await writeFile(join(dir, types), "");
+
+      expect(resolveModulePath("lib", join(tempDir, "test.ts"), tempDir)).toBe(
+        join(dir, types),
+      );
+    });
+
     it("should resolve @types packages", async () => {
       // Create @types structure
       const typesDir = join(tempDir, "node_modules", "@types", "node");

@@ -175,7 +175,7 @@ async function handleSearchExternalLibrarySymbols(args: any) {
 export const indexExternalLibrariesToolDef: McpToolDef<any> = {
   name: "index_external_libraries",
   description: `Index TypeScript declaration files from node_modules to enable symbol search in external dependencies.
-This tool scans node_modules for .d.ts files and indexes their symbols for fast searching.`,
+This tool scans node_modules for declaration files (.d.ts, .d.mts, .d.cts) and indexes their symbols for fast searching.`,
   schema: z.object({
     root: z.string().describe("Root directory of the project"),
     maxFiles: z

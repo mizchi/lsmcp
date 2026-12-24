@@ -234,10 +234,12 @@ export function resolveModulePath(
       const mainEntry = packageJson.main || "index.js";
       const mainPath = join(nodeModulesPath, mainEntry);
 
-      // Look for corresponding .d.ts file
-      const dtsPath = mainPath.replace(/\.(js|mjs|cjs)$/, ".d.ts");
-      if (existsSync(dtsPath)) {
-        return dtsPath;
+      // Look for the declarations next to it: .d.mts for .mjs, .d.cts for .cjs
+      for (const declaration of [".d.$1ts", ".d.ts"]) {
+        const dtsPath = mainPath.replace(/\.([mc]?)js$/, declaration);
+        if (dtsPath !== mainPath && existsSync(dtsPath)) {
+          return dtsPath;
+        }
       }
     } catch (error) {
       errorLog(`Failed to parse package.json for ${importSource}:`, error);

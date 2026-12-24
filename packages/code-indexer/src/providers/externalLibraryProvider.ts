@@ -1,6 +1,6 @@
 /**
  * External library provider for indexing node_modules dependencies
- * Currently supports TypeScript declarations (.d.ts files)
+ * Currently supports TypeScript declarations (.d.ts, .d.mts and .d.cts files)
  */
 
 import { join, relative } from "path";
@@ -49,6 +49,26 @@ export interface ExternalLibraryIndexResult {
   indexingTime: number;
 }
 
+const DECLARATION_EXTENSIONS = [".d.ts", ".d.mts", ".d.cts"];
+
+/**
+ * Packages for both ES modules and CommonJS often ship the same declarations
+ * once for each: keep one file of those that differ in the extension only
+ */
+function withoutTwins(files: string[]): string[] {
+  const all = new Set(files);
+  return files.filter((file) => {
+    const extension = DECLARATION_EXTENSIONS.findIndex((e) => file.endsWith(e));
+    if (extension <= 0) {
+      return true;
+    }
+    const base = file.slice(0, -DECLARATION_EXTENSIONS[extension].length);
+    return !DECLARATION_EXTENSIONS.slice(0, extension).some((preferred) =>
+      all.has(base + preferred),
+    );
+  });
+}
+
 /**
  * Get TypeScript declaration files from node_modules
  */
@@ -62,12 +82,14 @@ export async function getNodeModulesDeclarations(
     return [];
   }
 
-  const patterns = config?.includePatterns || ["node_modules/**/*.d.ts"];
+  const patterns = config?.includePatterns || [
+    "node_modules/**/*.d.{ts,mts,cts}",
+  ];
   const excludePatterns = config?.excludePatterns || [
     "**/test/**",
     "**/tests/**",
-    "**/*.test.d.ts",
-    "**/*.spec.d.ts",
+    "**/*.test.d.{ts,mts,cts}",
+    "**/*.spec.d.{ts,mts,cts}",
   ];
 
   const allFiles: string[] = [];
@@ -83,7 +105,7 @@ export async function getNodeModulesDeclarations(
       follow: true, // pnpm links the packages
     });
 
-    allFiles.push(...files);
+    allFiles.push(...(config?.includePatterns ? files : withoutTwins(files)));
 
     if (allFiles.length > maxFiles) {
       errorLog(`Reached maximum file limit (${maxFiles}), stopping scan`);
@@ -332,7 +354,7 @@ export async function getAvailableTypescriptDependencies(
       }
     }
 
-    // Filter to only those that exist in node_modules with .d.ts files
+    // Filter to only those that exist in node_modules with declaration files
     const existingDeps = [];
     for (const dep of dependencies) {
       const depPath = join(rootPath, "node_modules", dep);
@@ -340,11 +362,14 @@ export async function getAvailableTypescriptDependencies(
         // Check if it has TypeScript declarations
         // Note: glob requires forward slashes even on Windows
         const patterns = [
-          join(depPath, "**/*.d.ts").replace(/\\/g, "/"),
-          join(rootPath, "node_modules", "@types", dep, "**/*.d.ts").replace(
-            /\\/g,
-            "/",
-          ),
+          join(depPath, "**/*.d.{ts,mts,cts}").replace(/\\/g, "/"),
+          join(
+            rootPath,
+            "node_modules",
+            "@types",
+            dep,
+            "**/*.d.{ts,mts,cts}",
+          ).replace(/\\/g, "/"),
         ];
 
         for (const pattern of patterns) {
