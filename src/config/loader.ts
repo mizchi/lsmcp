@@ -36,6 +36,13 @@ const DEFAULT_BASE_CONFIG: LSMCPConfig = {
   ignorePatterns: ["**/node_modules/**", "**/dist/**", "**/.git/**"],
 };
 
+/** Merge two objects. Anything else is kept, for the validation to report. */
+function mergeObjects<T>(base: T | undefined, override: T): T {
+  return typeof override === "object" && !Array.isArray(override)
+    ? { ...base, ...override }
+    : override;
+}
+
 /**
  * Merge configurations with deep merging for nested objects
  */
@@ -52,18 +59,15 @@ function mergeConfigs(
 
   // Deep merge settings
   if (override.settings) {
-    result.settings = {
-      ...base.settings,
-      ...override.settings,
-    };
+    result.settings = mergeObjects(base.settings, override.settings);
   }
 
   // Deep merge symbolFilter
   if (override.symbolFilter) {
-    result.symbolFilter = {
-      ...base.symbolFilter,
-      ...override.symbolFilter,
-    };
+    result.symbolFilter = mergeObjects(
+      base.symbolFilter,
+      override.symbolFilter,
+    );
   }
 
   // Override arrays completely (don't merge)

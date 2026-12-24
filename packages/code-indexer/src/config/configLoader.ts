@@ -5,12 +5,14 @@
 import { existsSync, readFileSync } from "fs";
 import { join } from "path";
 import type { IndexConfig } from "./config.ts";
+import { configSchema, describeIssues } from "../../../../src/config/schema.ts";
 import { errorLog } from "../../../../src/utils/debugLog.ts";
 
 /**
  * Load index configuration from .lsmcp/config.json
  * Returns IndexConfig with defaults merged. `active` is the configuration the
  * server was started with; its files and ignorePatterns apply when the file has none.
+ * A field with an invalid value is reported and counts as not set.
  */
 export function loadIndexConfig(
   rootPath: string,
@@ -55,19 +57,33 @@ export function loadIndexConfig(
     const content = readFileSync(configPath, "utf-8");
     const userConfig = JSON.parse(content);
 
+    const read = <K extends keyof IndexConfig>(key: K) => {
+      if (userConfig[key] === undefined) {
+        return undefined;
+      }
+      const result = configSchema.shape[key].safeParse(userConfig[key]);
+      if (!result.success) {
+        errorLog(
+          `Ignored in ${configPath}: ${describeIssues(result.error, key)}`,
+        );
+      }
+      return result.data as IndexConfig[K];
+    };
+    const files = read("files");
+
     // Merge user config with defaults
     return {
       // An empty list counts as not set
-      files: userConfig.files?.length ? userConfig.files : defaultConfig.files,
+      files: files?.length ? files : defaultConfig.files,
       settings: {
         ...defaultConfig.settings,
-        ...userConfig.settings,
+        ...read("settings"),
       },
       symbolFilter: {
         ...defaultConfig.symbolFilter,
-        ...userConfig.symbolFilter,
+        ...read("symbolFilter"),
       },
-      ignorePatterns: userConfig.ignorePatterns ?? defaultConfig.ignorePatterns,
+      ignorePatterns: read("ignorePatterns") ?? defaultConfig.ignorePatterns,
     };
   } catch (error) {
     errorLog(

@@ -289,9 +289,23 @@ export interface ExtendedLSMCPConfig extends LSMCPConfig {
   binFindStrategy?: BinFindStrategy;
 }
 
+/** The problems of a value that does not match a schema, in one line */
+export function describeIssues({ issues }: z.ZodError, field = ""): string {
+  return issues
+    .map(({ path, message }) => {
+      const at = [field, ...path].filter((part) => part !== "").join(".");
+      return at ? `${at}: ${message}` : message;
+    })
+    .join("; ");
+}
+
 /**
  * Validate config against schema
  */
 export function validateConfig(config: unknown): LSMCPConfig {
-  return configSchema.parse(config);
+  const result = configSchema.safeParse(config);
+  if (!result.success) {
+    throw new Error(describeIssues(result.error));
+  }
+  return result.data;
 }
