@@ -6,7 +6,7 @@
 import { existsSync, readFileSync } from "fs";
 import { join, isAbsolute } from "path";
 import type { LSMCPConfig, ExtendedLSMCPConfig, Preset } from "./schema.ts";
-import { validateConfig } from "./schema.ts";
+import { DEFAULT_SYMBOL_FILTER, validateConfig } from "./schema.ts";
 import { registerBuiltinAdapters } from "./presets.ts";
 
 /**
@@ -18,21 +18,7 @@ const DEFAULT_BASE_CONFIG: LSMCPConfig = {
   settings: {
     indexConcurrency: 5,
   },
-  symbolFilter: {
-    excludeKinds: [
-      "Variable",
-      "Constant",
-      "String",
-      "Number",
-      "Boolean",
-      "Array",
-      "Object",
-      "Key",
-      "Null",
-    ],
-    excludePatterns: ["callback", "temp", "tmp", "_", "^[a-z]$"],
-    includeOnlyTopLevel: false,
-  },
+  symbolFilter: DEFAULT_SYMBOL_FILTER,
   ignorePatterns: ["**/node_modules/**", "**/dist/**", "**/.git/**"],
 };
 

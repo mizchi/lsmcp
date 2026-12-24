@@ -4,6 +4,27 @@
 
 import { z } from "zod";
 
+/** What is left out of the index, unless the configuration says otherwise */
+export const DEFAULT_SYMBOL_FILTER = {
+  excludeKinds: [
+    "Variable",
+    "Constant",
+    "String",
+    "Number",
+    "Boolean",
+    "Array",
+    "Object",
+    "Key",
+    "Null",
+  ],
+  excludePatterns: [
+    // How the TypeScript server names functions without one: `map() callback`
+    " callback$",
+    "^(_|temp|tmp|[a-z])$",
+  ],
+  includeOnlyTopLevel: false,
+};
+
 // Server characteristics schema
 const serverCharacteristicsSchema = z.object({
   /** Time to wait for server readiness check (ms) */
@@ -228,7 +249,9 @@ export const configSchema = z
         excludePatterns: z
           .array(z.string())
           .optional()
-          .describe("Regex patterns for symbols to exclude"),
+          .describe(
+            "Regular expressions for the names of symbols to exclude. They match anywhere in a name unless they use ^ and $",
+          ),
 
         /** Only include top-level symbols */
         includeOnlyTopLevel: z

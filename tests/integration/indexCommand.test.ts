@@ -192,6 +192,12 @@ describe("lsmcp index", () => {
     );
   });
 
+  it("should index names that only contain a word for a temporary", async () => {
+    await configure("src/names.ts");
+    await write("names", "my_function", "template", "onCallback", "tmp");
+    expect(await lsmcp("index")).toContain("Total symbols: 3");
+  });
+
   it("should report a file that cannot be read", async () => {
     await symlink("missing.ts", join(root, "src/broken.ts"));
     const output = await lsmcp("index");
