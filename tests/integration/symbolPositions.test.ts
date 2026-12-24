@@ -29,6 +29,7 @@ export function f(a: number, b: string) {
 }
 f(1, "x"); f(2, "y"); ((f: number) => f)(3);
 String(1).padStart(2);
+"a".replace(")", "b"); String(2).padStart(3);
 export const last = 9;`;
 
 describe("positions of symbols", () => {
@@ -129,6 +130,13 @@ describe("positions of symbols", () => {
         textTarget: "String(1).padStart",
       }),
     ).toContain("→ maxLength: number");
+    expect(
+      await help.execute({
+        ...file(),
+        line: 8,
+        textTarget: 'replace(")", ',
+      }),
+    ).toContain("→ replace");
   });
 
   it("should reject lines in reverse order", async () => {
