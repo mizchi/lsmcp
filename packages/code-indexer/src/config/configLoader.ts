@@ -57,7 +57,8 @@ export function loadIndexConfig(
 
     // Merge user config with defaults
     return {
-      files: userConfig.files ?? defaultConfig.files,
+      // An empty list counts as not set
+      files: userConfig.files?.length ? userConfig.files : defaultConfig.files,
       settings: {
         ...defaultConfig.settings,
         ...userConfig.settings,

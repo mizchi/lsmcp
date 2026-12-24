@@ -137,14 +137,6 @@ describe.skip("Pyright Adapter", () => {
             expect(parseInt(functionMatch[1])).toBeGreaterThanOrEqual(2);
           }
         }
-
-        // Verify that diagnostics (errors/warnings) are included in overview if available
-        // Note: Diagnostics may not always be available in tests due to LSP timing
-        if (overviewText.includes("Diagnostics")) {
-          // Python project should have multiple errors
-          expect(overviewText).toMatch(/Errors:\s*\d+/);
-          expect(overviewText).toMatch(/Warnings:\s*\d+/);
-        }
       }
 
       // Verify get_diagnostics works

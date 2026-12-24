@@ -38,9 +38,6 @@ Source: [`src/lsp/tools/`](src/lsp/tools)
   - Get diagnostics for a file (push/pull/poll fallback).
   - Args: root, filePath, timeout?, forceRefresh?
   - Source: [`src/lsp/tools/diagnostics.ts`](src/lsp/tools/diagnostics.ts)
-- get_all_diagnostics
-  - Project-wide diagnostics (server dependent).
-  - Source: [`src/lsp/tools/allDiagnostics.ts`](src/lsp/tools/allDiagnostics.ts)
 - get_document_symbols
   - List all symbols in a document (DocumentSymbol or SymbolInformation).
   - Args: root, filePath
@@ -171,7 +168,7 @@ Best practices
   - Use index_symbols to build/update the index
   - Use search_symbol_from_index for fast cross-project symbol search
 - Diagnostics-first workflow:
-  - Run get_diagnostics (and optionally get_all_diagnostics) before large refactors
+  - Run get_diagnostics before large refactors
 - Scope TypeScript-specific tools behind languageFeatures.typescript.enabled unless relying on legacy aggregate
 
 Client display note (Claude)

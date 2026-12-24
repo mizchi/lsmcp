@@ -198,7 +198,6 @@ Note: Tool names listed below are the raw MCP tool names (snake_case, e.g. get_h
 - **lsp_find_references** - Find all references to a symbol across the codebase
 - **lsp_get_definitions** - Navigate to symbol definitions with optional code body
 - **lsp_get_diagnostics** - Check for errors and warnings in files
-- **lsp_get_all_diagnostics** - Get diagnostics for entire project
 - **lsp_get_document_symbols** - List all symbols in a file
 - **lsp_get_workspace_symbols** - Search symbols across the entire workspace
 - **lsp_get_completion** - Get code completion suggestions

@@ -166,28 +166,6 @@ pythonVersion = "3.9"
       expect(diagnosticsText).toContain("0 error");
       expect(diagnosticsText).toContain("0 warning");
     }, 15000);
-
-    it("should get all diagnostics for project", async () => {
-      const result = await client.callTool({
-        name: "lsp_get_all_diagnostics",
-        arguments: {
-          root: tmpDir,
-          pattern: "**/*.py",
-          severityFilter: "all",
-        },
-      });
-
-      expect(result).toBeDefined();
-      expect(typeof (result as any).content[0].text).toBe("string");
-
-      const diagnosticsText = (result as any).content[0].text;
-
-      // Should include diagnostics from test_errors.py
-      expect(diagnosticsText).toContain("test_errors.py");
-
-      // Should show summary of errors
-      expect(diagnosticsText).toMatch(/\d+ diagnostic\(s\) found/);
-    }, 20000);
   });
 
   describe("Hover Information", () => {
