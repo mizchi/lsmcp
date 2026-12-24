@@ -29,16 +29,9 @@ import { getAdapterDefaultFiles } from "@internal/code-indexer";
 const searchSymbolSchema = z.object({
   query: z
     .string()
-    .describe(
-      "Symbol name or pattern to search for (supports partial matching)",
-    )
+    .describe("Part of the symbol name to search for (case-insensitive)")
     .optional(),
-  name: z
-    .string()
-    .describe(
-      "Symbol name to search for (alias for query, supports partial matching)",
-    )
-    .optional(),
+  name: z.string().describe("Alias for query").optional(),
   kind: z
     .any()
     .describe(
@@ -47,7 +40,7 @@ const searchSymbolSchema = z.object({
     .optional(),
   file: z
     .string()
-    .describe("File path to search within (relative to root)")
+    .describe("File path to search within (relative to root), or a part of it")
     .optional(),
   containerName: z
     .string()
