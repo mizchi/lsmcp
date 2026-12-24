@@ -6,6 +6,7 @@ import { existsSync } from "fs";
 import { readFile } from "fs/promises";
 import { join } from "path";
 import { execSync } from "child_process";
+import { getInstallCommand } from "../domain/errors/installCommands.ts";
 import { PresetRegistry, globalPresetRegistry } from "../config/loader.ts";
 import { resolveAdapterCommand } from "../utils/binFinder.ts";
 import type { Preset } from "../config/schema.ts";
@@ -40,9 +41,12 @@ interface McpConfiguration {
 }
 
 /**
- * Check if a command exists in PATH
+ * Check if a command exists in PATH, or as a file when it is a path
  */
 function commandExists(command: string): boolean {
+  if (/[\\/]/.test(command)) {
+    return existsSync(command);
+  }
   try {
     // Try 'which' for Unix-like systems
     execSync(`which ${command}`, { stdio: "ignore" });
@@ -204,7 +208,7 @@ async function checkAvailableServers(
             projectRoot,
           );
           command = resolved.command;
-          installed = true; // If resolveAdapterCommand succeeds, the command is available
+          installed = commandExists(command);
         } catch (error) {
           // Debug: log the error
           if (process.env.DEBUG) {
@@ -236,34 +240,8 @@ async function checkAvailableServers(
           name: serverName,
           installed,
           command,
+          installCommand: getInstallCommand(lang.preset),
         };
-
-        // Add installation commands
-        switch (lang.preset) {
-          case "typescript":
-            server.installCommand =
-              "npm install -g typescript typescript-language-server";
-            break;
-          case "tsgo":
-            server.installCommand = "npm install -g @typescript/native-preview";
-            break;
-          case "pyright":
-            server.installCommand = "npm install -g pyright";
-            break;
-          case "ruff":
-            server.installCommand = "pip install ruff-lsp";
-            break;
-          case "rust-analyzer":
-            server.installCommand = "rustup component add rust-analyzer";
-            break;
-          case "gopls":
-            server.installCommand =
-              "go install golang.org/x/tools/gopls@latest";
-            break;
-          case "fsharp":
-            server.installCommand = "dotnet tool install -g fsautocomplete";
-            break;
-        }
 
         servers.push(server);
       }
@@ -321,7 +299,7 @@ export async function doctorCommand(
     try {
       const resolved = resolveAdapterCommand(adapter, projectRoot);
       command = resolved.command;
-      installed = true; // If resolveAdapterCommand succeeds, the command is available
+      installed = commandExists(command);
     } catch {
       // Try direct command check as fallback
       if (adapter.bin) {
@@ -337,27 +315,8 @@ export async function doctorCommand(
       name: adapter.name || options.preset,
       installed,
       command,
+      installCommand: getInstallCommand(options.preset),
     };
-
-    // Add installation command
-    switch (options.preset) {
-      case "typescript":
-        server.installCommand =
-          "npm install -g typescript typescript-language-server";
-        break;
-      case "tsgo":
-        server.installCommand = "npm install -g @typescript/native-preview";
-        break;
-      case "pyright":
-        server.installCommand = "npm install -g pyright";
-        break;
-      case "rust-analyzer":
-        server.installCommand = "rustup component add rust-analyzer";
-        break;
-      case "gopls":
-        server.installCommand = "go install golang.org/x/tools/gopls@latest";
-        break;
-    }
 
     if (!installed) {
       console.log(`❌ ${server.name} is not installed\n`);

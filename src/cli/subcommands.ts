@@ -4,6 +4,7 @@
 
 import { readFile, writeFile, appendFile, mkdir } from "fs/promises";
 import { errorLog } from "../utils/debugLog.ts";
+import { formatError } from "../utils/errorHandler.ts";
 import { join, relative } from "path";
 import { fileURLToPath } from "url";
 import { existsSync } from "fs";
@@ -297,28 +298,7 @@ export async function indexCommand(
       ({ lspClient } = await spawnFirstWorking(
         adapterCandidates(config, projectRoot),
         { stdio: ["pipe", "pipe", "pipe"], cwd: projectRoot },
-        async (lspProcess, { command }) => {
-          lspProcess.on("error", (error: Error) => {
-            errorLog(`Failed to start ${command}: ${error.message}`);
-            if (error.message.includes("ENOENT")) {
-              errorLog(
-                `Make sure ${config.bin || command} is installed and in PATH`,
-              );
-              if (config.preset === "tsgo") {
-                errorLog(
-                  "Install with: npm install -g @typescript/native-preview",
-                );
-              } else if (config.preset === "typescript") {
-                errorLog(
-                  "Install with: npm install -g typescript typescript-language-server",
-                );
-              } else if (config.preset === "rust-analyzer") {
-                errorLog(
-                  "Install rust-analyzer from: https://rust-analyzer.github.io/",
-                );
-              }
-            }
-          });
+        async (lspProcess) => {
           const client = createLSPClient({
             process: lspProcess,
             rootPath: projectRoot,
@@ -352,35 +332,7 @@ export async function indexCommand(
       // Load existing index from cache if available
       await index.initialize();
     } catch (error) {
-      errorLog(
-        `Failed to start LSP server: ${error instanceof Error ? error.message : String(error)}`,
-      );
-
-      // Provide installation instructions based on the adapter
-      if (
-        error instanceof Error &&
-        (error.message.includes("ENOENT") ||
-          error.message.includes("No LSP server binary"))
-      ) {
-        if (config.preset === "tsgo") {
-          errorLog("\nTo install tsgo:");
-          errorLog("  npm install -g @typescript/native-preview");
-          errorLog("\nAlternatively, you can use a different preset:");
-          errorLog("  lsmcp init -p typescript");
-        } else if (config.preset === "typescript") {
-          errorLog("\nTo install typescript-language-server:");
-          errorLog("  npm install -g typescript typescript-language-server");
-        } else if (config.preset === "rust-analyzer") {
-          errorLog("\nTo install rust-analyzer:");
-          errorLog("  Visit: https://rust-analyzer.github.io/");
-        } else if (config.preset === "pyright") {
-          errorLog("\nTo install pyright:");
-          errorLog("  npm install -g pyright");
-        } else if (config.preset === "gopls") {
-          errorLog("\nTo install gopls:");
-          errorLog("  go install golang.org/x/tools/gopls@latest");
-        }
-      }
+      errorLog(formatError(error, { language: config.preset || config.id }));
 
       if (isFromInit) {
         console.log("\n⚠️  Symbol indexing skipped (LSP not available).");
