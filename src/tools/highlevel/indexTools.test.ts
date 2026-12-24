@@ -5,7 +5,7 @@ import * as IndexerAdapter from "@internal/code-indexer";
 import { SymbolKind } from "vscode-languageserver-types";
 // Remove getLSPClient - no longer needed
 import { loadIndexConfig } from "@internal/code-indexer";
-import { getAdapterDefaultPattern } from "@internal/code-indexer";
+import { getAdapterDefaultFiles } from "@internal/code-indexer";
 import { glob } from "gitaware-glob";
 import { searchSymbolsTool } from "./indexTools";
 
@@ -77,7 +77,7 @@ vi.mock("@internal/code-indexer", () => {
     // Config/helpers exposed from the same package entry
     loadIndexConfig: vi.fn(),
     isIgnoredFile: () => false,
-    getAdapterDefaultPattern: vi.fn(),
+    getAdapterDefaultFiles: vi.fn(),
 
     // Symbol kind helpers/constants used at module init time
     SYMBOL_KIND_NAMES,
@@ -644,7 +644,7 @@ describe("searchSymbolsTool", () => {
       vi.mocked(loadIndexConfig).mockReturnValue(null as any);
 
       // Mock default pattern
-      vi.mocked(getAdapterDefaultPattern).mockReturnValue("**/*.{ts,tsx}");
+      vi.mocked(getAdapterDefaultFiles).mockReturnValue(["**/*.{ts,tsx}"]);
 
       // Mock glob finding files  - glob returns an async generator
       vi.mocked(glob).mockReturnValue(

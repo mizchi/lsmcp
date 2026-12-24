@@ -20,7 +20,7 @@ import {
   parseSymbolKind,
 } from "@internal/code-indexer";
 import { isIgnoredFile, loadIndexConfig } from "@internal/code-indexer";
-import { getAdapterDefaultPattern } from "@internal/code-indexer";
+import { getAdapterDefaultFiles } from "@internal/code-indexer";
 
 // Symbol query tools
 
@@ -120,73 +120,36 @@ export const searchSymbolsTool: McpToolDef<typeof searchSymbolSchema> = {
         return `Error: Failed to create symbol index. LSP client may not be properly initialized.`;
       }
 
-      // Determine pattern for initial indexing
-      let pattern: string;
+      // The files of the configuration the server runs with are included
       const config = loadIndexConfig(rootPath, context?.config);
-
-      // Priority: 1. files from config, 2. files from context, 3. preset defaults, 4. empty (no auto-indexing)
-      if (config?.files && config.files.length > 0) {
-        pattern = config.files.join(",");
-        debugLogWithPrefix(
-          "search_symbol_from_index",
-          `Using patterns from config.files: ${pattern}`,
-        );
-      } else if (
-        context?.config?.files &&
-        Array.isArray(context.config.files)
-      ) {
-        // Check if files are provided in context (from preset)
-        pattern = (context.config.files as string[]).join(",");
-        debugLogWithPrefix(
-          "search_symbol_from_index",
-          `Using patterns from context.config.files: ${pattern}`,
-        );
-      } else if (context?.config?.preset) {
-        // Use preset-specific patterns
-        const presetId = context.config.preset as string;
-        pattern = getAdapterDefaultPattern(presetId);
-        if (!pattern) {
-          // Preset not found or has no default patterns
-          debugLogWithPrefix(
-            "search_symbol_from_index",
-            `Unknown preset '${presetId}' or preset has no default patterns`,
-          );
+      let patterns = config?.files ?? [];
+      if (patterns.length === 0) {
+        const presetId = context?.config?.preset as string | undefined;
+        if (!presetId) {
+          return "No file patterns configured. Please specify 'files' or 'preset' in your .lsmcp/config.json";
+        }
+        patterns = getAdapterDefaultFiles(presetId);
+        if (patterns.length === 0) {
           return `Unknown preset '${presetId}' or preset has no default patterns. Please specify 'files' in your .lsmcp/config.json`;
         }
-        debugLogWithPrefix(
-          "search_symbol_from_index",
-          `Using patterns from preset '${presetId}': ${pattern}`,
-        );
-      } else {
-        // No preset or files configured - don't auto-index
-        debugLogWithPrefix(
-          "search_symbol_from_index",
-          "No file patterns configured. Please specify 'files' or 'preset' in config.",
-        );
-        return "No file patterns configured. Please specify 'files' or 'preset' in your .lsmcp/config.json";
       }
 
       // Determine concurrency
       const concurrency = config?.settings?.indexConcurrency || 5;
 
       // Find files to index
-      const files: string[] = [];
-      // Handle patterns with braces properly (e.g., **/*.{ts,tsx})
-      const patterns =
-        pattern.includes("{") && pattern.includes("}")
-          ? [pattern]
-          : pattern.split(",").map((p) => p.trim());
-
-      for (const p of patterns) {
-        for await (const file of glob(p, { cwd: rootPath })) {
+      const found = new Set<string>();
+      for (const pattern of patterns) {
+        for await (const file of glob(pattern, { cwd: rootPath })) {
           if (!isIgnoredFile(file, config)) {
-            files.push(file);
+            found.add(file);
           }
         }
       }
+      const files = [...found];
 
       if (files.length === 0) {
-        return `No files found matching pattern: ${pattern}`;
+        return `No files found matching pattern: ${patterns.join(", ")}`;
       }
 
       debugLogWithPrefix(

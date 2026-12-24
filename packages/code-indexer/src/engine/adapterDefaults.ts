@@ -1,15 +1,8 @@
 import { globalPresetRegistry } from "../../../../src/config/loader.ts";
 
 /**
- * Get default patterns for an adapter
+ * Get the file patterns of a preset, none when there is no such preset
  */
-export function getAdapterDefaultPattern(adapterId: string): string {
-  const preset = globalPresetRegistry.get(adapterId);
-
-  // Return empty string if adapter not found - caller should handle this
-  if (!preset || !preset.files) {
-    return "";
-  }
-
-  return preset.files.join(",");
+export function getAdapterDefaultFiles(adapterId: string): string[] {
+  return globalPresetRegistry.get(adapterId)?.files ?? [];
 }
