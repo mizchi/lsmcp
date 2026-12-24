@@ -1,9 +1,50 @@
-import { mkdirSync, statSync } from "node:fs";
+import { mkdirSync, rmSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { SYMBOL_CACHE_SCHEMA_VERSION } from "@internal/types";
-import { debugLogWithPrefix } from "../../../../src/utils/debugLog.ts";
+import {
+  debugLogWithPrefix,
+  errorLog,
+} from "../../../../src/utils/debugLog.ts";
 import type { IndexedSymbol, SymbolCache } from "../engine/types.ts";
+
+/** SQLITE_CORRUPT and SQLITE_NOTADB */
+const DAMAGED = [11, 26];
+
+/** Open a database. Throws an error if it is damaged. */
+function openDatabase(path: string): DatabaseSync {
+  const db = new DatabaseSync(path);
+  try {
+    const check = db.prepare("PRAGMA quick_check(1)").get();
+    if (check?.quick_check !== "ok") {
+      throw Object.assign(new Error(String(check?.quick_check)), {
+        errcode: DAMAGED[0],
+      });
+    }
+    return db;
+  } catch (error) {
+    db.close();
+    throw error;
+  }
+}
+
+/** Everything in the cache can be made again, so a damaged one is replaced */
+function openCache(path: string): DatabaseSync {
+  try {
+    return openDatabase(path);
+  } catch (error) {
+    // The upper bits of an extended code tell the details
+    const code = Number((error as { errcode?: number }).errcode) & 0xff;
+    if (!DAMAGED.includes(code)) {
+      throw error;
+    }
+    errorLog(`The symbol cache is damaged and will be rebuilt: ${path}`);
+    for (const suffix of ["", "-journal", "-wal", "-shm"]) {
+      rmSync(path + suffix, { force: true });
+    }
+    return openDatabase(path);
+  }
+}
 
 /**
  * Keeps the symbol tree of each file in .lsmcp/cache/symbols.db
@@ -14,7 +55,7 @@ export class SQLiteCache implements SymbolCache {
   constructor(private rootPath: string) {
     const cacheDir = join(rootPath, ".lsmcp", "cache");
     mkdirSync(cacheDir, { recursive: true });
-    this.db = new DatabaseSync(join(cacheDir, "symbols.db"));
+    this.db = openCache(join(cacheDir, "symbols.db"));
     this.createTables();
   }
 

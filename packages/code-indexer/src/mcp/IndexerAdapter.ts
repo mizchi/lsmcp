@@ -6,6 +6,7 @@ import { SymbolIndex } from "../engine/SymbolIndex.ts";
 import { nodeFileSystemApi } from "../../../../src/infrastructure/NodeFileSystemApi.ts";
 import { SQLiteCache } from "../cache/SQLiteCache.ts";
 import { MemoryCache } from "../cache/MemoryCache.ts";
+import type { SymbolCache } from "../engine/types.ts";
 import { createLSPSymbolProvider } from "@internal/lsp-client";
 import { fileURLToPath } from "url";
 import { readFile } from "fs/promises";
@@ -25,6 +26,22 @@ type IndexerDeps = Partial<
 // Global index instances by root path
 const indexInstances = new Map<string, SymbolIndex>();
 
+/** The cache on disk or, where that is not possible, one in memory */
+function createCache(rootPath: string): SymbolCache {
+  // Use in-memory cache during vitest to avoid FS permissions under /test roots
+  if (process.env.VITEST) {
+    return new MemoryCache();
+  }
+  try {
+    return new SQLiteCache(rootPath);
+  } catch (error) {
+    errorLog(
+      `[IndexerAdapter] The index will not be kept, as the symbol cache cannot be opened: ${error instanceof Error ? error.message : String(error)}`,
+    );
+    return new MemoryCache();
+  }
+}
+
 /**
  * Get or create a symbol index for a root path
  */
@@ -43,11 +60,6 @@ export function getOrCreateIndex(
     return null;
   }
 
-  // Use in-memory cache during vitest to avoid FS permissions under /test roots
-  const cache = process.env.VITEST
-    ? new MemoryCache()
-    : new SQLiteCache(rootPath);
-
   index = new SymbolIndex(
     rootPath,
     createLSPSymbolProvider(
@@ -56,7 +68,7 @@ export function getOrCreateIndex(
       context.languageId,
     ),
     nodeFileSystemApi,
-    cache,
+    createCache(rootPath),
     context.config,
   );
 
