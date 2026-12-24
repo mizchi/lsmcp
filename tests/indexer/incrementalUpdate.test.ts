@@ -215,6 +215,25 @@ describe("Incremental Index Updates", () => {
         expect(names()).toEqual(["Old", "New"]);
       });
 
+      it("should not cache a file that was written to meanwhile", async () => {
+        expect(mockCache.set).toHaveBeenCalledTimes(1);
+        gitLists(["a.ts"]);
+        mockFileSystem.readFile.mockResolvedValue("changed");
+        mockSymbolProvider.getDocumentSymbols.mockImplementation(async () => {
+          vi.mocked(fileScan.getFileStamp).mockResolvedValue("2:2");
+          return symbol("Meanwhile");
+        });
+        await symbolIndex.updateIncremental();
+        expect(mockCache.set).toHaveBeenCalledTimes(1);
+
+        gitLists([]);
+        mockFileSystem.readFile.mockResolvedValue("changed again");
+        mockSymbolProvider.getDocumentSymbols.mockResolvedValue(symbol("New"));
+        await symbolIndex.updateIncremental();
+        expect(names()).toEqual(["New"]);
+        expect(mockCache.set).toHaveBeenCalledTimes(2);
+      });
+
       it("should stop retrying until the file is written to", async () => {
         mockFileSystem.readFile.mockResolvedValue("changed");
         mockSymbolProvider.getDocumentSymbols.mockClear();

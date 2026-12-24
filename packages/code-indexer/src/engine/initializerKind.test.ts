@@ -33,12 +33,30 @@ describe("getInitializerKind", () => {
     "x = function () {}",
     "x = async function* named() {}",
     "x =\n  // a comment\n  (\n    a,\n  ) => {\n    a();\n  }",
+    "x = (a = `a${`(`}`) => a",
+    "x = (a = /\\)/, b = [/[/*]/]) => a",
+    "x = (a = 4 / 2, b = 4 / 2) => a",
+    "x = async /* a */ function () {}",
+    "x = async /* a */ => async",
+    "x = function (a = {}): { a: number } {}",
+    "x = function (): { a: number } | { b: number } {}",
+    "x = function () { return /}/; } // a",
+    "x = (a): a is { b: () => void } => true",
   ])("should find a function in %j", (declaration) => {
     expect(kindOf(declaration)).toBe(SymbolKind.Function);
   });
 
-  it("should find a class", () => {
-    expect(kindOf("x = class extends A {}")).toBe(SymbolKind.Class);
+  it.each([
+    "x = class {}",
+    "x = class A<T> extends f({}) implements B { m() {} }",
+  ])("should find a class in %j", (declaration) => {
+    expect(kindOf(declaration)).toBe(SymbolKind.Class);
+  });
+
+  it("should be fast with many regular expressions", () => {
+    const start = performance.now();
+    kindOf(`x = (a = [${"/[/*]/,".repeat(30_000)}]) => a`);
+    expect(performance.now() - start).toBeLessThan(1000);
   });
 
   it.each([
@@ -49,6 +67,10 @@ describe("getInitializerKind", () => {
     "x = (a) ? b : (c) => d",
     "x = (() => 1)()",
     "x = function () {}()",
+    "x = function () {}() || {}",
+    "x = class {}.name",
+    "x = new (class {})()",
+    "x = <b>(text): pending</b>",
     "x = f(() => {})",
     "x = { a: () => {} }",
     "x = [() => {}]",
