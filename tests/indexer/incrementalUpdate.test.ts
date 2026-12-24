@@ -55,6 +55,8 @@ describe("Incremental Index Updates", () => {
       mockCache,
     );
 
+    vi.mocked(fileScan.getFileStamp).mockResolvedValue("1:1");
+
     // Default mock for getUntrackedFilesAsync
     vi.mocked(gitUtils.getUntrackedFilesAsync).mockResolvedValue(ok([]));
   });
@@ -197,8 +199,33 @@ describe("Incremental Index Updates", () => {
         // Committed: git lists the file no more
         gitLists([]);
         await symbolIndex.updateIncremental();
-        await symbolIndex.updateIncremental();
 
+        mockSymbolProvider.getDocumentSymbols.mockResolvedValue(symbol("New"));
+        await symbolIndex.updateIncremental();
+        expect(names()).toEqual(["New"]);
+      });
+
+      it("should retry a file that failed when first indexed", async () => {
+        mockSymbolProvider.getDocumentSymbols.mockResolvedValue(null);
+        await symbolIndex.indexFiles(["b.ts"]);
+
+        gitLists([]);
+        mockSymbolProvider.getDocumentSymbols.mockResolvedValue(symbol("New"));
+        await symbolIndex.updateIncremental();
+        expect(names()).toEqual(["Old", "New"]);
+      });
+
+      it("should stop retrying until the file is written to", async () => {
+        mockFileSystem.readFile.mockResolvedValue("changed");
+        mockSymbolProvider.getDocumentSymbols.mockClear();
+        mockSymbolProvider.getDocumentSymbols.mockResolvedValue(null);
+        gitLists(["a.ts"]);
+        for (let i = 0; i < 5; i++) {
+          await symbolIndex.updateIncremental();
+        }
+        expect(mockSymbolProvider.getDocumentSymbols).toHaveBeenCalledTimes(3);
+
+        vi.mocked(fileScan.getFileStamp).mockResolvedValue("2:2");
         mockSymbolProvider.getDocumentSymbols.mockResolvedValue(symbol("New"));
         await symbolIndex.updateIncremental();
         expect(names()).toEqual(["New"]);

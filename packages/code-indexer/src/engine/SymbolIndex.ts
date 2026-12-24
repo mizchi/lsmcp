@@ -33,6 +33,9 @@ import {
 } from "../config/config.ts";
 import { debugLogWithPrefix } from "../../../../src/utils/debugLog.ts";
 
+/** Each try can take as long as the timeout of a request to the server */
+const MAX_TRIES = 3;
+
 export class SymbolIndex extends EventEmitter {
   private fileIndex: Map<string, FileSymbols> = new Map();
   private symbolIndex: Map<string, Set<string>> = new Map(); // name -> file URIs
@@ -49,6 +52,8 @@ export class SymbolIndex extends EventEmitter {
   private changedFiles: string[] = [];
   /** Stamps of the files as they were indexed, by absolute path */
   private fileStamps: Map<string, string> = new Map();
+  /** Files whose symbols could not be found out, by absolute path */
+  private failures: Map<string, { stamp?: string; tries: number }> = new Map();
 
   constructor(
     private rootPath: string,
@@ -69,13 +74,19 @@ export class SymbolIndex extends EventEmitter {
     const uri = pathToFileURL(absolutePath).toString();
     const startTime = Date.now();
 
-    try {
-      // Taken before reading, so that a write in between is noticed later
-      const stamp = await getFileStamp(this.rootPath, filePath);
-      const setStamp = () => {
-        if (stamp) this.fileStamps.set(absolutePath, stamp);
-      };
+    // Taken before reading, so that a write in between is noticed later
+    const stamp = await getFileStamp(this.rootPath, filePath);
+    const setStamp = () => {
+      if (stamp) this.fileStamps.set(absolutePath, stamp);
+      this.failures.delete(absolutePath);
+    };
+    const addFailure = () => {
+      const last = this.failures.get(absolutePath);
+      const tries = last?.stamp === stamp ? (last?.tries ?? 0) + 1 : 1;
+      this.failures.set(absolutePath, { stamp, tries });
+    };
 
+    try {
       // Read file content first (we need it for content hash)
       const content = await this.fileSystem.readFile(absolutePath);
 
@@ -99,7 +110,9 @@ export class SymbolIndex extends EventEmitter {
       const rawSymbols = await this.symbolProvider.getDocumentSymbols(uri);
 
       if (!rawSymbols) {
-        return false; // Failed: what is known of the file is better than nothing
+        // What is known of the file is better than nothing
+        addFailure();
+        return false;
       }
       if (rawSymbols.length === 0) {
         this.removeFile(filePath);
@@ -129,6 +142,7 @@ export class SymbolIndex extends EventEmitter {
         uri,
         error: error instanceof Error ? error : new Error(String(error)),
       } satisfies IndexErrorEvent);
+      addFailure();
       return false;
     }
   }
@@ -211,7 +225,8 @@ export class SymbolIndex extends EventEmitter {
     // Process in chunks
     for (let i = 0; i < total; i += concurrency) {
       const chunk = filePaths.slice(i, i + concurrency);
-      await Promise.all(chunk.map((file) => this.indexFile(file)));
+      const done = await Promise.all(chunk.map((file) => this.indexFile(file)));
+      this.changedFiles.push(...chunk.filter((_, j) => !done[j]));
 
       // Add a small delay between batches to prevent overwhelming the system
       if (i + concurrency < total) {
@@ -247,6 +262,7 @@ export class SymbolIndex extends EventEmitter {
     const uri = pathToFileURL(absolutePath).toString();
 
     this.fileStamps.delete(absolutePath);
+    this.failures.delete(absolutePath);
     const fileSymbols = this.fileIndex.get(uri);
     if (fileSymbols) {
       this.removeFromIndices(fileSymbols.symbols, uri);
@@ -423,6 +439,9 @@ export class SymbolIndex extends EventEmitter {
       await Promise.all(
         allFiles.slice(i, i + batchSize).map(async (file) => {
           if (await this.fileSystem.exists(resolve(this.rootPath, file))) {
+            if (await this.hasGivenUp(file)) {
+              return;
+            }
             if (!(await this.indexFile(file))) {
               failed.push(file);
             }
@@ -463,6 +482,16 @@ export class SymbolIndex extends EventEmitter {
   }
 
   // Private methods
+
+  /** Whether a file failed too often and was not written to since */
+  private async hasGivenUp(file: string): Promise<boolean> {
+    const failure = this.failures.get(resolve(this.rootPath, file));
+    return (
+      failure !== undefined &&
+      failure.tries >= MAX_TRIES &&
+      failure.stamp === (await getFileStamp(this.rootPath, file))
+    );
+  }
 
   /** Files that differ from a commit, or null when git cannot tell */
   private async getGitChanges(sinceHash: string): Promise<string[] | null> {
