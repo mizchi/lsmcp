@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { execFileSync } from "node:child_process";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -99,5 +99,11 @@ describe("update of the index where git cannot name the changes", () => {
     expect(await search("added")).toContain("c.ts");
     expect(await search("deleted")).toContain(NONE);
     expect(await search("dependency")).toContain(NONE);
+
+    // Moved away and back, a file keeps its time and size
+    await rename(join(root, "c.ts"), join(root, "c.bak"));
+    expect(await search("added")).toContain(NONE);
+    await rename(join(root, "c.bak"), join(root, "c.ts"));
+    expect(await search("added")).toContain("c.ts");
   });
 });

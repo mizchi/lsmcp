@@ -45,7 +45,7 @@ export class SymbolIndex extends EventEmitter {
     lastUpdated: new Date(),
   };
   private config?: IndexConfig;
-  /** Files that the last incremental update found changed */
+  /** Files that the next incremental update looks at again */
   private changedFiles: string[] = [];
   /** Stamps of the files as they were indexed, by absolute path */
   private fileStamps: Map<string, string> = new Map();
@@ -61,9 +61,10 @@ export class SymbolIndex extends EventEmitter {
   }
 
   /**
-   * Index a single file. A failure is emitted as "indexError".
+   * Index a single file. False when its symbols could not be found out; an
+   * exception is also emitted as "indexError".
    */
-  async indexFile(filePath: string): Promise<void> {
+  async indexFile(filePath: string): Promise<boolean> {
     const absolutePath = resolve(this.rootPath, filePath);
     const uri = pathToFileURL(absolutePath).toString();
     const startTime = Date.now();
@@ -81,7 +82,7 @@ export class SymbolIndex extends EventEmitter {
       const contentHash = getContentHash(content);
       if (this.fileIndex.get(uri)?.contentHash === contentHash) {
         setStamp();
-        return; // Content hasn't changed
+        return true; // Content hasn't changed
       }
 
       // Try cache
@@ -90,7 +91,7 @@ export class SymbolIndex extends EventEmitter {
         if (cachedSymbols) {
           this.storeSymbols(uri, cachedSymbols, contentHash);
           setStamp();
-          return;
+          return true;
         }
       }
 
@@ -98,12 +99,12 @@ export class SymbolIndex extends EventEmitter {
       const rawSymbols = await this.symbolProvider.getDocumentSymbols(uri);
 
       if (!rawSymbols) {
-        return; // Failed: what is known of the file is better than nothing
+        return false; // Failed: what is known of the file is better than nothing
       }
       if (rawSymbols.length === 0) {
         this.removeFile(filePath);
         setStamp();
-        return;
+        return true;
       }
 
       // Convert symbols
@@ -122,11 +123,13 @@ export class SymbolIndex extends EventEmitter {
       if (this.cache) {
         await this.cache.set(absolutePath, symbols);
       }
+      return true;
     } catch (error) {
       this.emit("indexError", {
         uri,
         error: error instanceof Error ? error : new Error(String(error)),
       } satisfies IndexErrorEvent);
+      return false;
     }
   }
 
@@ -243,6 +246,7 @@ export class SymbolIndex extends EventEmitter {
     const absolutePath = resolve(this.rootPath, filePath);
     const uri = pathToFileURL(absolutePath).toString();
 
+    this.fileStamps.delete(absolutePath);
     const fileSymbols = this.fileIndex.get(uri);
     if (fileSymbols) {
       this.removeFromIndices(fileSymbols.symbols, uri);
@@ -403,7 +407,6 @@ export class SymbolIndex extends EventEmitter {
     } else {
       allFiles = await this.scanChanges(config);
     }
-    this.changedFiles = gitChanges ?? allFiles;
     debugLogWithPrefix(
       "SymbolIndex",
       `${allFiles.length} files to look at, found by ${gitChanges ? "git" : "a scan"}`,
@@ -414,12 +417,15 @@ export class SymbolIndex extends EventEmitter {
 
     const updated: string[] = [];
     const removed: string[] = [];
+    const failed: string[] = [];
 
     for (let i = 0; i < total; i += batchSize) {
       await Promise.all(
         allFiles.slice(i, i + batchSize).map(async (file) => {
           if (await this.fileSystem.exists(resolve(this.rootPath, file))) {
-            await this.indexFile(file);
+            if (!(await this.indexFile(file))) {
+              failed.push(file);
+            }
             updated.push(file);
           } else {
             this.removeFile(file);
@@ -433,6 +439,14 @@ export class SymbolIndex extends EventEmitter {
         await new Promise((resolve) => setTimeout(resolve, 10));
       }
     }
+
+    // A scan does not tell which of the files git would still list
+    this.changedFiles = [
+      ...new Set([
+        ...(gitChanges ?? [...this.changedFiles, ...allFiles]),
+        ...failed,
+      ]),
+    ];
 
     // Update git hash
     this.stats.lastGitHash = currentHash;
