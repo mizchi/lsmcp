@@ -37,7 +37,7 @@ describe("findSymbolPosition", () => {
     expect(find("item")).toEqual([1, 11]);
     expect(find("item", { line: 2 })).toEqual([1, 11]);
     expect(() => find("item", { line: 1 })).toThrow(
-      'Symbol "item" not found on line 1: "const items = 1;"',
+      /^Symbol "item" not found on line 1$/,
     );
     expect(() => find("ite")).toThrow('Symbol "ite" not found');
   });
@@ -55,6 +55,7 @@ describe("findSymbolPosition", () => {
     expect(at("this.#a = a", "#a")).toBe(5);
     expect(at("x >>= y", ">>=")).toBe(2);
     expect(at("変数名 = 変数", "変数")).toBe(6);
+    expect(at("item\u0301 = item", "item")).toBe(8);
   });
 });
 
@@ -63,7 +64,7 @@ describe("findEndOfText", () => {
     expect(findEndOfText("read(1); add(2)", "ad")).toBe(4);
     expect(findEndOfText("readd(1); add(2)", "add")).toBe(13);
     expect(() => findEndOfText("read(1)", "nothing")).toThrow(
-      'Text "nothing" not found on the line: "read(1)"',
+      'Text "nothing" not found on the line',
     );
   });
 });

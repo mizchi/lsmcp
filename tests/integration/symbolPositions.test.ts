@@ -27,7 +27,8 @@ export const r = items.map((item) => item + 1);
 export function f(a: number, b: string) {
   return a + b;
 }
-f(1, "x"); f(2, "y");
+f(1, "x"); f(2, "y"); ((f: number) => f)(3);
+String(1).padStart(2);
 export const last = 9;`;
 
 describe("positions of symbols", () => {
@@ -70,7 +71,7 @@ describe("positions of symbols", () => {
         removeReferences: true,
       });
     await expect(remove(99, "last")).rejects.toThrow("Invalid line number: 99");
-    await expect(remove(7, "las")).rejects.toThrow('Symbol "las" not found');
+    await expect(remove(8, "las")).rejects.toThrow('Symbol "las" not found');
     expect(await read()).toBe(MAIN);
   });
 
@@ -88,6 +89,8 @@ describe("positions of symbols", () => {
         symbolName: "f",
       })) as string;
     expect(await at(11)).toContain('Found 3 references to "f"');
+    // The parameter of the arrow function
+    expect(await at(24)).toContain('Found 2 references to "f"');
   });
 
   it("should hover the symbol, not a longer name before it", async () => {
@@ -119,6 +122,13 @@ describe("positions of symbols", () => {
     expect(
       await help.execute({ ...file(), line: 6, textTarget: "f" }),
     ).toContain("→ a: number");
+    expect(
+      await help.execute({
+        ...file(),
+        line: 7,
+        textTarget: "String(1).padStart",
+      }),
+    ).toContain("→ maxLength: number");
   });
 
   it("should reject lines in reverse order", async () => {

@@ -23,7 +23,7 @@ export function resolveLineParameter(
   return index;
 }
 
-const WORD = "[\\p{L}\\p{N}_$]";
+const WORD = "[\\p{ID_Continue}$\\u200c\\u200d]";
 
 /** Where `symbol` stands in `text`, but not as a part of a longer name */
 function findOccurrences(text: string, symbol: string): number[] {
@@ -63,7 +63,7 @@ export function findSymbolPosition(
   throw new Error(
     only === undefined
       ? `Symbol "${symbol}" not found`
-      : `Symbol "${symbol}" not found on line ${only + 1}: "${lines[only].trim()}"`,
+      : `Symbol "${symbol}" not found on line ${only + 1}`,
   );
 }
 
@@ -71,7 +71,7 @@ export function findSymbolPosition(
 export function findEndOfText(line: string, text: string): number {
   const index = findOccurrences(line, text).at(0) ?? line.indexOf(text);
   if (index === -1) {
-    throw new Error(`Text "${text}" not found on the line: "${line.trim()}"`);
+    throw new Error(`Text "${text}" not found on the line`);
   }
   return index + text.length;
 }

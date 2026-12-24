@@ -134,9 +134,11 @@ async function handleGetSignatureHelp(
     character = column;
   } else if (textTarget) {
     character = findEndOfText(lineText, textTarget);
-    // Go into the call, unless the text already leads there
+    // Go into the call, unless the text ends in its arguments
+    const isInCall =
+      textTarget.split("(").length > textTarget.split(")").length;
     const parenIndex = lineText.indexOf("(", character);
-    if (!textTarget.includes("(") && parenIndex !== -1) {
+    if (!isInCall && parenIndex !== -1) {
       character = parenIndex + 1;
     }
   } else {
