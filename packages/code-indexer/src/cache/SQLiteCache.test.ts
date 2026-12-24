@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import {
   existsSync,
   mkdirSync,
@@ -68,6 +70,26 @@ describe("SQLiteCache", () => {
       await replaced.set(file, [symbol("a", 1)]);
       expect(await new SQLiteCache(root).getAllFiles()).toEqual([file]);
     }
+  });
+
+  it("should wait for another process that writes", async () => {
+    const cache = new SQLiteCache(root);
+    const lockFor300ms = async () => {
+      const child = spawn(process.execPath, [
+        "-e",
+        `const db = new (require("node:sqlite").DatabaseSync)(process.argv[1]);
+         db.exec("BEGIN IMMEDIATE");
+         console.log("locked");
+         setTimeout(() => db.exec("COMMIT"), 300);`,
+        join(root, ".lsmcp/cache/symbols.db"),
+      ]);
+      await once(child.stdout, "data");
+    };
+
+    await lockFor300ms();
+    await cache.set(file, [symbol("a", 1)]);
+    await lockFor300ms();
+    expect(await new SQLiteCache(root).getAllFiles()).toEqual([file]);
   });
 
   it("should keep what it cannot open for another reason", () => {
