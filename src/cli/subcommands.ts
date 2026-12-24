@@ -15,10 +15,9 @@ import { adapterCandidates, spawnFirstWorking } from "../utils/binFinder.ts";
 import {
   SymbolIndex,
   SQLiteCache,
-  isIgnoredFile,
+  findIndexedFiles,
   type IndexErrorEvent,
 } from "@internal/code-indexer";
-import { glob } from "gitaware-glob";
 import {
   detectProjectType,
   generateManualConfigBoilerplate,
@@ -248,23 +247,9 @@ export async function indexCommand(
   console.log("Indexing files...");
   console.log(`Patterns: ${config.files.join(", ")}`);
 
-  // Find all files matching patterns
-  const allFiles: string[] = [];
-  for (const pattern of config.files) {
-    const filesGen = glob(pattern, {
-      cwd: projectRoot,
-    });
-    for await (const file of filesGen) {
-      allFiles.push(file);
-    }
-  }
+  const allFiles = await findIndexedFiles(projectRoot, config);
 
-  // Remove duplicates and ignored files
-  const uniqueFiles = [...new Set(allFiles)].filter(
-    (file) => !isIgnoredFile(file, config),
-  );
-
-  if (uniqueFiles.length === 0) {
+  if (allFiles.length === 0) {
     console.log("No files found matching the patterns.");
     if (!isFromInit) {
       console.log("\nTip: Check the files patterns in .lsmcp/config.json");
@@ -278,7 +263,7 @@ export async function indexCommand(
     return;
   }
 
-  console.log(`Found ${uniqueFiles.length} files to index`);
+  console.log(`Found ${allFiles.length} files to index`);
 
   // If adapter config exists, start LSP server for indexing
   let lspClient: LSPClient | undefined;
@@ -378,7 +363,7 @@ export async function indexCommand(
   try {
     const concurrency = config.settings?.indexConcurrency || 5;
     const cachedFiles = await cache.getAllFiles();
-    const current = new Set(uniqueFiles.map((f) => join(projectRoot, f)));
+    const current = new Set(allFiles.map((f) => join(projectRoot, f)));
     const removed = cachedFiles
       .filter((f) => !current.has(f))
       .map((f) => relative(projectRoot, f));
@@ -391,14 +376,14 @@ export async function indexCommand(
           ? "Performing full re-index (--full flag)..."
           : "No existing cache found. Performing full index...",
       );
-      await index.indexFiles(uniqueFiles, concurrency);
+      await index.indexFiles(allFiles, concurrency);
       mode = "full";
     } else {
       console.log(
         `Found ${cachedFiles.length} files in cache. Checking for changes...`,
       );
       // Only files with an up-to-date cache entry were loaded
-      updated = uniqueFiles.filter((f) => !index.hasFile(f));
+      updated = allFiles.filter((f) => !index.hasFile(f));
 
       if (updated.length > 0 || removed.length > 0) {
         console.log(

@@ -11,7 +11,7 @@ vi.mock("@internal/code-indexer", () => ({
   getIndexStats: vi.fn(),
   querySymbols: vi.fn(),
   loadIndexConfig: vi.fn(),
-  isIgnoredFile: () => false,
+  findIndexedFiles: vi.fn(),
   DEFAULT_FILES: ["**/*.ts"],
   getAdapterDefaultFiles: vi.fn(),
 }));
@@ -29,13 +29,9 @@ vi.mock("@internal/lsp-client", () => ({
 
 /* getAdapterDefaultFiles is mocked via @internal/code-indexer above */
 
-vi.mock("gitaware-glob", () => ({
-  glob: vi.fn(),
-}));
-
-import { glob } from "gitaware-glob";
 // Remove getLSPClient - no longer needed
 import {
+  findIndexedFiles,
   getAdapterDefaultFiles,
   loadIndexConfig,
 } from "@internal/code-indexer";
@@ -51,13 +47,7 @@ describe("getProjectOverviewTool", () => {
   beforeEach(() => {
     vi.clearAllMocks();
 
-    // Reset glob mock
-    vi.mocked(glob).mockReturnValue(
-      (async function* () {
-        yield "file1.ts";
-        yield "file2.ts";
-      })() as any,
-    );
+    vi.mocked(findIndexedFiles).mockResolvedValue(["file1.ts", "file2.ts"]);
 
     // LSP client mocking no longer needed
 

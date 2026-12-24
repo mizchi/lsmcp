@@ -11,12 +11,7 @@ import {
   updateIndexIncremental,
   indexFiles,
 } from "@internal/code-indexer";
-import {
-  DEFAULT_FILES,
-  isIgnoredFile,
-  loadIndexConfig,
-} from "@internal/code-indexer";
-import { glob } from "gitaware-glob";
+import { findIndexedFiles, loadIndexConfig } from "@internal/code-indexer";
 import { debugLogWithPrefix } from "../../utils/debugLog.ts";
 import { SymbolKind } from "vscode-languageserver-types";
 import * as fs from "fs/promises";
@@ -165,15 +160,7 @@ export const getProjectOverviewTool: McpToolDef<
           const startTime = Date.now();
 
           const config = loadIndexConfig(rootPath, context?.config);
-          const patterns = config?.files?.length ? config.files : DEFAULT_FILES;
-          const files: string[] = [];
-          for (const pattern of patterns) {
-            for await (const file of glob(pattern, { cwd: rootPath })) {
-              if (!isIgnoredFile(file, config)) {
-                files.push(file);
-              }
-            }
-          }
+          const files = await findIndexedFiles(rootPath, config);
 
           debugLogWithPrefix(
             "get_project_overview",
