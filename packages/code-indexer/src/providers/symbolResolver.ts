@@ -201,6 +201,14 @@ const SUBSTITUTES: Record<string, string[]> = {
   ".cjs": [".cts", ".d.cts", ".d.ts"],
 };
 
+function isFile(path: string): boolean {
+  try {
+    return statSync(path).isFile();
+  } catch {
+    return false;
+  }
+}
+
 /** The file that an import of `path` reads */
 function resolveFile(path: string): string | null {
   const extension = extname(path);
@@ -208,13 +216,15 @@ function resolveFile(path: string): string | null {
     ...(SUBSTITUTES[extension] ?? []).map(
       (substitute) => path.slice(0, -extension.length) + substitute,
     ),
-    path,
+    // "./util" means util.ts even next to a file named "util"
+    ...(EXTENSIONS.includes(extension) ? [path] : []),
     ...EXTENSIONS.map((e) => path + e),
+    path,
     ...["index", "main"].flatMap((index) =>
       EXTENSIONS.map((e) => join(path, index + e)),
     ),
   ];
-  return candidates.find((c) => existsSync(c) && statSync(c).isFile()) ?? null;
+  return candidates.find(isFile) ?? null;
 }
 
 const CONDITIONS = ["types", "node", "default"];
@@ -283,6 +293,17 @@ function readManifest(directory: string): Record<string, unknown> | null {
   }
 }
 
+/** What an import of a directory can read: what its package.json names first */
+function directoryTargets(directory: string): string[] {
+  const manifest = readManifest(directory);
+  return [
+    ...[manifest?.types, manifest?.typings, manifest?.main]
+      .filter((entry) => typeof entry === "string")
+      .map((entry) => join(directory, entry)),
+    directory,
+  ];
+}
+
 /**
  * Resolve module path from import source
  */
@@ -305,18 +326,19 @@ export function resolveModulePath(
   const packagePath = join(nodeModules, packageName);
   const subpath = ["."].concat(parts).join("/");
 
-  // Without `exports`, a directory in a package can have its own package.json
-  const directory = join(packagePath, subpath);
-  const manifest = readManifest(directory);
   const targets = [
-    ...resolveExports(readManifest(packagePath)?.exports, subpath).map(
-      (target) => join(packagePath, target),
+    ...resolveExports(readManifest(packagePath)?.exports, subpath)
+      // Others are not valid, as they can lead out of the package
+      .filter(
+        (target) =>
+          target.startsWith("./") && !target.split(/[\\/]/).includes(".."),
+      )
+      .map((target) => join(packagePath, target)),
+    // Without `exports`, a directory in a package can have its own package.json
+    ...directoryTargets(join(packagePath, subpath)),
+    ...directoryTargets(
+      join(nodeModules, "@types", importSource.replace(/^@([^/]+)\//, "$1__")),
     ),
-    ...[manifest?.types, manifest?.typings, manifest?.main]
-      .filter((entry) => typeof entry === "string")
-      .map((entry) => join(directory, entry)),
-    directory,
-    join(nodeModules, "@types", importSource.replace(/^@([^/]+)\//, "$1__")),
   ];
 
   for (const target of targets) {

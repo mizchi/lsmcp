@@ -210,6 +210,9 @@ describe("Symbol Resolver", () => {
       ["./a.mjs", ["a.tsx", "a.d.mts"], "a.d.mts"],
       ["./a.test", ["a.test.ts"], "a.test.ts"],
       ["./a", ["a/index.ts"], "a/index.ts"],
+      ["./a", ["a", "a.ts"], "a.ts"],
+      ["./a.ts", ["a.ts", "a.ts.ts"], "a.ts"],
+      ["./a.json", ["a.json"], "a.json"],
       ["./missing.js", ["a.ts"], null],
     ])("should resolve %s among %j", async (source, files, expected) => {
       for (const file of files) {
@@ -238,6 +241,8 @@ describe("Symbol Resolver", () => {
       ["lib/a.js", undefined, "a.d.ts"],
       ["lib/plain.js", undefined, null],
       ["lib", { ".": null }, null],
+      ["lib", "./../outside.js", null],
+      ["lib", "../outside.d.ts", null],
     ])("should resolve %s with exports %j", async (source, exports, types) => {
       const dir = join(tempDir, "node_modules/lib");
       await mkdir(dir, { recursive: true });
@@ -245,6 +250,7 @@ describe("Symbol Resolver", () => {
       for (const file of ["a.js", "a.d.ts", "b.mjs", "b.d.mts", "plain.js"]) {
         await writeFile(join(dir, file), "");
       }
+      await writeFile(join(dir, "../outside.d.ts"), "");
       await mkdir(join(dir, "directory"));
       await writeFile(join(dir, "directory/types.d.ts"), "");
       await writeFile(
@@ -270,6 +276,17 @@ describe("Symbol Resolver", () => {
       expect(
         resolveModulePath("@scope/name", join(tempDir, "x.ts"), tempDir),
       ).toBe(join(dir, "index.d.ts"));
+    });
+
+    it("should read the package.json of a package in @types", async () => {
+      const dir = join(tempDir, "node_modules/@types/lib");
+      await mkdir(dir, { recursive: true });
+      await writeFile(join(dir, "package.json"), '{ "types": "main.d.ts" }');
+      await writeFile(join(dir, "main.d.ts"), "");
+      await writeFile(join(dir, "index.d.ts"), "");
+      expect(resolveModulePath("lib", join(tempDir, "x.ts"), tempDir)).toBe(
+        join(dir, "main.d.ts"),
+      );
     });
 
     it("should resolve @types packages", async () => {
