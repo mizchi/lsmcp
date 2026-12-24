@@ -54,7 +54,6 @@
     "lsmcp.schema.json"
   ],
   "dependencies": {
-    "gitaware-glob": "^0.2.0",
     "glob": "^15.0.9",
     "minimatch": "^11.0.21",
     "zod": "^4.6.7"

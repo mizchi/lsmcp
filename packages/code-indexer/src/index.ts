@@ -31,6 +31,7 @@ export { loadIndexConfig } from "./config/configLoader.ts";
 
 // Utilities
 export { findIndexedFiles } from "./utils/fileScan.ts";
+export { walkDirectory } from "./utils/walk.ts";
 export { scheduleIndexUpdate } from "./utils/autoIndex.ts";
 
 // External libraries (node_modules)
