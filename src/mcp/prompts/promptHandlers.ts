@@ -92,6 +92,7 @@ export function getServerPrompts(toolNames: string[]): McpPromptDef[] {
   return promptHandlers.map((prompt) => ({
     ...prompt,
     render: (args) =>
-      prompt.render(args) + missingToolsNote(prompt.render({}), toolNames),
+      prompt.render(args) +
+      missingToolsNote(prompt.render({ projectPath: "." }), toolNames),
   }));
 }

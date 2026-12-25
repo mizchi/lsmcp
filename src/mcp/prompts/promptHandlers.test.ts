@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { getAvailableTools } from "../../tools/getAllTools.ts";
@@ -32,6 +32,21 @@ describe("MCP prompts", () => {
       expect(
         prompt.render({ goal: "Review `parse_config`", projectPath: "`a_b`" }),
       ).not.toContain("does not have");
+    }
+  });
+
+  it("do not need the working directory where a project is given", () => {
+    const cwd = vi.spyOn(process, "cwd").mockImplementation(() => {
+      throw new Error("no such directory");
+    });
+    try {
+      for (const prompt of getServerPrompts([])) {
+        expect(prompt.render({ projectPath: "/work/app" })).toContain(
+          "does not have",
+        );
+      }
+    } finally {
+      cwd.mockRestore();
     }
   });
 
