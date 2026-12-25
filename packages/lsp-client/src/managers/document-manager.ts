@@ -13,6 +13,8 @@ interface OpenDocument {
   version: number;
   /** The text the server was last given */
   text: string;
+  /** How many calls of openDocument have had no closeDocument yet */
+  users: number;
 }
 
 export class DocumentManager {
@@ -20,7 +22,8 @@ export class DocumentManager {
 
   /**
    * Open a document in the LSP server, or give it the content when it is
-   * already open with another one
+   * already open with another one. Each call needs one of closeDocument: the
+   * server uses the content in place of the file for as long as it is open.
    */
   openDocument(
     uri: string,
@@ -30,6 +33,7 @@ export class DocumentManager {
   ): void {
     const document = this.openDocuments.get(uri);
     if (document) {
+      document.users++;
       if (document.text !== content) {
         this.updateDocument(uri, content, sendNotification);
       }
@@ -46,18 +50,24 @@ export class DocumentManager {
     };
 
     sendNotification("textDocument/didOpen", params);
-    this.openDocuments.set(uri, { version: 1, text: content });
+    this.openDocuments.set(uri, { version: 1, text: content, users: 1 });
   }
 
   /**
-   * Close a document in the LSP server
+   * Close a document in the LSP server, unless others that opened it still
+   * use it. Returns whether it is closed.
    */
   closeDocument(
     uri: string,
     sendNotification: (method: string, params: unknown) => void,
-  ): void {
-    if (!this.openDocuments.has(uri)) {
-      return; // Not open
+  ): boolean {
+    const document = this.openDocuments.get(uri);
+    if (!document) {
+      return true; // Not open
+    }
+    document.users--;
+    if (document.users > 0) {
+      return false;
     }
 
     const params: DidCloseTextDocumentParams = {
@@ -66,6 +76,7 @@ export class DocumentManager {
 
     sendNotification("textDocument/didClose", params);
     this.openDocuments.delete(uri);
+    return true;
   }
 
   /**
@@ -75,14 +86,13 @@ export class DocumentManager {
     uri: string,
     content: string,
     sendNotification: (method: string, params: unknown) => void,
-    version?: number,
   ): void {
     const document = this.openDocuments.get(uri);
     if (!document) {
       throw new Error(`Document ${uri} is not open`);
     }
 
-    const newVersion = version ?? document.version + 1;
+    const newVersion = document.version + 1;
 
     const params: DidChangeTextDocumentParams = {
       textDocument: {
@@ -93,7 +103,8 @@ export class DocumentManager {
     };
 
     sendNotification("textDocument/didChange", params);
-    this.openDocuments.set(uri, { version: newVersion, text: content });
+    document.version = newVersion;
+    document.text = content;
   }
 
   /**

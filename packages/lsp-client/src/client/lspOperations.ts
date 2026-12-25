@@ -57,22 +57,22 @@ export async function withLSPOperation<T>(
   const actualLanguageId = languageId || client.languageId || "plaintext";
   client.openDocument(fileUri, fileContent, actualLanguageId);
 
-  // Wait for LSP to process the document
-  if (waitTime > 0) {
-    await new Promise<void>((resolve) => setTimeout(resolve, waitTime));
-  }
-
-  // Execute the operation with timeout
   let timer: NodeJS.Timeout | undefined;
-  const timeoutPromise = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => {
-      reject(new Error(`LSP operation timed out after ${timeout}ms`));
-    }, timeout);
-  });
-
   try {
+    // Wait for LSP to process the document
+    if (waitTime > 0) {
+      await new Promise<void>((resolve) => setTimeout(resolve, waitTime));
+    }
+
+    // Execute the operation with timeout
+    const timeoutPromise = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        reject(new Error(`LSP operation timed out after ${timeout}ms`));
+      }, timeout);
+    });
     return await Promise.race([operation(client), timeoutPromise]);
   } finally {
     clearTimeout(timer);
+    client.closeDocument(fileUri);
   }
 }

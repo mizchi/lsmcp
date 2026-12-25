@@ -239,14 +239,9 @@ interface MyInterface {
     expect(content).toContain("MyInterface");
 
     // Check if TypeScript LSP returns any Variable/Constant kinds
-    const lines = content.split("\n");
-    const symbolKinds = lines
-      .filter((line: string) => line.includes("Kind:"))
-      .map((line: string) => {
-        const match = line.match(/Kind:\s*(\w+)/);
-        return match ? match[1] : null;
-      })
-      .filter(Boolean);
+    const symbolKinds = [...content.matchAll(/^\S+ \[(\w+)\]/gm)].map(
+      ([, kind]) => kind,
+    );
 
     console.log("Found symbol kinds:", [...new Set(symbolKinds)]);
 

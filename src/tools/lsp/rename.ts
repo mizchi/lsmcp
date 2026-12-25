@@ -53,6 +53,12 @@ async function performRenameAtPosition(
   position: Position,
   client: LSPClient,
 ): Promise<Result<RenameSymbolSuccess, string>> {
+  const opened: string[] = [];
+  const closeDocuments = () => {
+    for (const uri of opened.splice(0)) {
+      client.closeDocument(uri);
+    }
+  };
   try {
     if (!client) {
       return err("LSP client not available");
@@ -65,6 +71,7 @@ async function performRenameAtPosition(
         try {
           const content = readFileSync(file, "utf-8");
           client.openDocument(toFileUri(file), content);
+          opened.push(toFileUri(file));
         } catch (e) {
           debug(`[lspRenameSymbol] Failed to open file: ${file}`, e);
         }
@@ -73,6 +80,7 @@ async function performRenameAtPosition(
 
     // Open the target document
     client.openDocument(fileUri, fileContent);
+    opened.push(fileUri);
     await new Promise<void>((resolve) => setTimeout(resolve, 1000));
 
     // Optional: Check if rename is possible at this position
@@ -120,17 +128,7 @@ async function performRenameAtPosition(
       JSON.stringify(workspaceEdit, null, 2),
     );
 
-    // Close all opened documents
-    client.closeDocument(fileUri);
-    for (const file of projectFiles) {
-      if (file !== path.resolve(request.root, request.relativePath)) {
-        try {
-          client.closeDocument(toFileUri(file));
-        } catch {
-          // Ignore close errors
-        }
-      }
-    }
+    closeDocuments();
 
     const outside = await findEditOutsideRoot(
       workspaceEdit,
@@ -147,6 +145,8 @@ async function performRenameAtPosition(
     return ok(result);
   } catch (error) {
     return err(error instanceof Error ? error.message : String(error));
+  } finally {
+    closeDocuments();
   }
 }
 
@@ -320,7 +320,8 @@ async function handleRenameSymbol(
 /**
  * Find all TypeScript/JavaScript files in the project
  */
-async function findProjectFiles(rootPath: string): Promise<string[]> {
+/** The TypeScript and JavaScript files in a directory */
+export async function findProjectFiles(rootPath: string): Promise<string[]> {
   const files: string[] = [];
   const extensions = [".ts", ".tsx", ".js", ".jsx", ".mts", ".mjs"];
 

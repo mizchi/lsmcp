@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -75,6 +75,45 @@ describe("tools in a project whose path needs URI encoding", () => {
     });
     expect(text).toContain("b.ts");
     expect(text).not.toContain("%20");
+  });
+
+  it("finds references in a file that was changed after its last use", async () => {
+    await writeFile(join(root, "c.ts"), "export const other = 1;\n");
+    const use = 'import { other } from "./c";\nother;\n';
+    await writeFile(join(root, "d.ts"), use);
+    await call("lsp_get_definitions", {
+      relativePath: "d.ts",
+      line: 2,
+      symbolName: "other",
+    });
+    await writeFile(join(root, "d.ts"), `// changed\n${use}`);
+    await vi.waitFor(
+      async () =>
+        expect(
+          await call("lsp_find_references", {
+            relativePath: "c.ts",
+            line: 1,
+            symbolName: "other",
+          }),
+        ).toContain("d.ts:3:1"),
+      { timeout: 5000 },
+    );
+  });
+
+  it("searches the workspace without an open file", async () => {
+    const text = await call("lsp_get_workspace_symbols", { query: "wrong" });
+    expect(text).toContain("b.ts");
+  });
+
+  it("uses a file in several tools at once", async () => {
+    const args = { relativePath: "b.ts" };
+    const [first, , second] = await Promise.all([
+      call("lsp_get_diagnostics", args),
+      call("lsp_get_document_symbols", args),
+      call("lsp_get_diagnostics", args),
+    ]);
+    expect(first).toContain("not assignable");
+    expect(second).toContain("not assignable");
   });
 
   it("resolves an import to its definition behind other exports", async () => {

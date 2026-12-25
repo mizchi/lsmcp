@@ -1,4 +1,7 @@
-import type { LSPClient } from "@internal/lsp-client";
+import { toFileUri, type LSPClient } from "@internal/lsp-client";
+import { readFile } from "fs/promises";
+import { withLSPDocument } from "./common.ts";
+import { findProjectFiles } from "./rename.ts";
 import { z } from "zod";
 import { SymbolInformation, SymbolKind } from "@internal/types";
 import type { McpToolDef } from "@internal/types";
@@ -81,7 +84,35 @@ function formatSymbolInformation(
   }`;
 }
 
-// Temporarily disabled - see TODO below
+/**
+ * tsserver only searches the projects of open files, and fails when no file is
+ * open. One of the project is opened for it then.
+ */
+async function searchSymbols(
+  client: LSPClient,
+  query: string,
+  root: string,
+): Promise<SymbolInformation[]> {
+  try {
+    return await client.getWorkspaceSymbols(query);
+  } catch (error) {
+    if (!(error instanceof Error && error.message.includes("No Project"))) {
+      throw error;
+    }
+    const files = await findProjectFiles(root);
+    const file = files.find((f) => /(?<!\.d)\.m?tsx?$/.test(f)) ?? files.at(0);
+    if (!file) {
+      return [];
+    }
+    return await withLSPDocument(
+      client,
+      toFileUri(file),
+      await readFile(file, "utf-8"),
+      () => client.getWorkspaceSymbols(query),
+    );
+  }
+}
+
 async function handleGetWorkspaceSymbols(
   { query, root }: z.infer<typeof schema>,
   client: LSPClient,
@@ -112,7 +143,7 @@ async function handleGetWorkspaceSymbols(
   }
 
   // Get workspace symbols
-  const symbols = await client.getWorkspaceSymbols(query);
+  const symbols = await searchSymbols(client, query, root ?? client.rootPath);
 
   if (symbols.length === 0) {
     return `No symbols found matching "${query}"`;

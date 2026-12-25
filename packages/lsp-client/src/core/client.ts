@@ -47,7 +47,7 @@ export interface LSPClient {
   // Document management
   openDocument(uri: string, text: string, languageId?: string): void;
   closeDocument(uri: string): void;
-  updateDocument(uri: string, text: string, version: number): void;
+  updateDocument(uri: string, text: string): void;
   isDocumentOpen(uri: string): boolean;
 
   // LSP features
@@ -141,19 +141,20 @@ export function createLSPClient(config: LSPClientConfig): LSPClient {
     },
 
     closeDocument(uri: string): void {
-      documentManager.closeDocument(
+      const isClosed = documentManager.closeDocument(
         uri,
         connection.sendNotification.bind(connection),
       );
-      diagnosticsManager.clearDiagnostics(uri);
+      if (isClosed) {
+        diagnosticsManager.clearDiagnostics(uri);
+      }
     },
 
-    updateDocument(uri: string, text: string, version: number): void {
+    updateDocument(uri: string, text: string): void {
       documentManager.updateDocument(
         uri,
         text,
         connection.sendNotification.bind(connection),
-        version,
       );
     },
 

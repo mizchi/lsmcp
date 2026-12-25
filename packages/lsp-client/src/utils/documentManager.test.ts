@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import type { LSPClient } from "../core/client.ts";
 import { DocumentManager } from "../managers/document-manager.ts";
 import { createLSPSymbolProvider } from "../providers.ts";
+import { withLSPOperation } from "../client/lspOperations.ts";
+import { waitForDiagnosticsWithRetry } from "../diagnostics/utils.ts";
 import { withTemporaryDocument } from "./documentManager.ts";
 
 const URI = "file:///a.ts";
@@ -14,6 +16,9 @@ function createClient() {
       documents.openDocument(uri, text, send),
     closeDocument: (uri: string) => documents.closeDocument(uri, send),
     isDocumentOpen: (uri: string) => documents.isDocumentOpen(uri),
+    updateDocument: (uri: string, text: string) =>
+      documents.updateDocument(uri, text, send),
+    getDiagnostics: () => [],
     getDocumentSymbols: async () => [],
   } as unknown as LSPClient;
   const sent = () => send.mock.calls.map(([method]) => method);
@@ -24,6 +29,25 @@ const operations: Array<[string, (client: LSPClient) => Promise<unknown>]> = [
   [
     "withTemporaryDocument",
     (client) => withTemporaryDocument(client, URI, "new", async () => {}),
+  ],
+  [
+    "withLSPOperation",
+    (client) =>
+      withLSPOperation({
+        client,
+        fileUri: URI,
+        fileContent: "new",
+        operation: async () => {},
+      }),
+  ],
+  [
+    "waitForDiagnosticsWithRetry",
+    async (client) => {
+      await waitForDiagnosticsWithRetry(client, URI, "new", undefined, {
+        timeout: 20,
+      });
+      client.closeDocument(URI);
+    },
   ],
   [
     "the symbol provider",
@@ -48,6 +72,17 @@ describe.each(operations)("%s", (_, run) => {
     expect(sent()).toEqual(["textDocument/didOpen", "textDocument/didChange"]);
     expect(documents.getDocumentText(URI)).toBe("new");
     expect(documents.isDocumentOpen(URI)).toBe(true);
+  });
+
+  it("should leave the document open until all are done with it", async () => {
+    const { client, documents, sent } = createClient();
+    client.openDocument(URI, "new");
+    const running = [run(client), run(client)];
+    await new Promise((resolve) => setImmediate(resolve)); // Until they open it
+    client.closeDocument(URI);
+    expect(documents.isDocumentOpen(URI)).toBe(true);
+    await Promise.all(running);
+    expect(sent()).toEqual(["textDocument/didOpen", "textDocument/didClose"]);
   });
 });
 

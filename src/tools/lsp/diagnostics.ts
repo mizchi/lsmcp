@@ -79,16 +79,21 @@ async function getDiagnosticsWithLSPV2(
     const documentWasOpen = client.isDocumentOpen(fileUri);
 
     // Use unified diagnostic wait logic
-    const diagnostics = await waitForDiagnosticsWithRetry(
-      client,
-      fileUri,
-      fileContent,
-      languageId || undefined,
-      {
-        timeout: request.timeout,
-        forceRefresh: request.forceRefresh !== false,
-      },
-    );
+    let diagnostics;
+    try {
+      diagnostics = await waitForDiagnosticsWithRetry(
+        client,
+        fileUri,
+        fileContent,
+        languageId || undefined,
+        {
+          timeout: request.timeout,
+          forceRefresh: request.forceRefresh !== false,
+        },
+      );
+    } finally {
+      client.closeDocument(fileUri);
+    }
 
     // Determine which method was used (for debug info)
     const diagnosticSupport = client.getDiagnosticSupport();
@@ -111,15 +116,6 @@ async function getDiagnosticsWithLSPV2(
     builder.addLSPDiagnostics(diagnostics);
 
     const totalTime = Date.now() - startTime;
-
-    // Clean up - always close document if we opened it
-    if (!documentWasOpen) {
-      try {
-        client.closeDocument(fileUri);
-      } catch {
-        // Ignore cleanup errors
-      }
-    }
 
     const result = builder.build();
     return ok({
