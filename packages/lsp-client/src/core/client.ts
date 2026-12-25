@@ -50,6 +50,7 @@ export interface LSPClient {
   closeDocument(uri: string): void;
   updateDocument(uri: string, text: string): void;
   isDocumentOpen(uri: string): boolean;
+  getDocumentText(uri: string): string | undefined;
   /** Tell the server which files on disk changed since the last call */
   sendFileChanges(): Promise<void>;
 
@@ -176,6 +177,10 @@ export function createLSPClient(config: LSPClientConfig): LSPClient {
 
     isDocumentOpen(uri: string): boolean {
       return documentManager.isDocumentOpen(uri);
+    },
+
+    getDocumentText(uri: string): string | undefined {
+      return documentManager.getDocumentText(uri);
     },
 
     // LSP features - delegated to feature modules

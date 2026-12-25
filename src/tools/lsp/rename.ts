@@ -9,7 +9,7 @@ import {
   toFileUri,
 } from "@internal/lsp-client";
 import type { McpToolDef } from "@internal/types";
-import { readdirSync, readFileSync, statSync, writeFileSync } from "fs";
+import { readdirSync, readFileSync, writeFileSync, type Dirent } from "fs";
 import path from "path";
 import { Position, TextEdit, WorkspaceEdit } from "@internal/types";
 import type { SnippetTextEdit } from "vscode-languageserver-types";
@@ -65,7 +65,7 @@ async function performRenameAtPosition(
     }
 
     // Open all TypeScript/JavaScript files in the project to ensure LSP knows about them
-    const projectFiles = await findProjectFiles(request.root);
+    const projectFiles = findProjectFiles(request.root);
     for (const file of projectFiles) {
       if (file !== path.resolve(request.root, request.relativePath)) {
         try {
@@ -161,7 +161,12 @@ async function applyWorkspaceEdit(
     writeFileSync(filePath, content, "utf-8");
     // Another tool may still use it
     if (client.isDocumentOpen(toFileUri(filePath))) {
-      client.updateDocument(toFileUri(filePath), content);
+      try {
+        client.updateDocument(toFileUri(filePath), content);
+      } catch (e) {
+        // The server is gone. The other files still have to be written.
+        debug(`[lspRenameSymbol] Failed to update document: ${filePath}`, e);
+      }
     }
   };
   const changedFiles: RenameSymbolSuccess["changedFiles"] = [];
@@ -325,49 +330,30 @@ async function handleRenameSymbol(
   }
 }
 
+const SOURCE_FILE = /\.([cm]?[jt]s|[jt]sx)$/;
+
 /**
- * Find all TypeScript/JavaScript files in the project
+ * The TypeScript and JavaScript files in a directory. Links are not followed:
+ * they can lead outside, to nothing or back to a parent directory, and a file
+ * that is inside is found without them.
  */
-/** The TypeScript and JavaScript files in a directory */
-export async function findProjectFiles(rootPath: string): Promise<string[]> {
-  const files: string[] = [];
-  const extensions = [
-    ".ts",
-    ".tsx",
-    ".js",
-    ".jsx",
-    ".mts",
-    ".mjs",
-    ".cts",
-    ".cjs",
-  ];
-
-  function walkDir(dir: string) {
-    try {
-      const entries = readdirSync(dir);
-      for (const entry of entries) {
-        const fullPath = path.join(dir, entry);
-        const stat = statSync(fullPath);
-
-        if (stat.isDirectory()) {
-          // Skip node_modules and hidden directories
-          if (entry !== "node_modules" && !entry.startsWith(".")) {
-            walkDir(fullPath);
-          }
-        } else if (stat.isFile()) {
-          const ext = path.extname(fullPath);
-          if (extensions.includes(ext)) {
-            files.push(fullPath);
-          }
-        }
-      }
-    } catch (e) {
-      debug(`[lspRenameSymbol] Error walking directory ${dir}:`, e);
-    }
+export function findProjectFiles(directory: string): string[] {
+  let entries: Dirent[];
+  try {
+    entries = readdirSync(directory, { withFileTypes: true });
+  } catch (e) {
+    debug(`[lspRenameSymbol] Error reading directory ${directory}:`, e);
+    return [];
   }
-
-  walkDir(rootPath);
-  return files;
+  return entries.flatMap((entry) => {
+    const fullPath = path.join(directory, entry.name);
+    if (entry.isDirectory()) {
+      const isSkipped =
+        entry.name === "node_modules" || entry.name.startsWith(".");
+      return isSkipped ? [] : findProjectFiles(fullPath);
+    }
+    return entry.isFile() && SOURCE_FILE.test(entry.name) ? [fullPath] : [];
+  });
 }
 
 /**

@@ -1,4 +1,4 @@
-import { isInsideRoot, toFileUri, type LSPClient } from "@internal/lsp-client";
+import { toFileUri, type LSPClient } from "@internal/lsp-client";
 import { existsSync } from "fs";
 import { readFile } from "fs/promises";
 import { dirname, join } from "path";
@@ -87,13 +87,10 @@ function formatSymbolInformation(
 }
 
 /** One of the files of each project, preferably with TypeScript code */
-async function findFilePerProject(root: string): Promise<string[]> {
+function findFilePerProject(root: string): string[] {
   const byProject = new Map<string, string>();
   const isSource = (path: string) => /(?<!\.d)\.[cm]?tsx?$/.test(path);
-  for (const path of await findProjectFiles(root)) {
-    if (!(await isInsideRoot(path, root))) {
-      continue;
-    }
+  for (const path of findProjectFiles(root)) {
     let project = dirname(path);
     while (
       project.length > root.length &&
@@ -117,28 +114,36 @@ async function findFilePerProject(root: string): Promise<string[]> {
 async function searchSymbols(
   client: LSPClient,
   query: string,
-): Promise<SymbolInformation[]> {
+): Promise<{ symbols: SymbolInformation[]; unreadable: string[] }> {
   try {
-    return await client.getWorkspaceSymbols(query);
+    return {
+      symbols: await client.getWorkspaceSymbols(query),
+      unreadable: [],
+    };
   } catch (error) {
     if (!(error instanceof Error && error.message.includes("No Project"))) {
       throw error;
     }
   }
   const symbols = new Map<string, SymbolInformation>();
-  for (const file of await findFilePerProject(client.rootPath)) {
-    const found = await withLSPDocument(
-      client,
-      toFileUri(file),
-      await readFile(file, "utf-8"),
-      () => client.getWorkspaceSymbols(query),
+  const unreadable: string[] = [];
+  for (const file of findFilePerProject(client.rootPath)) {
+    let content: string;
+    try {
+      content = await readFile(file, "utf-8");
+    } catch {
+      unreadable.push(file);
+      continue;
+    }
+    const found = await withLSPDocument(client, toFileUri(file), content, () =>
+      client.getWorkspaceSymbols(query),
     );
     for (const symbol of found) {
       // Projects can share files
       symbols.set(JSON.stringify([symbol.name, symbol.location]), symbol);
     }
   }
-  return [...symbols.values()];
+  return { symbols: [...symbols.values()], unreadable };
 }
 
 async function handleGetWorkspaceSymbols(
@@ -171,10 +176,13 @@ async function handleGetWorkspaceSymbols(
   }
 
   // Get workspace symbols
-  const symbols = await searchSymbols(client, query);
+  const { symbols, unreadable } = await searchSymbols(client, query);
+  const note = unreadable
+    .map((file) => `\n\nProject not searched, cannot read ${file}`)
+    .join("");
 
   if (symbols.length === 0) {
-    return `No symbols found matching "${query}"`;
+    return `No symbols found matching "${query}"${note}`;
   }
 
   // Sort symbols by file and then by line number
@@ -213,7 +221,7 @@ async function handleGetWorkspaceSymbols(
     result += formatSymbolInformation(symbol, root) + "\n\n";
   }
 
-  return result.trim();
+  return result.trim() + note;
 }
 
 /**

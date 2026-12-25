@@ -80,6 +80,10 @@ describe("positions of symbols", () => {
         });
       await rename("last", "final");
       expect(update).toHaveBeenLastCalledWith(uri, await read());
+      // Such as when the server has ended: the files are still written
+      update.mockImplementationOnce(() => {
+        throw new Error("LSP server not started");
+      });
       await rename("final", "last");
       expect(await read()).toBe(text);
     } finally {
