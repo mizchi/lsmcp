@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
-import { fillPythonBlocks, findPythonDefinition } from "./pythonStatements.ts";
+import {
+  fillPythonBlocks,
+  findPythonDefinition,
+  isPythonTarget,
+} from "./pythonStatements.ts";
 
 /** Without the definition of the first x that is a whole name */
 function removeDefinition(text: string): string | undefined {
@@ -22,6 +26,24 @@ describe("findPythonDefinition", () => {
     ["a value of several lines", "x = [\n1,\n# ]\n']',\n]\nb\n", "b\n"],
     ["a continued line", "x = 1 + \\\n  2\nb\n", "b\n"],
     ["a long string", 'x = """\na = "\n"""\nb\n', "b\n"],
+    [
+      "the same quotes in an f-string",
+      'x = f"{d["["]}" + 1\nb = 2\n',
+      "b = 2\n",
+    ],
+    [
+      "other quotes in an f-string",
+      "x = rf\"{d['{']:'>{w}}{{' \\\" [\"\nb = 2\n",
+      "b = 2\n",
+    ],
+    ["a long f-string", 'x = F"""{a["\'"]\n} \' " [ """\nb = 2\n', "b = 2\n"],
+    ["a name before a string", 'x = xf"{"\nb = 2\n', "b = 2\n"],
+    ["a lambda", "x = lambda y=1, z=2: y\nb\n", "b\n"],
+    [
+      "a decorator of several lines",
+      "a\n@b(\n  1,\n)\n# c\n@d\ndef x(): e\nf\n",
+      "a\nf\n",
+    ],
     ["comparisons", "x = a == b <= c != d\ne\n", "e\n"],
     ["arguments", "x = f(a=1, b=2)\nc\n", "c\n"],
     ["others on the line", "x = 1; b = 2\n", "b = 2\n"],
@@ -41,6 +63,7 @@ describe("findPythonDefinition", () => {
     "f(\n  x=1,\n)\n",
     "x, a = 1, 2\n",
     "x = a = 1\n",
+    "x = a_lambda = 1\n",
     "a = x = 1\n",
     "x += 1\n",
     "x == 1\n",
@@ -49,8 +72,42 @@ describe("findPythonDefinition", () => {
     "a = 1; x = 2\n",
     "def f(x): a\n",
     "from a import x\n",
+    "x.a = 1\n",
   ])("should find none in %j", (text) => {
     expect(removeDefinition(text)).toBeUndefined();
+  });
+});
+
+describe("isPythonTarget", () => {
+  const isTarget = (text: string) => {
+    const start = text.search(/\bx\b/);
+    return isPythonTarget(text, { start, end: start + 1 });
+  };
+
+  it.each([
+    "x, a = 1, 2\n",
+    "a, *x = b\n",
+    "a = x = 1\n",
+    "[a, (b, x)] = c\n",
+    "a, self.x = 1, 2\n",
+    "a; x = 1\n",
+  ])("should be true in %j", (text) => {
+    expect(isTarget(text)).toBe(true);
+  });
+
+  it.each([
+    "a = x\n",
+    "a = x, b\n",
+    "a = x == 1\n",
+    "a[x] = 1\n",
+    "a(b, x).c = 1\n",
+    "x.a = 1\n",
+    "a: x = 1\n",
+    "f(x, a=1)\n",
+    "a = lambda b, x=1: b\n",
+    "x += 1\n",
+  ])("should be false in %j", (text) => {
+    expect(isTarget(text)).toBe(false);
   });
 });
 

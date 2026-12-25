@@ -1,8 +1,4 @@
-import {
-  findDocumentation,
-  withEmptyLines,
-  type Span,
-} from "./deletionSpans.ts";
+import { findOpenBracket, withEmptyLines, type Span } from "./deletionSpans.ts";
 
 interface Statement extends Span {
   /** The columns of white space before it, or -1 when it follows a ";" */
@@ -14,8 +10,75 @@ interface Statement extends Span {
 const STRING =
   /"""(?:\\[^]|[^\\])*?(?:"""|$)|'''(?:\\[^]|[^\\])*?(?:'''|$)|"(?:\\[^]|[^"\\\n])*"?|'(?:\\[^]|[^'\\\n])*'?/y;
 
+/** The offset after the text of an f-string, or before the "}" of a format */
+function skipFormattedText(
+  text: string,
+  offset: number,
+  quote: string,
+  isFormat: boolean,
+): number {
+  let i = offset;
+  while (i < text.length) {
+    if (text.startsWith(quote, i)) {
+      return isFormat ? i : i + quote.length;
+    }
+    if (isFormat && text[i] === "}") {
+      return i;
+    }
+    if (quote.length === 1 && text[i] === "\n") {
+      return i;
+    }
+    if (text[i] === "{") {
+      i =
+        !isFormat && text[i + 1] === "{"
+          ? i + 2
+          : skipReplacementField(text, i + 1, quote);
+    } else {
+      i += text[i] === "\\" && text[i + 1] !== "{" ? 2 : 1;
+    }
+  }
+  return text.length;
+}
+
+/** The offset after the "}" of an expression in an f-string */
+function skipReplacementField(
+  text: string,
+  offset: number,
+  quote: string,
+): number {
+  let depth = 0;
+  let i = offset;
+  while (i < text.length) {
+    if (depth === 0 && text[i] === "}") {
+      return i + 1;
+    }
+    if (depth === 0 && text[i] === ":") {
+      i = skipFormattedText(text, i + 1, quote, true);
+      return text[i] === "}" ? i + 1 : i;
+    }
+    if ("([{".includes(text[i])) {
+      depth++;
+    } else if (")]}".includes(text[i])) {
+      depth--;
+    }
+    i = skipToken(text, i);
+  }
+  return text.length;
+}
+
 /** The offset after a string, a comment, an escape or a single character */
 function skipToken(text: string, offset: number): number {
+  const isFormatted =
+    /["']/.test(text[offset]) &&
+    /(?<!\p{ID_Continue})(?:[ft]r?|r[ft])$/iu.test(
+      text.slice(Math.max(offset - 3, 0), offset),
+    );
+  if (isFormatted) {
+    const quote = text[offset];
+    const long = quote.repeat(3);
+    const opening = text.startsWith(long, offset) ? long : quote;
+    return skipFormattedText(text, offset + opening.length, opening, false);
+  }
   STRING.lastIndex = offset;
   if (STRING.test(text)) {
     return STRING.lastIndex;
@@ -67,30 +130,37 @@ function listStatements(text: string): Statement[] {
   return statements;
 }
 
-/** Whether all of a statement assigns to the name that it starts with */
-function isAssignment(code: string): boolean {
-  const target = /^(?:(?:self|cls)\s*\.\s*)?[\p{ID_Continue}]+\s*/u.exec(code);
-  if (!target || !/^(?::(?!=)|=(?!=))/.test(code.slice(target[0].length))) {
-    return false;
-  }
-  // `a = b = 1` assigns to others too
-  let assigned = 0;
+function startsLambda(code: string, offset: number): boolean {
+  return (
+    code.startsWith("lambda", offset) &&
+    !/\p{ID_Continue}/u.test(
+      (code[offset - 1] ?? "") + (code[offset + 6] ?? ""),
+    )
+  );
+}
+
+/** The offsets of each "=" in a statement that assigns */
+function findAssignments(code: string): number[] {
+  const offsets: number[] = [];
   let depth = 0;
-  for (let i = target[0].length; i < code.length; i = skipToken(code, i)) {
+  for (let i = 0; i < code.length; i = skipToken(code, i)) {
     if ("([{".includes(code[i])) {
       depth++;
     } else if (")]}".includes(code[i])) {
       depth--;
+    } else if (depth > 0) {
+      continue;
+    } else if (startsLambda(code, i)) {
+      break; // Its parameters can have a "=" too
     } else if (
-      depth === 0 &&
       code[i] === "=" &&
       code[i + 1] !== "=" &&
-      !"=!<>:".includes(code[i - 1])
+      !/[=!<>:+\-*/%@&|^]/.test(code[i - 1] ?? "")
     ) {
-      assigned++;
+      offsets.push(i);
     }
   }
-  return assigned <= 1;
+  return offsets;
 }
 
 /**
@@ -111,7 +181,6 @@ export function findPythonDefinition(
   }
   const before = text.slice(statement.start, name.start);
   const after = statements.slice(index + 1);
-  const lineStart = statement.start - statement.indentation;
 
   if (/^(?:(?:async\s+)?def|class)\s+$/.test(before)) {
     // With what follows a ";" on the same line, or else with its block
@@ -121,23 +190,57 @@ export function findPythonDefinition(
         : indentation !== -1,
     );
     const last = next === -1 ? statements.at(-1)! : statements[index + next];
+    let first = statement;
+    for (let i = index - 1; text[statements[i]?.start] === "@"; i--) {
+      first = statements[i];
+    }
     return withEmptyLines(text, {
-      start: findDocumentation(text, lineStart),
+      start: first.start - first.indentation,
       end: findCommentEnd(text, last.end),
     });
   }
   if (
     !/^(?:(?:self|cls)\s*\.\s*)?$/.test(before) ||
-    !isAssignment(text.slice(statement.start, statement.end))
+    !/^\s*(?::(?!=)|=(?!=))/.test(text.slice(name.end, statement.end)) ||
+    // `a = b = 1` assigns to others too
+    findAssignments(text.slice(statement.start, statement.end)).length > 1
   ) {
     return undefined;
   }
   return after[0]?.indentation === -1
     ? { start: statement.start, end: after[0].start }
     : withEmptyLines(text, {
-        start: lineStart,
+        start: statement.start - statement.indentation,
         end: findCommentEnd(text, statement.end),
       });
+}
+
+/** Whether Python code assigns to a name there, alone or with others */
+export function isPythonTarget(text: string, name: Span): boolean {
+  const statement = listStatements(text).findLast(
+    ({ start }) => start <= name.start,
+  );
+  if (!statement) {
+    return false;
+  }
+  const code = text.slice(statement.start, statement.end);
+  const start = name.start - statement.start;
+  const end = name.end - statement.start;
+  if (
+    !findAssignments(code).some((offset) => offset >= end) ||
+    !/(?:^|[,([*=])\s*(?:(?:self|cls)\s*\.\s*)?$/.test(code.slice(0, start)) ||
+    !/^\s*(?:[,)\]]|=(?!=))/.test(code.slice(end))
+  ) {
+    return false;
+  }
+  let bracket = findOpenBracket(code, start);
+  while (bracket !== -1) {
+    if (/[^\s,([=*]\s*$/.test(code.slice(0, bracket))) {
+      return false; // An index or an argument
+    }
+    bracket = findOpenBracket(code, bracket);
+  }
+  return true;
 }
 
 /** The offset after a ";" and a comment that stand right after `offset` */

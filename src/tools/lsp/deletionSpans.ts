@@ -38,7 +38,7 @@ function findKeywords(text: string, offset: number): number {
 }
 
 /** Where documentation, attributes and decorators right above a line start */
-export function findDocumentation(text: string, lineStart: number): number {
+function findDocumentation(text: string, lineStart: number): number {
   let start = lineStart;
   while (start > 0) {
     let line = findLineStart(text, start - 1);
@@ -60,7 +60,7 @@ export function findDocumentation(text: string, lineStart: number): number {
 }
 
 /** The offset of the innermost bracket that is open at `offset`, or -1 */
-function findOpenBracket(text: string, offset: number): number {
+export function findOpenBracket(text: string, offset: number): number {
   let depth = 0;
   for (let i = offset - 1; i >= 0; i--) {
     if (")]}".includes(text[i])) {
