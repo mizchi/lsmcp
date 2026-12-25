@@ -1,0 +1,147 @@
+import {
+  findDocumentation,
+  withEmptyLines,
+  type Span,
+} from "./deletionSpans.ts";
+
+interface Statement extends Span {
+  /** The columns of white space before it, or -1 when it follows a ";" */
+  indentation: number;
+  /** Whether a block belongs to it, on the lines after it */
+  hasBlock: boolean;
+}
+
+const STRING =
+  /"""(?:\\[^]|[^\\])*?(?:"""|$)|'''(?:\\[^]|[^\\])*?(?:'''|$)|"(?:\\[^]|[^"\\\n])*"?|'(?:\\[^]|[^'\\\n])*'?/y;
+
+/** The offset after a string, a comment, an escape or a single character */
+function skipToken(text: string, offset: number): number {
+  STRING.lastIndex = offset;
+  if (STRING.test(text)) {
+    return STRING.lastIndex;
+  }
+  if (text[offset] === "#") {
+    const lineEnd = text.indexOf("\n", offset);
+    return lineEnd === -1 ? text.length : lineEnd;
+  }
+  if (text[offset] === "\\") {
+    return offset + (text.startsWith("\r\n", offset + 1) ? 3 : 2);
+  }
+  return offset + 1;
+}
+
+/** The statements of Python code, those in blocks too, in their order */
+function listStatements(text: string): Statement[] {
+  const statements: Statement[] = [];
+  let current: Statement | undefined;
+  let lineStart = 0;
+  let isAfterSemicolon = false;
+  let depth = 0;
+  for (let i = 0; i < text.length;) {
+    const next = Math.min(skipToken(text, i), text.length);
+    const isSpace = /\s/.test(text[i]);
+    if (depth === 0 && (text[i] === "\n" || text[i] === ";")) {
+      isAfterSemicolon = text[i] === ";";
+      current = undefined;
+      lineStart = isAfterSemicolon ? lineStart : next;
+    } else if (!isSpace && text[i] !== "#") {
+      if (!current) {
+        current = {
+          start: i,
+          end: next,
+          indentation: isAfterSemicolon ? -1 : i - lineStart,
+          hasBlock: false,
+        };
+        statements.push(current);
+      }
+      current.end = next;
+      current.hasBlock = depth === 0 && text[i] === ":";
+      if ("([{".includes(text[i])) {
+        depth++;
+      } else if (")]}".includes(text[i])) {
+        depth = Math.max(depth - 1, 0);
+      }
+    }
+    i = next;
+  }
+  return statements;
+}
+
+/** Whether all of a statement assigns to the name that it starts with */
+function isAssignment(code: string): boolean {
+  const target = /^(?:(?:self|cls)\s*\.\s*)?[\p{ID_Continue}]+\s*/u.exec(code);
+  if (!target || !/^(?::(?!=)|=(?!=))/.test(code.slice(target[0].length))) {
+    return false;
+  }
+  // `a = b = 1` assigns to others too
+  let assigned = 0;
+  let depth = 0;
+  for (let i = target[0].length; i < code.length; i = skipToken(code, i)) {
+    if ("([{".includes(code[i])) {
+      depth++;
+    } else if (")]}".includes(code[i])) {
+      depth--;
+    } else if (
+      depth === 0 &&
+      code[i] === "=" &&
+      code[i + 1] !== "=" &&
+      !"=!<>:".includes(code[i - 1])
+    ) {
+      assigned++;
+    }
+  }
+  return assigned <= 1;
+}
+
+/**
+ * What to delete for a name that Python code defines there with `def`, `class`
+ * or an assignment. Language servers can give only the name as the range of
+ * the last, and only one of several definitions of a name. Undefined for a
+ * name in any other place.
+ */
+export function findPythonDefinition(
+  text: string,
+  name: Span,
+): Span | undefined {
+  const statements = listStatements(text);
+  const index = statements.findLastIndex(({ start }) => start <= name.start);
+  const statement = statements[index];
+  if (!statement || statement.indentation === -1) {
+    return undefined;
+  }
+  const before = text.slice(statement.start, name.start);
+  const after = statements.slice(index + 1);
+  const lineStart = statement.start - statement.indentation;
+
+  if (/^(?:(?:async\s+)?def|class)\s+$/.test(before)) {
+    // With what follows a ";" on the same line, or else with its block
+    const next = after.findIndex(({ indentation }) =>
+      statement.hasBlock
+        ? indentation !== -1 && indentation <= statement.indentation
+        : indentation !== -1,
+    );
+    const last = next === -1 ? statements.at(-1)! : statements[index + next];
+    return withEmptyLines(text, {
+      start: findDocumentation(text, lineStart),
+      end: findCommentEnd(text, last.end),
+    });
+  }
+  if (
+    !/^(?:(?:self|cls)\s*\.\s*)?$/.test(before) ||
+    !isAssignment(text.slice(statement.start, statement.end))
+  ) {
+    return undefined;
+  }
+  return after[0]?.indentation === -1
+    ? { start: statement.start, end: after[0].start }
+    : withEmptyLines(text, {
+        start: lineStart,
+        end: findCommentEnd(text, statement.end),
+      });
+}
+
+/** The offset after a ";" and a comment that stand right after `offset` */
+function findCommentEnd(text: string, offset: number): number {
+  const rest = /^[ \t]*;?[ \t]*(?:#[^\r\n]*)?/.exec(text.slice(offset))![0];
+  return offset + rest.length;
+}
