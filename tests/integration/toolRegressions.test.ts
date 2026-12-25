@@ -103,6 +103,14 @@ describe("tools in a project whose path needs URI encoding", () => {
   it("searches the workspace without an open file", async () => {
     const text = await call("lsp_get_workspace_symbols", { query: "wrong" });
     expect(text).toContain("b.ts");
+
+    // Another project
+    await mkdir(join(root, "sub"));
+    await writeFile(join(root, "sub/tsconfig.json"), "{}");
+    await writeFile(join(root, "sub/e.cts"), "export const inSub = 1;\n");
+    expect(
+      await call("lsp_get_workspace_symbols", { query: "inSub" }),
+    ).toContain("sub/e.cts");
   });
 
   it("uses a file in several tools at once", async () => {

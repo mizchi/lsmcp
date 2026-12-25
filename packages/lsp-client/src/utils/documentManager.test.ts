@@ -16,6 +16,7 @@ function createClient() {
       documents.openDocument(uri, text, send),
     closeDocument: (uri: string) => documents.closeDocument(uri, send),
     isDocumentOpen: (uri: string) => documents.isDocumentOpen(uri),
+    getDocumentText: (uri: string) => documents.getDocumentText(uri),
     updateDocument: (uri: string, text: string) =>
       documents.updateDocument(uri, text, send),
     getDiagnostics: () => [],
@@ -84,6 +85,18 @@ describe.each(operations)("%s", (_, run) => {
     await Promise.all(running);
     expect(sent()).toEqual(["textDocument/didOpen", "textDocument/didClose"]);
   });
+});
+
+it("should not go back to the text it started with while it waits for diagnostics", async () => {
+  const { client, documents, sent } = createClient();
+  client.openDocument(URI, "old");
+  const waiting = waitForDiagnosticsWithRetry(client, URI, "old", undefined, {
+    timeout: 1500,
+  });
+  client.updateDocument(URI, "renamed");
+  await waiting;
+  expect(sent().length).toBeGreaterThan(2);
+  expect(documents.getDocumentText(URI)).toBe("renamed");
 });
 
 describe("DocumentManager", () => {

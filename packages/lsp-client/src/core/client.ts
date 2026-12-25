@@ -50,6 +50,7 @@ export interface LSPClient {
   closeDocument(uri: string): void;
   updateDocument(uri: string, text: string): void;
   isDocumentOpen(uri: string): boolean;
+  getDocumentText(uri: string): string | undefined;
   /** Tell the server which files on disk changed since the last call */
   sendFileChanges(): Promise<void>;
 
@@ -129,11 +130,8 @@ export function createLSPClient(config: LSPClientConfig): LSPClient {
     fileSystemApi: state.fileSystemApi,
 
     // Lifecycle
-    start: () => {
-      // The state before the server reads any file
-      void fileChanges.take();
-      return lifecycle.start();
-    },
+    // Look at the files before the server reads any
+    start: () => lifecycle.start(() => fileChanges.take()),
     async sendFileChanges() {
       const changes = await fileChanges.take();
       if (changes.length > 0) {
@@ -148,6 +146,9 @@ export function createLSPClient(config: LSPClientConfig): LSPClient {
     openDocument(uri: string, text: string, languageId?: string): void {
       const actualLanguageId =
         languageId || getLanguageIdFromPath(uri) || state.languageId;
+      if (documentManager.getDocumentText(uri) !== text) {
+        diagnosticsManager.clearDiagnostics(uri); // They are of another text
+      }
       documentManager.openDocument(
         uri,
         text,
@@ -176,6 +177,10 @@ export function createLSPClient(config: LSPClientConfig): LSPClient {
 
     isDocumentOpen(uri: string): boolean {
       return documentManager.isDocumentOpen(uri);
+    },
+
+    getDocumentText(uri: string): string | undefined {
+      return documentManager.getDocumentText(uri);
     },
 
     // LSP features - delegated to feature modules

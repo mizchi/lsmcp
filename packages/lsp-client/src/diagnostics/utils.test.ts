@@ -22,6 +22,7 @@ function clientReportingAfter(
   return {
     languageId: "typescript",
     isDocumentOpen: () => false,
+    getDocumentText: () => undefined,
     openDocument: () => {},
     updateDocument: () => {},
     getDiagnostics: () => (Date.now() - start >= delay ? [diagnostic] : []),

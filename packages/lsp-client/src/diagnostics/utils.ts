@@ -106,7 +106,9 @@ export async function waitForDiagnosticsWithRetry(
 
       // Force document update every few polls
       if (poll > 0 && poll % 3 === 0) {
-        client.updateDocument(fileUri, fileContent);
+        // Another tool may have changed it since
+        const text = client.getDocumentText(fileUri) ?? fileContent;
+        client.updateDocument(fileUri, text);
       }
     }
   }

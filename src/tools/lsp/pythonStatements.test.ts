@@ -91,6 +91,20 @@ describe("findPythonDefinition", () => {
 });
 
 describe("findPythonImport", () => {
+  it("should find the same for each import of a name", () => {
+    for (const text of [
+      "from a import x as b, x as c\n",
+      "from a import b, x as c, x as d\n",
+      "from a import x as b, x as c, d\n",
+    ]) {
+      const [first, second] = [...text.matchAll(/\bx\b/g)].map(({ index }) =>
+        findPythonImport(text, { start: index, end: index + 1 }),
+      );
+      expect(first).toBeDefined();
+      expect(second).toEqual(first);
+    }
+  });
+
   it.each([
     ["the only name", "from a import x  # b\nc\n", "c\n"],
     ["CRLF", "from a import x\r\nc\r\n", "c\r\n"],
@@ -139,6 +153,11 @@ describe("findPythonImport", () => {
       "a name imported twice after others",
       "from a import b, x as c, x as d\n",
       "from a import b\n",
+    ],
+    [
+      "a name imported twice on continued lines",
+      "from a import x\\\n as b, x as c\nd\n",
+      "d\n",
     ],
     ["others after it", "from a import x; b\n", "b\n"],
     ["others before it", "b; from a import x\n", "b\n"],
