@@ -2,13 +2,17 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   fillPythonBlocks,
   findPythonDefinition,
+  findPythonImport,
   isPythonTarget,
 } from "./pythonStatements.ts";
 
-/** Without the definition of the first x that is a whole name */
-function removeDefinition(text: string): string | undefined {
+/** Without what is found for the first x that is a whole name */
+function remove(
+  text: string,
+  find: typeof findPythonDefinition,
+): string | undefined {
   const start = text.search(/\bx\b/);
-  const span = findPythonDefinition(text, { start, end: start + 1 });
+  const span = find(text, { start, end: start + 1 });
   return span && text.slice(0, span.start) + text.slice(span.end);
 }
 
@@ -64,7 +68,7 @@ describe("findPythonDefinition", () => {
     ["a function on one line", "def x(): a; b\nc\n", "c\n"],
     ["the end of the file", "a\ndef x():\n  b", "a\n"],
   ])("should find %s", (_, text, expected) => {
-    expect(removeDefinition(text)).toBe(expected);
+    expect(remove(text, findPythonDefinition)).toBe(expected);
   });
 
   it.each([
@@ -82,7 +86,63 @@ describe("findPythonDefinition", () => {
     "from a import x\n",
     "x.a = 1\n",
   ])("should find none in %j", (text) => {
-    expect(removeDefinition(text)).toBeUndefined();
+    expect(remove(text, findPythonDefinition)).toBeUndefined();
+  });
+});
+
+describe("findPythonImport", () => {
+  it.each([
+    ["the only name", "from a import x  # b\nc\n", "c\n"],
+    ["CRLF", "from a import x\r\nc\r\n", "c\r\n"],
+    ["the first name", "from .a import x, b\n", "from .a import b\n"],
+    ["the last name", "from a import b, x\n", "from a import b\n"],
+    [
+      "an alias",
+      "from a import b as c, x as d, e\n",
+      "from a import b as c, e\n",
+    ],
+    ["the only name with an alias", "from a import x as b\nc\n", "c\n"],
+    ["the name after as", "from a import b as x, c\n", "from a import c\n"],
+    ["the only name in parentheses", "from a import (\n  x,\n)\nb\n", "b\n"],
+    [
+      "a name in parentheses",
+      "from a import (\n  b,\n  x,\n)\n",
+      "from a import (\n  b,\n)\n",
+    ],
+    [
+      "comments",
+      "from a import (  # c, d\n  b,  # e\n  x\n)\n",
+      "from a import (  # c, d\n  b,  # e\n)\n",
+    ],
+    [
+      "a continued line",
+      "from a import b, \\\n  x\nc\n",
+      "from a import b\nc\n",
+    ],
+    [
+      "a comma on the next line",
+      "from a import x \\\n  , b\n",
+      "from a import b\n",
+    ],
+    ["others after it", "from a import x; b\n", "b\n"],
+    ["others before it", "b; from a import x\n", "b\n"],
+    ["__all__", '__all__ = ["x", "b"]\n', '__all__ = ["b"]\n'],
+    ["the end of __all__", "__all__ += ['b', 'x']\n", "__all__ += ['b']\n"],
+    ["the only name in __all__", '__all__ = ["x"]\n', "__all__ = []\n"],
+  ])("should find %s", (_, text, expected) => {
+    expect(remove(text, findPythonImport)).toBe(expected);
+  });
+
+  it.each([
+    "from x import a\n",
+    "import x\n",
+    "x()\n",
+    "a = ['x', 'b']\n",
+    "__all__ = ('x', 'b')\n",
+    "__all__ = [*x]\n",
+    "if a: from b import x\n",
+  ])("should find none in %j", (text) => {
+    expect(remove(text, findPythonImport)).toBeUndefined();
   });
 });
 

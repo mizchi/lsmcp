@@ -27,6 +27,7 @@ import {
 import {
   fillPythonBlocks,
   findPythonDefinition,
+  findPythonImport,
   isPythonTarget,
 } from "./pythonStatements.ts";
 
@@ -134,7 +135,9 @@ function findDeletions(
       declarations.push(declaration);
       continue;
     }
-    const item = findImportOrExport(content, name);
+    const item = isPython
+      ? findPythonImport(content, name)
+      : findImportOrExport(content, name);
     others.push(item ?? withEmptyLines(content, name));
     if (!item) {
       usages.push({ line, name });
