@@ -35,11 +35,16 @@ describe("getAvailableTools", () => {
 
 describe("getServerTools", () => {
   it("should not send to tools that the server does not have", async () => {
-    const guide = async (unsupported: string[], disabled: string[]) =>
+    const guide = async (
+      unsupported: string[],
+      disabled: string[],
+      root = "/work/app",
+    ) =>
       await getServerTools({} as LSPClient, { unsupported }, disabled)
         .find((tool) => tool.name === "index_onboarding")
-        ?.execute({ root: "/work/app" });
+        ?.execute({ root });
     expect(await guide([], [])).not.toContain("does not have");
+    expect(await guide([], [], "`a_b`")).not.toContain("does not have");
     expect(
       await guide(["lsp_get_document_symbols"], ["write_memory"]),
     ).toContain(

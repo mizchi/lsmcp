@@ -29,6 +29,9 @@ describe("MCP prompts", () => {
     );
     for (const prompt of getServerPrompts(tools)) {
       expect(prompt.render({})).not.toContain("does not have");
+      expect(
+        prompt.render({ goal: "Review `parse_config`", projectPath: "`a_b`" }),
+      ).not.toContain("does not have");
     }
   });
 

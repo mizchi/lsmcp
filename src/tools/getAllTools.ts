@@ -1,6 +1,6 @@
 import type { LSPClient } from "@internal/lsp-client";
 import type { McpToolDef } from "@internal/types";
-import { noteMissingTools } from "../mcp/prompts/missingTools.ts";
+import { missingToolsNote } from "../mcp/prompts/missingTools.ts";
 import { indexOnboardingTools } from "../features/memory/onboarding/onboardingTools.ts";
 import {
   createGetSymbolDetailsTool,
@@ -47,7 +47,8 @@ export function getServerTools(
       ? {
           ...tool,
           execute: async (args, context) =>
-            noteMissingTools(await tool.execute(args, context), names),
+            (await tool.execute(args, context)) +
+            missingToolsNote(await tool.execute({ root: "." }, context), names),
         }
       : tool,
   );
