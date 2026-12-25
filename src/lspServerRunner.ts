@@ -9,7 +9,7 @@ import { ErrorContext, formatError } from "./utils/errorHandler.ts";
 import { getServerTools } from "./tools/getAllTools.ts";
 import { adapterCandidates, spawnFirstWorking } from "./utils/binFinder.ts";
 import { type ExtendedLSMCPConfig } from "./config/loader.ts";
-import { promptHandlers } from "./mcp/prompts/promptHandlers.ts";
+import { getServerPrompts } from "./mcp/prompts/promptHandlers.ts";
 
 export async function runLanguageServerWithConfig(
   config: ExtendedLSMCPConfig,
@@ -77,10 +77,11 @@ export async function runLanguageServerWithConfig(
     // Set context in server
     server.setContext(mcpContext);
 
-    server.registerTools(getServerTools(lspClient, config, disabledTools));
+    const tools = getServerTools(lspClient, config, disabledTools);
+    server.registerTools(tools);
 
     // Register prompts with the server
-    server.registerPrompts(promptHandlers);
+    server.registerPrompts(getServerPrompts(tools.map((tool) => tool.name)));
 
     // Start the server
     await server.start();

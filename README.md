@@ -252,7 +252,6 @@ The arguments of each tool are in [docs/TOOL_REFERENCE.md](docs/TOOL_REFERENCE.m
 
 - **index_onboarding** - Get instructions to set up the symbol index
 - **get_symbol_search_guidance** - Get guidance on searching for symbols
-- **get_compression_guidance** - Get guidance on token compression analysis
 
 ## Symbol Index
 

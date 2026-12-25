@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vite-plus/test";
 import { z } from "zod";
-import { getAvailableTools } from "./getAllTools.ts";
+import type { LSPClient } from "@internal/lsp-client";
+import { getAvailableTools, getServerTools } from "./getAllTools.ts";
 
 /** The names of its arguments, with "?" after those that can be left out */
 function argumentsOf(schema: z.ZodType): string[] {
@@ -29,6 +30,21 @@ describe("getAvailableTools", () => {
     );
     expect(names).not.toContain("lsp_get_hover");
     expect(names).toContain("lsp_get_definitions");
+  });
+});
+
+describe("getServerTools", () => {
+  it("should not send to tools that the server does not have", async () => {
+    const guide = async (unsupported: string[], disabled: string[]) =>
+      await getServerTools({} as LSPClient, { unsupported }, disabled)
+        .find((tool) => tool.name === "index_onboarding")
+        ?.execute({ root: "/work/app" });
+    expect(await guide([], [])).not.toContain("does not have");
+    expect(
+      await guide(["lsp_get_document_symbols"], ["write_memory"]),
+    ).toContain(
+      "this server does not have `lsp_get_document_symbols`, `write_memory`.",
+    );
   });
 });
 

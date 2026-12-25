@@ -49,6 +49,11 @@ describe("--disable", () => {
         .catch(() => ({ isError: true }));
       expect(result.isError).toBe(true);
 
+      const { messages } = await client.getPrompt({ name: "lsmcp_onboarding" });
+      expect(messages[0].content).toMatchObject({
+        text: expect.stringContaining("does not have `write_memory`"),
+      });
+
       const { stdout } = spawnSync(
         process.execPath,
         [...args, "--list-tools"],

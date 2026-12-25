@@ -4,6 +4,7 @@
 
 import { platform } from "node:os";
 import { z } from "zod";
+import { noteMissingTools } from "./missingTools.ts";
 import { createPrompt, type McpPromptDef } from "./promptDefinitions.ts";
 import {
   symbolIndexOnboardingPrompt,
@@ -85,3 +86,11 @@ export const promptHandlers: McpPromptDef[] = [
   analyzeCodePrompt,
   symbolSearchGuidePrompt,
 ];
+
+/** The prompts of a server that has these tools */
+export function getServerPrompts(toolNames: string[]): McpPromptDef[] {
+  return promptHandlers.map((prompt) => ({
+    ...prompt,
+    render: (args) => noteMissingTools(prompt.render(args), toolNames),
+  }));
+}

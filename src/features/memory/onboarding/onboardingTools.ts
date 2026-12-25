@@ -8,7 +8,6 @@ import { platform } from "node:os";
 import {
   symbolIndexOnboardingPrompt,
   symbolSearchGuidancePrompt,
-  compressionAnalysisPrompt,
 } from "./onboardingPrompts.ts";
 
 const indexOnboardingSchema = z.object({
@@ -38,22 +37,8 @@ export const getSymbolSearchGuidanceTool: McpToolDef<
   },
 };
 
-const getCompressionGuidanceSchema = z.object({});
-
-export const getCompressionGuidanceTool: McpToolDef<
-  typeof getCompressionGuidanceSchema
-> = {
-  name: "get_compression_guidance",
-  description: "Get guidance on token compression analysis",
-  schema: getCompressionGuidanceSchema,
-  execute: async () => {
-    return compressionAnalysisPrompt();
-  },
-};
-
 // Export all onboarding tools
 export const indexOnboardingTools = [
   indexOnboardingTool,
   getSymbolSearchGuidanceTool,
-  getCompressionGuidanceTool,
 ];
