@@ -1,0 +1,61 @@
+import { describe, expect, it, vi } from "vite-plus/test";
+import type { LSPClient } from "../core/client.ts";
+import { DocumentManager } from "../managers/document-manager.ts";
+import { createLSPSymbolProvider } from "../providers.ts";
+import { withTemporaryDocument } from "./documentManager.ts";
+
+const URI = "file:///a.ts";
+
+function createClient() {
+  const documents = new DocumentManager();
+  const send = vi.fn();
+  const client = {
+    openDocument: (uri: string, text: string) =>
+      documents.openDocument(uri, text, send),
+    closeDocument: (uri: string) => documents.closeDocument(uri, send),
+    isDocumentOpen: (uri: string) => documents.isDocumentOpen(uri),
+    getDocumentSymbols: async () => [],
+  } as unknown as LSPClient;
+  const sent = () => send.mock.calls.map(([method]) => method);
+  return { client, documents, send, sent };
+}
+
+const operations: Array<[string, (client: LSPClient) => Promise<unknown>]> = [
+  [
+    "withTemporaryDocument",
+    (client) => withTemporaryDocument(client, URI, "new", async () => {}),
+  ],
+  [
+    "the symbol provider",
+    (client) =>
+      createLSPSymbolProvider(client, async () => "new").getDocumentSymbols(
+        URI,
+      ),
+  ],
+];
+
+describe.each(operations)("%s", (_, run) => {
+  it("should close the document that it opened", async () => {
+    const { client, sent } = createClient();
+    await run(client);
+    expect(sent()).toEqual(["textDocument/didOpen", "textDocument/didClose"]);
+  });
+
+  it("should give an open document its content and leave it open", async () => {
+    const { client, documents, sent } = createClient();
+    client.openDocument(URI, "old");
+    await run(client);
+    expect(sent()).toEqual(["textDocument/didOpen", "textDocument/didChange"]);
+    expect(documents.getDocumentText(URI)).toBe("new");
+    expect(documents.isDocumentOpen(URI)).toBe(true);
+  });
+});
+
+describe("DocumentManager", () => {
+  it("should send nothing for a document that is open as it is", () => {
+    const { client, sent } = createClient();
+    client.openDocument(URI, "a");
+    client.openDocument(URI, "a");
+    expect(sent()).toEqual(["textDocument/didOpen"]);
+  });
+});

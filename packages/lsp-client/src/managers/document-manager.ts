@@ -19,7 +19,8 @@ export class DocumentManager {
   private openDocuments = new Map<string, OpenDocument>();
 
   /**
-   * Open a document in the LSP server
+   * Open a document in the LSP server, or give it the content when it is
+   * already open with another one
    */
   openDocument(
     uri: string,
@@ -27,8 +28,12 @@ export class DocumentManager {
     sendNotification: (method: string, params: unknown) => void,
     languageId?: string,
   ): void {
-    if (this.openDocuments.has(uri)) {
-      return; // Already open
+    const document = this.openDocuments.get(uri);
+    if (document) {
+      if (document.text !== content) {
+        this.updateDocument(uri, content, sendNotification);
+      }
+      return;
     }
 
     const params: DidOpenTextDocumentParams = {

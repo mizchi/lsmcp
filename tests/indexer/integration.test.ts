@@ -28,6 +28,7 @@ describe("Indexer Integration", () => {
       getDocumentSymbols: vi.fn(),
       openDocument: vi.fn(),
       closeDocument: vi.fn(),
+      isDocumentOpen: vi.fn().mockReturnValue(false),
     } as any;
 
     // Mock file system
