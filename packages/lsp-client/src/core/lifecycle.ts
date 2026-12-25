@@ -113,7 +113,8 @@ export class LifecycleManager {
     await new Promise((resolve) => setTimeout(resolve, delay));
   }
 
-  async start(): Promise<void> {
+  /** `prepare` ends before the server is asked anything */
+  async start(prepare?: () => Promise<unknown>): Promise<void> {
     if (!this.state.process) {
       throw new Error("No process provided to LSP client");
     }
@@ -171,7 +172,10 @@ export class LifecycleManager {
     });
 
     try {
-      await Promise.race([this.initialize(), processExitPromise]);
+      await Promise.race([
+        prepare ? prepare().then(() => this.initialize()) : this.initialize(),
+        processExitPromise,
+      ]);
 
       proc.removeAllListeners("exit");
       proc.removeAllListeners("error");

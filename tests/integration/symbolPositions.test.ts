@@ -5,10 +5,12 @@ import {
   describe,
   expect,
   it,
+  vi,
 } from "vite-plus/test";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { createCodeActionsTool } from "../../src/tools/lsp/codeActions.ts";
 import { createDefinitionsTool } from "../../src/tools/lsp/definitions.ts";
 import { createDeleteSymbolTool } from "../../src/tools/lsp/deleteSymbol.ts";
@@ -61,6 +63,29 @@ describe("positions of symbols", () => {
       newName: "x",
     });
     expect(await read()).toBe(MAIN.replace("(item) => item", "(x) => x"));
+  });
+
+  it("should give the new text to a document that others have open", async () => {
+    const uri = pathToFileURL(join(root, "main.ts")).href;
+    const text = await read();
+    setup.lspClient.openDocument(uri, text);
+    const update = vi.spyOn(setup.lspClient, "updateDocument");
+    try {
+      const rename = (from: string, to: string) =>
+        createRenameSymbolTool(setup.lspClient).execute({
+          ...file(),
+          line: 9,
+          textTarget: from,
+          newName: to,
+        });
+      await rename("last", "final");
+      expect(update).toHaveBeenLastCalledWith(uri, await read());
+      await rename("final", "last");
+      expect(await read()).toBe(text);
+    } finally {
+      update.mockRestore();
+      setup.lspClient.closeDocument(uri);
+    }
   });
 
   it("should delete nothing when the line or the symbol does not exist", async () => {

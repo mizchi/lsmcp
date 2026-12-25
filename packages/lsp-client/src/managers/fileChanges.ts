@@ -1,5 +1,5 @@
 import { readdir, stat } from "node:fs/promises";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { toFileUri } from "../utils/uri.ts";
 
 /** The FileChangeType of the protocol */
@@ -15,25 +15,47 @@ export interface FileEvent {
 /** Directories with a lot of files that no one edits, besides hidden ones */
 const SKIPPED = new Set(["node_modules", "__pycache__", "target", "venv"]);
 
-/** The time and size of each file below `directory`, by its path */
+/** Whether a file or directory is gone, not only unreadable */
+function isMissing(error: unknown): boolean {
+  const code = (error as NodeJS.ErrnoException).code;
+  return code === "ENOENT" || code === "ENOTDIR";
+}
+
+/**
+ * The time and size of each file below `directory`, by its path. What cannot
+ * be read keeps its state in `old`.
+ */
 async function readStates(
   directory: string,
+  old: Map<string, string>,
   states = new Map<string, string>(),
 ): Promise<Map<string, string>> {
   const entries = await readdir(directory, { withFileTypes: true }).catch(
-    () => [],
+    (error) => {
+      if (!isMissing(error)) {
+        for (const [path, state] of old) {
+          if (path.startsWith(join(directory, sep))) {
+            states.set(path, state);
+          }
+        }
+      }
+      return [];
+    },
   );
   await Promise.all(
     entries.map(async (entry) => {
       const path = join(directory, entry.name);
       if (entry.isDirectory()) {
         if (!entry.name.startsWith(".") && !SKIPPED.has(entry.name)) {
-          await readStates(path, states);
+          await readStates(path, old, states);
         }
       } else if (entry.isFile()) {
-        const info = await stat(path).catch(() => undefined);
-        if (info) {
-          states.set(path, `${info.mtimeMs} ${info.size}`);
+        const state = await stat(path).then(
+          (info) => `${info.mtimeMs} ${info.size}`,
+          (error) => (isMissing(error) ? undefined : old.get(path)),
+        );
+        if (state !== undefined) {
+          states.set(path, state);
         }
       }
     }),
@@ -58,8 +80,8 @@ export class FileChanges {
   async take(): Promise<FileEvent[]> {
     const before = this.states;
     // Calls at the same time wait for each other
-    const current = Promise.resolve(before).then(() =>
-      readStates(this.rootPath),
+    const current = Promise.resolve(before).then((states) =>
+      readStates(this.rootPath, states ?? new Map()),
     );
     this.states = current;
     const [old, now] = await Promise.all([before, current]);
