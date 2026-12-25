@@ -1,9 +1,4 @@
-import {
-  findOpenBracket,
-  withComma,
-  withEmptyLines,
-  type Span,
-} from "./deletionSpans.ts";
+import { findOpenBracket, withEmptyLines, type Span } from "./deletionSpans.ts";
 
 interface Statement extends Span {
   /** The columns of white space before it, or -1 when it follows a ";" */
@@ -283,6 +278,32 @@ function listImportedNames(text: string, { start, end }: Span): Span[] {
 }
 
 /**
+ * An item of a list, with a comma that separates it from the others. Only the
+ * item when it is alone, or when a comment follows the comma before it.
+ */
+function withSeparator(
+  text: string,
+  { start: offset, end: limit }: Span,
+  item: Span,
+): Span {
+  const after = /^\s*,/.exec(maskText(text.slice(item.end, limit)));
+  if (after) {
+    const span = { start: item.start, end: item.end + after[0].length };
+    const lines = withEmptyLines(text, span);
+    if (lines.end !== span.end) {
+      return lines;
+    }
+    const space = /^[\s\\]*/.exec(text.slice(span.end))![0];
+    return { start: span.start, end: span.end + space.length };
+  }
+  const before = /,\s*$/.exec(maskText(text.slice(offset, item.start)));
+  const comma = offset + (before?.index ?? 0);
+  return before && !text.slice(comma, item.start).includes("#")
+    ? { start: comma, end: item.end }
+    : withEmptyLines(text, item);
+}
+
+/**
  * What to delete for a name that Python code imports with `from`, or that is
  * in the list of `__all__`: its item, or all of an import that has no other.
  * Undefined for a name in any other place.
@@ -296,12 +317,17 @@ export function findPythonImport(text: string, name: Span): Span | undefined {
   }
   if (/^__all__\b/.test(text.slice(statement.start, name.start))) {
     const item = { start: name.start - 1, end: name.end + 1 };
+    const code = maskText(text.slice(statement.start, statement.end));
+    const start = item.start - statement.start;
+    const end = item.end - statement.start;
+    // Not a part of a longer string
     const isInList =
       /^(["']).*\1$/.test(text.slice(item.start, item.end)) &&
-      text[findOpenBracket(text, item.start)] === "[";
-    return isInList
-      ? (withComma(text, item) ?? withEmptyLines(text, item))
-      : undefined;
+      /^_+$/.test(code.slice(start, end)) &&
+      /[[,]\s*$/.test(code.slice(0, start)) &&
+      /^\s*[\],]/.test(code.slice(end)) &&
+      code[findOpenBracket(code, start)] === "[";
+    return isInList ? withSeparator(text, statement, item) : undefined;
   }
 
   const names = listImportedNames(text, statement);
@@ -311,20 +337,22 @@ export function findPythonImport(text: string, name: Span): Span | undefined {
   if (position === -1) {
     return undefined;
   }
-  if (names.length === 1) {
-    return removeStatement(text, statements, index);
+  // `x as a, x as b` goes together, as each is found for x
+  const words = (item: Span) => text.slice(item.start, item.end).split(/\s+/);
+  const isSame = (item: Span) =>
+    words(item)[0] === text.slice(name.start, name.end);
+  let first = position;
+  let last = position;
+  if (isSame(names[position])) {
+    while (first > 0 && isSame(names[first - 1])) first--;
+    while (last < names.length - 1 && isSame(names[last + 1])) last++;
   }
-  const item = names[position];
-  const withItsComma = withComma(text, item);
-  if (withItsComma) {
-    return withItsComma;
-  }
-  if (position === 0) {
-    return { start: item.start, end: names[1].start };
-  }
-  return text[statement.end - 1] === ")"
-    ? withEmptyLines(text, item)
-    : { start: names[position - 1].end, end: item.end };
+  return last - first + 1 === names.length
+    ? removeStatement(text, statements, index)
+    : withSeparator(text, statement, {
+        start: names[first].start,
+        end: names[last].end,
+      });
 }
 
 /** Whether Python code assigns to a name there, alone or with others */

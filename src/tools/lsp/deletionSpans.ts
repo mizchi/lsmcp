@@ -94,10 +94,7 @@ export function withEmptyLines(text: string, { start, end }: Span): Span {
 }
 
 /** An item of a list, with the comma that separates it from the others */
-export function withComma(
-  text: string,
-  { start, end }: Span,
-): Span | undefined {
+function withComma(text: string, { start, end }: Span): Span | undefined {
   const after = /^\s*,/.exec(text.slice(end));
   if (after) {
     const withAfter = { start, end: end + after[0].length };

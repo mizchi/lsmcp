@@ -124,6 +124,22 @@ describe("findPythonImport", () => {
       "from a import x \\\n  , b\n",
       "from a import b\n",
     ],
+    [
+      "a comma in a comment",
+      "from a import (\n  b, # ,\n  x)\n",
+      "from a import (\n  b, # ,\n  )\n",
+    ],
+    [
+      "a comment before the comma",
+      '__all__ = ["x" # note\n, "b"]\n',
+      '__all__ = ["b"]\n',
+    ],
+    ["a name imported twice", "from a import x as b, x as c\nd\n", "d\n"],
+    [
+      "a name imported twice after others",
+      "from a import b, x as c, x as d\n",
+      "from a import b\n",
+    ],
     ["others after it", "from a import x; b\n", "b\n"],
     ["others before it", "b; from a import x\n", "b\n"],
     ["__all__", '__all__ = ["x", "b"]\n', '__all__ = ["b"]\n'],
@@ -140,6 +156,8 @@ describe("findPythonImport", () => {
     "a = ['x', 'b']\n",
     "__all__ = ('x', 'b')\n",
     "__all__ = [*x]\n",
+    '__all__ = ["""\'x\'""", \'b\']\n',
+    "__all__ = ['b' 'x']\n",
     "if a: from b import x\n",
   ])("should find none in %j", (text) => {
     expect(remove(text, findPythonImport)).toBeUndefined();
