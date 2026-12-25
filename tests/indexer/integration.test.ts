@@ -7,6 +7,15 @@ import { SymbolIndex, MemoryCache } from "@internal/code-indexer";
 import { createLSPSymbolProvider, type LSPClient } from "@internal/lsp-client";
 import { SymbolKind } from "vscode-languageserver-types";
 
+// The files are only in the mocked file system
+vi.mock(
+  "../../packages/code-indexer/src/utils/fileScan.ts",
+  async (original) => ({
+    ...(await original<object>()),
+    getFileStamp: async () => "1:1",
+  }),
+);
+
 describe("Indexer Integration", () => {
   let symbolIndex: SymbolIndex;
   let cache: MemoryCache;

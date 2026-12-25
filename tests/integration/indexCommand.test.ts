@@ -6,6 +6,7 @@ import {
   readdir,
   rm,
   symlink,
+  utimes,
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -144,6 +145,14 @@ describe("lsmcp index", () => {
     expect(output).toContain("Detected 1 files to update, 0 files to remove");
     expect(output).toContain("Total symbols: 4");
     expect(output).toContain("src/changed.ts: locked");
+  });
+
+  it("should index an older version of a file that was put back", async () => {
+    expect(await lsmcp("index")).toContain("Total symbols: 3");
+    await write("changed", "beta", "delta");
+    const earlier = new Date(Date.now() - 86_400_000);
+    await utimes(join(root, "src/changed.ts"), earlier, earlier);
+    expect(await lsmcp("index")).toContain("Total symbols: 4");
   });
 
   it("should report the same totals from the cache", async () => {

@@ -74,6 +74,8 @@ export class SymbolIndex extends EventEmitter {
 
     // Taken before reading, so that a write in between is noticed later
     const stamp = await getFileStamp(this.rootPath, filePath);
+    const isUnchanged = async () =>
+      (await getFileStamp(this.rootPath, filePath)) === stamp;
     const setStamp = () => {
       if (stamp) this.fileStamps.set(absolutePath, stamp);
       this.failures.delete(absolutePath);
@@ -95,9 +97,10 @@ export class SymbolIndex extends EventEmitter {
       }
 
       // Try cache
-      if (this.cache) {
-        const cachedSymbols = await this.cache.get(absolutePath);
-        if (cachedSymbols) {
+      if (this.cache && stamp) {
+        const cachedSymbols = await this.cache.get(absolutePath, stamp);
+        // The content can be newer than the stamp
+        if (cachedSymbols && (await isUnchanged())) {
           this.storeSymbols(uri, cachedSymbols, contentHash);
           setStamp();
           return true;
@@ -133,13 +136,10 @@ export class SymbolIndex extends EventEmitter {
       this.updateStats();
 
       // All symbols are cached, so that another symbolFilter can apply to them.
-      // Not if the file was written to meanwhile: the cache would take these
-      // for the symbols of the new content
-      if (
-        this.cache &&
-        (await getFileStamp(this.rootPath, filePath)) === stamp
-      ) {
-        await this.cache.set(absolutePath, symbols);
+      // Not if the file was written to meanwhile, as these can be the symbols
+      // of the new content
+      if (this.cache && stamp && (await isUnchanged())) {
+        await this.cache.set(absolutePath, symbols, stamp);
       }
       return true;
     } catch (error) {
@@ -194,7 +194,8 @@ export class SymbolIndex extends EventEmitter {
         if (this.isIgnored(relative(this.rootPath, filePath))) {
           continue;
         }
-        const cachedSymbols = await this.cache.get(filePath);
+        const stamp = await getFileStamp(this.rootPath, filePath);
+        const cachedSymbols = stamp && (await this.cache.get(filePath, stamp));
         if (cachedSymbols) {
           const uri = pathToFileURL(filePath).toString();
           // Store without re-caching

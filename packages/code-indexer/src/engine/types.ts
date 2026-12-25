@@ -58,11 +58,13 @@ export interface SymbolProvider {
 }
 
 /**
- * Cache interface
+ * Cache interface. The stamp tells apart the states of a file, and is to be
+ * taken before the file is read.
  */
 export interface SymbolCache {
-  get(filePath: string): Promise<IndexedSymbol[] | null>;
-  set(filePath: string, symbols: IndexedSymbol[]): Promise<void>;
+  /** The symbols of a file, or null if there are none with this stamp */
+  get(filePath: string, stamp: string): Promise<IndexedSymbol[] | null>;
+  set(filePath: string, symbols: IndexedSymbol[], stamp: string): Promise<void>;
   /** Absolute paths of the cached files */
   getAllFiles?(): Promise<string[]>;
   delete?(filePath: string): void;
