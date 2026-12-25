@@ -18,6 +18,7 @@ import {
   toFilePath,
 } from "@internal/lsp-client";
 import {
+  fillPythonBlocks,
   findDeclaration,
   findImportOrExport,
   mergeSpans,
@@ -188,12 +189,15 @@ async function handleDeleteSymbol(
       usages.push(
         ...deletions.usages.map((l) => `${path.relative(root, file)}:${l}`),
       );
-      changes[uri] = deletions.spans.map((span) => ({
+      const replacements = /\.pyi?$/.test(file)
+        ? fillPythonBlocks(text, deletions.spans)
+        : [];
+      changes[uri] = deletions.spans.map((span, i) => ({
         range: {
           start: toPosition(text, span.start),
           end: toPosition(text, span.end),
         },
-        newText: "",
+        newText: replacements[i] ?? "",
       }));
     }
 

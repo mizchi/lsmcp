@@ -109,7 +109,7 @@ Arguments: `root`, `relativePath`, `line?`, `textTarget`, `newName`
 
 ### `lsp_delete_symbol`
 
-Delete the declaration of a symbol and, unless `removeReferences` is false, its references. Tells which code still has to be fixed. **Writes files.**
+Delete the declaration of a symbol and, unless `removeReferences` is false, its references. A Python block that would be left empty gets a `pass`. Tells which code still has to be fixed. **Writes files.**
 
 Arguments: `root`, `relativePath`, `line`, `textTarget`, `removeReferences?`
 
