@@ -8,7 +8,7 @@ interface Statement extends Span {
 }
 
 const STRING =
-  /"""(?:\\[^]|[^\\])*?(?:"""|$)|'''(?:\\[^]|[^\\])*?(?:'''|$)|"(?:\\[^]|[^"\\\n])*"?|'(?:\\[^]|[^'\\\n])*'?/y;
+  /"""(?:\\[^]|[^\\])*?(?:"""|$)|'''(?:\\[^]|[^\\])*?(?:'''|$)|"(?:\\(?:\r\n|[^])|[^"\\\n])*"?|'(?:\\(?:\r\n|[^])|[^'\\\n])*'?/y;
 
 /** The offset after the text of an f-string, or before the "}" of a format */
 function skipFormattedText(
@@ -34,7 +34,13 @@ function skipFormattedText(
           ? i + 2
           : skipReplacementField(text, i + 1, quote);
     } else {
-      i += text[i] === "\\" && text[i + 1] !== "{" ? 2 : 1;
+      // A "\" escapes no brace
+      i +=
+        text[i] !== "\\" || /[{}]/.test(text[i + 1] ?? "")
+          ? 1
+          : text.startsWith("\r\n", i + 1)
+            ? 3
+            : 2;
     }
   }
   return text.length;
@@ -107,6 +113,8 @@ function listStatements(text: string): Statement[] {
       isAfterSemicolon = text[i] === ";";
       current = undefined;
       lineStart = isAfterSemicolon ? lineStart : next;
+    } else if (!current && text[i] === "\f") {
+      lineStart = next; // Python counts the columns from here
     } else if (!isSpace && text[i] !== "#") {
       if (!current) {
         current = {
@@ -137,6 +145,23 @@ function startsLambda(code: string, offset: number): boolean {
       (code[offset - 1] ?? "") + (code[offset + 6] ?? ""),
     )
   );
+}
+
+/**
+ * Code of the same length with spaces for comments and continued lines, and
+ * nothing that looks like code in strings
+ */
+function maskText(code: string): string {
+  let masked = "";
+  while (masked.length < code.length) {
+    const start = masked.length;
+    const next = Math.min(skipToken(code, start), code.length);
+    masked +=
+      next === start + 1 && !/["'#\\]/.test(code[start])
+        ? code[start]
+        : (/["']/.test(code[start]) ? "_" : " ").repeat(next - start);
+  }
+  return masked;
 }
 
 /** The offsets of each "=" in a statement that assigns */
@@ -201,7 +226,9 @@ export function findPythonDefinition(
   }
   if (
     !/^(?:(?:self|cls)\s*\.\s*)?$/.test(before) ||
-    !/^\s*(?::(?!=)|=(?!=))/.test(text.slice(name.end, statement.end)) ||
+    !/^\s*(?::(?!=)|=(?!=))/.test(
+      maskText(text.slice(name.end, statement.end)),
+    ) ||
     // `a = b = 1` assigns to others too
     findAssignments(text.slice(statement.start, statement.end)).length > 1
   ) {
@@ -223,7 +250,7 @@ export function isPythonTarget(text: string, name: Span): boolean {
   if (!statement) {
     return false;
   }
-  const code = text.slice(statement.start, statement.end);
+  const code = maskText(text.slice(statement.start, statement.end));
   const start = name.start - statement.start;
   const end = name.end - statement.start;
   if (

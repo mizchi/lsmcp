@@ -37,6 +37,14 @@ describe("findPythonDefinition", () => {
       "b = 2\n",
     ],
     ["a long f-string", 'x = F"""{a["\'"]\n} \' " [ """\nb = 2\n', "b = 2\n"],
+    ["a \\ before a brace", 'x = f"{a:\\}{{"\nb = 2\n', "b = 2\n"],
+    [
+      "strings continued after CRLF",
+      "x = f'a\\\r\n[' + 'b\\\r\n['\r\nc\r\n",
+      "c\r\n",
+    ],
+    ["a continued line before the =", "x \\\n  = 1\nb\n", "b\n"],
+    ["a form feed", "if a:\n  def x():\n    b\n\f  c\n", "if a:\n\f  c\n"],
     ["a name before a string", 'x = xf"{"\nb = 2\n', "b = 2\n"],
     ["a lambda", "x = lambda y=1, z=2: y\nb\n", "b\n"],
     [
@@ -91,6 +99,9 @@ describe("isPythonTarget", () => {
     "[a, (b, x)] = c\n",
     "a, self.x = 1, 2\n",
     "a; x = 1\n",
+    "a, \\\n  x \\\n  = 1, 2\n",
+    "(a, # b(\n  x) = 1, 2\n",
+    "a['['], x = 1, 2\n",
   ])("should be true in %j", (text) => {
     expect(isTarget(text)).toBe(true);
   });
