@@ -1,3 +1,4 @@
+import { withLSPDocument } from "./common.ts";
 import type { LSPClient } from "@internal/lsp-client";
 import type { McpToolDef, Position } from "@internal/types";
 import { z } from "zod";
@@ -98,13 +99,14 @@ async function findReferencesWithLSP(
       return err(formatError(error, context));
     }
 
-    // Open document in LSP
-    client.openDocument(fileUri, fileContent);
-
     // Give LSP server time to process the document
-    await new Promise<void>((resolve) => setTimeout(resolve, 1000));
-    // Find references
-    const locations = await client.findReferences(fileUri, position);
+    const locations = await withLSPDocument(
+      client,
+      fileUri,
+      fileContent,
+      () => client.findReferences(fileUri, position),
+      1000,
+    );
 
     // Convert LSP locations to our Reference format
     const references: Reference[] = [];

@@ -5,7 +5,7 @@ import type { LSPClient } from "../core/client.ts";
  *
  * This function handles the lifecycle of opening and closing a document
  * in the LSP server, ensuring proper cleanup even if the operation fails.
- * A document that was open before stays open.
+ * A document that others have opened stays open for them.
  *
  * @param client - LSP client instance
  * @param fileUri - File URI for the document
@@ -21,7 +21,6 @@ export async function withTemporaryDocument<T>(
   operation: () => Promise<T>,
   language?: string,
 ): Promise<T> {
-  const wasOpen = client.isDocumentOpen(fileUri);
   // Open the document in LSP with language ID if provided
   client.openDocument(fileUri, content, language);
 
@@ -32,8 +31,6 @@ export async function withTemporaryDocument<T>(
     // Execute the operation
     return await operation();
   } finally {
-    if (!wasOpen) {
-      client.closeDocument(fileUri);
-    }
+    client.closeDocument(fileUri);
   }
 }

@@ -31,6 +31,7 @@ import {
   applyWorkspaceEdit,
   findEditOutsideRoot,
 } from "../managers/workspace.ts";
+import { FileChanges } from "../managers/fileChanges.ts";
 import { getLanguageIdFromPath } from "../utils/language.ts";
 import { debug } from "../utils/debug.ts";
 import type { FileSystemApi } from "@internal/types";
@@ -47,8 +48,10 @@ export interface LSPClient {
   // Document management
   openDocument(uri: string, text: string, languageId?: string): void;
   closeDocument(uri: string): void;
-  updateDocument(uri: string, text: string, version: number): void;
+  updateDocument(uri: string, text: string): void;
   isDocumentOpen(uri: string): boolean;
+  /** Tell the server which files on disk changed since the last call */
+  sendFileChanges(): Promise<void>;
 
   // LSP features
   findReferences(uri: string, position: Position): Promise<Location[]>;
@@ -96,6 +99,7 @@ export interface LSPClient {
 
 export function createLSPClient(config: LSPClientConfig): LSPClient {
   const state = createInitialState(config);
+  const fileChanges = new FileChanges(config.rootPath);
   const documentManager = new DocumentManager();
   const applyEdit = (edit: WorkspaceEdit) =>
     applyWorkspaceEdit(edit, state.fileSystemApi, documentManager, (m, p) =>
@@ -125,7 +129,19 @@ export function createLSPClient(config: LSPClientConfig): LSPClient {
     fileSystemApi: state.fileSystemApi,
 
     // Lifecycle
-    start: () => lifecycle.start(),
+    start: () => {
+      // The state before the server reads any file
+      void fileChanges.take();
+      return lifecycle.start();
+    },
+    async sendFileChanges() {
+      const changes = await fileChanges.take();
+      if (changes.length > 0) {
+        connection.sendNotification("workspace/didChangeWatchedFiles", {
+          changes,
+        });
+      }
+    },
     stop: () => lifecycle.stop(),
 
     // Document management
@@ -141,19 +157,20 @@ export function createLSPClient(config: LSPClientConfig): LSPClient {
     },
 
     closeDocument(uri: string): void {
-      documentManager.closeDocument(
+      const isClosed = documentManager.closeDocument(
         uri,
         connection.sendNotification.bind(connection),
       );
-      diagnosticsManager.clearDiagnostics(uri);
+      if (isClosed) {
+        diagnosticsManager.clearDiagnostics(uri);
+      }
     },
 
-    updateDocument(uri: string, text: string, version: number): void {
+    updateDocument(uri: string, text: string): void {
       documentManager.updateDocument(
         uri,
         text,
         connection.sendNotification.bind(connection),
-        version,
       );
     },
 

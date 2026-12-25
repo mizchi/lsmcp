@@ -17,7 +17,8 @@ interface DiagnosticWaitOptions {
 
 /**
  * Wait for diagnostics with language-specific retry logic
- * Unified implementation for both test and production use
+ * Unified implementation for both test and production use. Opens the document,
+ * which the caller has to close.
  */
 export async function waitForDiagnosticsWithRetry(
   client: LSPClient,
@@ -39,18 +40,11 @@ export async function waitForDiagnosticsWithRetry(
       setTimeout(resolve, Math.max(0, Math.min(ms, deadline - Date.now()))),
     );
 
-  // Check if document needs refresh
-  if (forceRefresh && client.isDocumentOpen(fileUri)) {
-    client.closeDocument(fileUri);
-    await sleep(100);
-  }
-
-  // Open document if not already open
-  if (!client.isDocumentOpen(fileUri)) {
-    client.openDocument(fileUri, fileContent, languageId);
-  } else {
-    // Update document to ensure fresh content
-    client.updateDocument(fileUri, fileContent, 2);
+  const wasOpen = client.isDocumentOpen(fileUri);
+  client.openDocument(fileUri, fileContent, languageId);
+  if (forceRefresh && wasOpen) {
+    // Others use it, so it cannot be closed. This makes the server look again.
+    client.updateDocument(fileUri, fileContent);
   }
 
   // Get language-specific settings
@@ -112,7 +106,7 @@ export async function waitForDiagnosticsWithRetry(
 
       // Force document update every few polls
       if (poll > 0 && poll % 3 === 0) {
-        client.updateDocument(fileUri, fileContent, poll + 2);
+        client.updateDocument(fileUri, fileContent);
       }
     }
   }

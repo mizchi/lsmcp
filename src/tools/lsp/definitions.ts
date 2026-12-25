@@ -1,3 +1,4 @@
+import { withLSPDocument } from "./common.ts";
 import type { LSPClient } from "@internal/lsp-client";
 import { z } from "zod";
 import { commonSchemas } from "@internal/types";
@@ -152,12 +153,6 @@ async function getDefinitionsWithLSP(
       request,
     );
 
-    // Open document in LSP
-    client.openDocument(fileUri, fileContent);
-
-    // Give LSP server time to process the document
-    await new Promise<void>((resolve) => setTimeout(resolve, 2000));
-
     debug("[lspGetDefinitions] Getting definition for:", {
       fileUri,
       position,
@@ -165,7 +160,14 @@ async function getDefinitionsWithLSP(
     });
 
     // Get definition
-    const result = await client.getDefinition(fileUri, position);
+    // Give LSP server time to process the document
+    const result = await withLSPDocument(
+      client,
+      fileUri,
+      fileContent,
+      () => client.getDefinition(fileUri, position),
+      2000,
+    );
 
     // Normalize result to array
     const locations = result ? (Array.isArray(result) ? result : [result]) : [];
@@ -264,7 +266,13 @@ async function getDefinitionsWithLSP(
         try {
           // Get document symbols for the definition file
           const defFileUri = toFileUri(defPath);
-          const symbols = await client.getDocumentSymbols(defFileUri);
+          const symbols = await withLSPDocument(
+            client,
+            defFileUri,
+            defContent,
+            () => client.getDocumentSymbols(defFileUri),
+            0,
+          );
 
           // Find the symbol at the definition position
           const targetSymbol = findSymbolAtPosition(

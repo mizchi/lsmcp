@@ -22,6 +22,24 @@ export function withoutDisabled(
   return tools.filter((tool) => !disabled.includes(tool.name));
 }
 
+/**
+ * The tool, with the language server told beforehand which files were changed
+ * by others. It would answer from what it read before, and an edit based on
+ * that ends up at the wrong place.
+ */
+function withFreshFiles(
+  tool: McpToolDef<any>,
+  client: LSPClient,
+): McpToolDef<any> {
+  return {
+    ...tool,
+    execute: async (args, context) => {
+      await client.sendFileChanges();
+      return tool.execute(args, context);
+    },
+  };
+}
+
 /** The tools that the server has with this configuration */
 export function getServerTools(
   lspClient: LSPClient,
@@ -30,11 +48,11 @@ export function getServerTools(
 ): McpToolDef<any>[] {
   const tools = withoutDisabled(
     [
-      ...createLSPTools(lspClient).filter(
-        (tool) => !config.unsupported?.includes(tool.name),
-      ),
+      ...createLSPTools(lspClient)
+        .filter((tool) => !config.unsupported?.includes(tool.name))
+        .map((tool) => withFreshFiles(tool, lspClient)),
       ...indexTools,
-      createGetSymbolDetailsTool(lspClient),
+      withFreshFiles(createGetSymbolDetailsTool(lspClient), lspClient),
       ...getSerenityToolsList(config),
       ...indexOnboardingTools,
     ],

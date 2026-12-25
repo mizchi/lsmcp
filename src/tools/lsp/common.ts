@@ -1,8 +1,10 @@
+import type { LSPClient } from "@internal/lsp-client";
+
 /**
  * Common LSP operation wrapper for opening document, executing operation, and closing
  */
 export async function withLSPDocument<T>(
-  client: any,
+  client: LSPClient,
   fileUri: string,
   content: string,
   operation: () => Promise<T>,
