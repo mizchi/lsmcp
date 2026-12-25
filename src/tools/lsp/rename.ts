@@ -140,7 +140,7 @@ async function performRenameAtPosition(
     }
 
     // Apply changes and format result
-    const result = await applyWorkspaceEdit(workspaceEdit);
+    const result = await applyWorkspaceEdit(workspaceEdit, client);
 
     return ok(result);
   } catch (error) {
@@ -155,7 +155,15 @@ async function performRenameAtPosition(
  */
 async function applyWorkspaceEdit(
   workspaceEdit: WorkspaceEdit,
+  client: LSPClient,
 ): Promise<RenameSymbolSuccess> {
+  const writeFile = (filePath: string, content: string) => {
+    writeFileSync(filePath, content, "utf-8");
+    // Another tool may still use it
+    if (client.isDocumentOpen(toFileUri(filePath))) {
+      client.updateDocument(toFileUri(filePath), content);
+    }
+  };
   const changedFiles: RenameSymbolSuccess["changedFiles"] = [];
   const allFileContents = new Map<string, string[]>();
 
@@ -195,7 +203,7 @@ async function applyWorkspaceEdit(
 
         // Apply edits to file
         const newContent = applyTextEdits(lines.join("\n"), edits);
-        writeFileSync(filePath, newContent, "utf-8");
+        writeFile(filePath, newContent);
       }
     }
   }
@@ -227,7 +235,7 @@ async function applyWorkspaceEdit(
 
           // Apply edits to file
           const newContent = applyTextEdits(lines.join("\n"), edits);
-          writeFileSync(filePath, newContent, "utf-8");
+          writeFile(filePath, newContent);
         }
       }
     }
@@ -323,7 +331,16 @@ async function handleRenameSymbol(
 /** The TypeScript and JavaScript files in a directory */
 export async function findProjectFiles(rootPath: string): Promise<string[]> {
   const files: string[] = [];
-  const extensions = [".ts", ".tsx", ".js", ".jsx", ".mts", ".mjs"];
+  const extensions = [
+    ".ts",
+    ".tsx",
+    ".js",
+    ".jsx",
+    ".mts",
+    ".mjs",
+    ".cts",
+    ".cjs",
+  ];
 
   function walkDir(dir: string) {
     try {

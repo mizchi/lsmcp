@@ -1,9 +1,25 @@
-import { mkdir, mkdtemp, rm, utimes, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  rm,
+  utimes,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vite-plus/test";
 import { toFileUri } from "../utils/uri.ts";
 import { FileChanges } from "./fileChanges.ts";
+
+vi.mock("node:fs/promises", { spy: true });
 
 describe("FileChanges", () => {
   let root: string;
@@ -35,6 +51,17 @@ describe("FileChanges", () => {
         { uri: uri("b.ts"), type: 3 },
       ]),
     );
+    expect(await changes.take()).toEqual([]);
+  });
+
+  it("should not take what it cannot read for deleted", async () => {
+    const changes = new FileChanges(root);
+    await changes.take();
+    // The tests may run as root, who can read everything
+    vi.mocked(readdir).mockRejectedValueOnce(
+      Object.assign(new Error(), { code: "EACCES" }),
+    );
+    expect(await changes.take()).toEqual([]);
     expect(await changes.take()).toEqual([]);
   });
 

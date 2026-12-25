@@ -129,11 +129,8 @@ export function createLSPClient(config: LSPClientConfig): LSPClient {
     fileSystemApi: state.fileSystemApi,
 
     // Lifecycle
-    start: () => {
-      // The state before the server reads any file
-      void fileChanges.take();
-      return lifecycle.start();
-    },
+    // Look at the files before the server reads any
+    start: () => lifecycle.start(() => fileChanges.take()),
     async sendFileChanges() {
       const changes = await fileChanges.take();
       if (changes.length > 0) {
@@ -148,6 +145,9 @@ export function createLSPClient(config: LSPClientConfig): LSPClient {
     openDocument(uri: string, text: string, languageId?: string): void {
       const actualLanguageId =
         languageId || getLanguageIdFromPath(uri) || state.languageId;
+      if (documentManager.getDocumentText(uri) !== text) {
+        diagnosticsManager.clearDiagnostics(uri); // They are of another text
+      }
       documentManager.openDocument(
         uri,
         text,

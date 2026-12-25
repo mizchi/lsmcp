@@ -144,3 +144,37 @@ describe("workspace/applyEdit from the server", () => {
     },
   );
 });
+
+describe("openDocument", () => {
+  it("drops the diagnostics of another text", async () => {
+    const stdout = new EventEmitter();
+    const client = createLSPClient({
+      process: Object.assign(new EventEmitter(), {
+        stdin: Object.assign(new EventEmitter(), { write: () => true }),
+        stdout,
+        stderr: new EventEmitter(),
+        killed: false,
+        kill: () => true,
+      }) as unknown as ChildProcess,
+      rootPath: dir,
+      languageId: "typescript",
+    });
+    void client.start().catch(() => {});
+    const uri = "file:///a.ts";
+    client.openDocument(uri, "old");
+    const body = JSON.stringify({
+      jsonrpc: "2.0",
+      method: "textDocument/publishDiagnostics",
+      params: {
+        uri,
+        diagnostics: [{ message: "wrong", range: replaceAll.range }],
+      },
+    });
+    stdout.emit("data", Buffer.from(`Content-Length: ${body.length}\r\n\r\n`));
+    stdout.emit("data", Buffer.from(body));
+    client.openDocument(uri, "old");
+    expect(client.getDiagnostics(uri)).toHaveLength(1);
+    client.openDocument(uri, "new");
+    expect(client.getDiagnostics(uri)).toEqual([]);
+  });
+});
