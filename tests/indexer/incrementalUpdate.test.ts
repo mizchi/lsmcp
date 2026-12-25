@@ -232,6 +232,7 @@ describe("Incremental Index Updates", () => {
         await symbolIndex.updateIncremental();
         expect(names()).toEqual(["New"]);
         expect(mockCache.set).toHaveBeenCalledTimes(2);
+        expect(mockCache.set.mock.lastCall[2]).toBe("2:2");
       });
 
       it("should stop retrying until the file is written to", async () => {

@@ -102,7 +102,8 @@ export class SQLiteCache implements SymbolCache {
       );
       // Version 2 and older had one row for each symbol in "symbols", and
       // version 3 lacked the symbols that symbolFilter excluded. Version 4 had
-      // the kind of a constant for functions such as `const f = () => {}`
+      // the kind of a constant for functions such as `const f = () => {}`, and
+      // version 5 had the time of the last change in place of the stamp
       this.db.exec(`
         DROP TABLE IF EXISTS symbols;
         DROP TABLE IF EXISTS files;
@@ -115,41 +116,41 @@ export class SQLiteCache implements SymbolCache {
       CREATE TABLE IF NOT EXISTS files (
         projectRoot TEXT NOT NULL,
         filePath TEXT NOT NULL,
-        lastModified REAL NOT NULL,
+        stamp TEXT NOT NULL,
         symbols TEXT NOT NULL,
         PRIMARY KEY (projectRoot, filePath)
       );
     `);
   }
 
-  /** The symbols of a file, or null if it is not cached or was modified */
-  async get(filePath: string): Promise<IndexedSymbol[] | null> {
+  async get(filePath: string, stamp: string): Promise<IndexedSymbol[] | null> {
     try {
       const row = this.db
         .prepare(
-          "SELECT lastModified, symbols FROM files WHERE projectRoot = ? AND filePath = ?",
+          "SELECT symbols FROM files WHERE projectRoot = ? AND filePath = ? AND stamp = ?",
         )
-        .get(this.rootPath, relative(this.rootPath, filePath)) as
-        | { lastModified: number; symbols: string }
+        .get(this.rootPath, relative(this.rootPath, filePath), stamp) as
+        | { symbols: string }
         | undefined;
-      if (!row || statSync(filePath).mtimeMs > row.lastModified) {
-        return null;
-      }
-      return JSON.parse(row.symbols);
+      return row ? JSON.parse(row.symbols) : null;
     } catch {
       return null;
     }
   }
 
-  async set(filePath: string, symbols: IndexedSymbol[]): Promise<void> {
+  async set(
+    filePath: string,
+    symbols: IndexedSymbol[],
+    stamp: string,
+  ): Promise<void> {
     this.db
       .prepare(
-        "INSERT OR REPLACE INTO files (projectRoot, filePath, lastModified, symbols) VALUES (?, ?, ?, ?)",
+        "INSERT OR REPLACE INTO files (projectRoot, filePath, stamp, symbols) VALUES (?, ?, ?, ?)",
       )
       .run(
         this.rootPath,
         relative(this.rootPath, filePath),
-        statSync(filePath).mtimeMs,
+        stamp,
         JSON.stringify(symbols),
       );
   }

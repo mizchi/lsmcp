@@ -8,7 +8,6 @@ import {
   readFileSync,
   rmSync,
   truncateSync,
-  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -55,7 +54,11 @@ describe("SQLiteCache", () => {
     const cache = new SQLiteCache(root);
     for (let i = 0; i < 200; i++) {
       writeFileSync(join(root, `${i}.ts`), "");
-      await cache.set(join(root, `${i}.ts`), [symbol("x".repeat(100), i)]);
+      await cache.set(
+        join(root, `${i}.ts`),
+        [symbol("x".repeat(100), i)],
+        "1:1",
+      );
     }
 
     for (const damage of [
@@ -67,7 +70,7 @@ describe("SQLiteCache", () => {
       const replaced = new SQLiteCache(root);
       expect(readFileSync(`${path}.damaged`)).toEqual(damaged);
       expect(await replaced.getAllFiles()).toEqual([]);
-      await replaced.set(file, [symbol("a", 1)]);
+      await replaced.set(file, [symbol("a", 1)], "1:1");
       expect(await new SQLiteCache(root).getAllFiles()).toEqual([file]);
     }
   });
@@ -87,7 +90,7 @@ describe("SQLiteCache", () => {
     };
 
     await lockFor300ms();
-    await cache.set(file, [symbol("a", 1)]);
+    await cache.set(file, [symbol("a", 1)], "1:1");
     await lockFor300ms();
     expect(await new SQLiteCache(root).getAllFiles()).toEqual([file]);
   });
@@ -113,38 +116,38 @@ describe("SQLiteCache", () => {
       // Reported twice at the same position
       symbol("test", 6),
     ];
-    await new SQLiteCache(root).set(file, symbols);
+    await new SQLiteCache(root).set(file, symbols, "1:1");
 
     const cache = new SQLiteCache(root);
-    expect(await cache.get(file)).toEqual(symbols);
+    expect(await cache.get(file, "1:1")).toEqual(symbols);
     expect(await cache.getAllFiles()).toEqual([file]);
   });
 
-  it("should miss modified and deleted files", async () => {
+  it("should only return the symbols of the same stamp", async () => {
     const cache = new SQLiteCache(root);
-    await cache.set(file, [symbol("a", 1)]);
-    const later = new Date(Date.now() + 10_000);
-    utimesSync(file, later, later);
-    expect(await cache.get(file)).toBeNull();
+    await cache.set(file, [symbol("a", 1)], "2:1");
+    expect(await cache.get(file, "2:1")).toEqual([symbol("a", 1)]);
+    // Also of an older version that was put back
+    for (const stamp of ["3:1", "1:1", "2:2"]) {
+      expect(await cache.get(file, stamp)).toBeNull();
+    }
 
-    await cache.set(file, [symbol("b", 1)]);
-    expect(await cache.get(file)).toEqual([symbol("b", 1)]);
+    await cache.set(file, [symbol("b", 1)], "3:1");
+    expect(await cache.get(file, "3:1")).toEqual([symbol("b", 1)]);
 
-    rmSync(file);
-    expect(await cache.get(file)).toBeNull();
     cache.delete(file);
     expect(await cache.getAllFiles()).toEqual([]);
   });
 
   it("should start empty after a schema change", async () => {
-    await new SQLiteCache(root).set(file, [symbol("a", 1)]);
+    await new SQLiteCache(root).set(file, [symbol("a", 1)], "1:1");
     const db = new DatabaseSync(join(root, ".lsmcp/cache/symbols.db"));
     db.exec("UPDATE schema_version SET version = 1");
     db.close();
 
     const cache = new SQLiteCache(root);
     expect(await cache.getAllFiles()).toEqual([]);
-    await cache.set(file, [symbol("a", 1)]);
-    expect(await cache.get(file)).toEqual([symbol("a", 1)]);
+    await cache.set(file, [symbol("a", 1)], "1:1");
+    expect(await cache.get(file, "1:1")).toEqual([symbol("a", 1)]);
   });
 });

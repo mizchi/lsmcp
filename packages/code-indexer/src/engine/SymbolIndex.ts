@@ -95,8 +95,8 @@ export class SymbolIndex extends EventEmitter {
       }
 
       // Try cache
-      if (this.cache) {
-        const cachedSymbols = await this.cache.get(absolutePath);
+      if (this.cache && stamp) {
+        const cachedSymbols = await this.cache.get(absolutePath, stamp);
         if (cachedSymbols) {
           this.storeSymbols(uri, cachedSymbols, contentHash);
           setStamp();
@@ -133,13 +133,14 @@ export class SymbolIndex extends EventEmitter {
       this.updateStats();
 
       // All symbols are cached, so that another symbolFilter can apply to them.
-      // Not if the file was written to meanwhile: the cache would take these
-      // for the symbols of the new content
+      // Not if the file was written to meanwhile, as these can be the symbols
+      // of the new content
       if (
         this.cache &&
+        stamp &&
         (await getFileStamp(this.rootPath, filePath)) === stamp
       ) {
-        await this.cache.set(absolutePath, symbols);
+        await this.cache.set(absolutePath, symbols, stamp);
       }
       return true;
     } catch (error) {
@@ -194,7 +195,8 @@ export class SymbolIndex extends EventEmitter {
         if (this.isIgnored(relative(this.rootPath, filePath))) {
           continue;
         }
-        const cachedSymbols = await this.cache.get(filePath);
+        const stamp = await getFileStamp(this.rootPath, filePath);
+        const cachedSymbols = stamp && (await this.cache.get(filePath, stamp));
         if (cachedSymbols) {
           const uri = pathToFileURL(filePath).toString();
           // Store without re-caching
