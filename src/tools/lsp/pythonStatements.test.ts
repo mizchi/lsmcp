@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { findPythonDefinition } from "./pythonStatements.ts";
+import { fillPythonBlocks, findPythonDefinition } from "./pythonStatements.ts";
 
 /** Without the definition of the first x that is a whole name */
 function removeDefinition(text: string): string | undefined {
@@ -51,5 +51,61 @@ describe("findPythonDefinition", () => {
     "from a import x\n",
   ])("should find none in %j", (text) => {
     expect(removeDefinition(text)).toBeUndefined();
+  });
+});
+
+describe("fillPythonBlocks", () => {
+  // Deletes the lines with an x
+  it.each([
+    ["the only statement", "class A:\n    x\nb\n", "class A:\n    pass\nb\n"],
+    ["the end of the file", "class A:\n\tx", "class A:\n\tpass\n"],
+    [
+      "comments and empty lines",
+      "if a:  # b\n    # c\n\n    x\n# d\nelse:\n    e\n",
+      "if a:  # b\n    # c\n\n    pass\n# d\nelse:\n    e\n",
+    ],
+    [
+      "several deletions in a block",
+      "if a:\n    x\n\n    # c\n    x\nb\n",
+      "if a:\n    pass\n\n    # c\nb\n",
+    ],
+    [
+      "blocks in a block",
+      "if a:\n  if b:\n    x\n  else:\n    x\n",
+      "if a:\n  if b:\n    pass\n  else:\n    pass\n",
+    ],
+    [
+      "a header of several lines",
+      "def a(b,\n      c):\n  x\n",
+      "def a(b,\n      c):\n  pass\n",
+    ],
+    ["text like a header", "if a:\n  'b: # c'\n  x\n", "if a:\n  'b: # c'\n"],
+    [
+      "a comment after a header of several lines",
+      "def a(\n    b,\n    ):  # c\n    x\n",
+      "def a(\n    b,\n    ):  # c\n    pass\n",
+    ],
+    ["a slice", "a = b[\n  :\n  x\n]\n", "a = b[\n  :\n]\n"],
+    [
+      "a text before it",
+      'if a:\n  """b\n  c:\n  """\n  x\n',
+      'if a:\n  """b\n  c:\n  """\n',
+    ],
+    ["CRLF", "if a:\r\n  x\r\nb\r\n", "if a:\r\n  pass\r\nb\r\n"],
+    ["a statement before it", "if a:\n  b\n  x\n", "if a:\n  b\n"],
+    ["a statement after it", "if a:\n  x\n  b\n", "if a:\n  b\n"],
+    ["a docstring", 'if a:\n  """b:"""\n  x\n', 'if a:\n  """b:"""\n'],
+    ["no block", "a\nx\n", "a\n"],
+  ])("should handle %s", (_, text, expected) => {
+    const spans = [...text.matchAll(/^[ \t]*x\r?(?:\n|$)/gm)].map((match) => ({
+      start: match.index,
+      end: match.index + match[0].length,
+    }));
+    const texts = fillPythonBlocks(text, spans);
+    let changed = text;
+    for (const [i, { start, end }] of [...spans.entries()].reverse()) {
+      changed = changed.slice(0, start) + texts[i] + changed.slice(end);
+    }
+    expect(changed).toBe(expected);
   });
 });

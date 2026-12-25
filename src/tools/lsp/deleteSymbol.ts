@@ -18,14 +18,13 @@ import {
   toFilePath,
 } from "@internal/lsp-client";
 import {
-  fillPythonBlocks,
   findDeclaration,
   findImportOrExport,
   mergeSpans,
   withEmptyLines,
   type Span,
 } from "./deletionSpans.ts";
-import { findPythonDefinition } from "./pythonStatements.ts";
+import { fillPythonBlocks, findPythonDefinition } from "./pythonStatements.ts";
 
 const schemaShape = {
   root: z.string().describe("Root directory for resolving relative paths"),

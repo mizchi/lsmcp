@@ -145,3 +145,46 @@ function findCommentEnd(text: string, offset: number): number {
   const rest = /^[ \t]*;?[ \t]*(?:#[^\r\n]*)?/.exec(text.slice(offset))![0];
   return offset + rest.length;
 }
+
+/**
+ * What to put in the place of each span of Python code: `pass` for the first
+ * statement of a block of which nothing is left, or else nothing. The spans
+ * are sorted and do not overlap.
+ */
+export function fillPythonBlocks(text: string, spans: Span[]): string[] {
+  const texts = spans.map(() => "");
+  const statements = listStatements(text).map((statement) => ({
+    ...statement,
+    deletedBy: spans.findIndex(
+      ({ start, end }) => start <= statement.start && statement.end <= end,
+    ),
+  }));
+  for (const [i, header] of statements.entries()) {
+    if (!header.hasBlock || header.deletedBy !== -1) {
+      continue;
+    }
+    let next = i + 1;
+    while (statements[next] && statements[next].deletedBy !== -1) {
+      next++;
+    }
+    const first = statements[i + 1];
+    const kept = statements[next];
+    if (
+      next === i + 1 ||
+      first.indentation <= header.indentation ||
+      kept?.indentation === -1 ||
+      kept?.indentation > header.indentation
+    ) {
+      continue;
+    }
+    const { start, end } = spans[first.deletedBy];
+    const deleted = text.slice(start, end);
+    texts[first.deletedBy] =
+      /^[ \t]*/.exec(deleted)![0] +
+      "pass" +
+      (deleted.endsWith("\n") || end === text.length
+        ? (/\r?\n/.exec(text)?.[0] ?? "\n")
+        : "");
+  }
+  return texts;
+}
