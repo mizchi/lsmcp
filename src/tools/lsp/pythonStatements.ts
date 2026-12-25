@@ -338,7 +338,8 @@ export function findPythonImport(text: string, name: Span): Span | undefined {
     return undefined;
   }
   // `x as a, x as b` goes together, as each is found for x
-  const words = (item: Span) => text.slice(item.start, item.end).split(/\s+/);
+  const words = (item: Span) =>
+    text.slice(item.start, item.end).split(/[\s\\]+/);
   const isSame = (item: Span) =>
     words(item)[0] === text.slice(name.start, name.end);
   let first = position;
