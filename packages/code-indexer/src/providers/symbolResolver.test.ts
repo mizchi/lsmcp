@@ -6,6 +6,7 @@ import {
   parseImports,
   resolveModulePath,
   getAvailableExternalSymbols,
+  findImportedName,
 } from "./symbolResolver.ts";
 
 describe("Symbol Resolver", () => {
@@ -403,17 +404,20 @@ if (result.isOk()) {
     });
   });
 
-  describe("resolveSymbolFromImports with LSP", () => {
-    it.skip("should resolve symbols from neverthrow with LSP", async () => {
-      // This test requires actual LSP setup, so we skip it in unit tests
-      // It would work in integration tests with a real TypeScript language server
+  describe("findImportedName", () => {
+    it.each([
+      ['import { a } from "a";', "a", 0, 9],
+      ['// a\nimport { x as a } from "a";', "a", 1, 14],
+      ['import { a as b } from "x";\nimport { a } from "y";', "a", 1, 9],
+      ['import { ab } from "x";\nimport {\n  type a,\n} from "y";', "a", 2, 7],
+      ['import a, { asd } from "x";', "a", 0, 7],
+      ['import { $ } from "x";', "$", 0, 9],
+    ])("should find the local name in %j", (code, name, line, character) => {
+      expect(findImportedName(code, name)).toEqual({ line, character });
+    });
 
-      // Setup would involve:
-      // 1. Creating actual neverthrow node_modules
-      // 2. Starting TypeScript language server
-      // 3. Resolving symbols through LSP
-
-      expect(true).toBe(true);
+    it("should return null when there is no such name", () => {
+      expect(findImportedName('import { a as b } from "a";', "a")).toBeNull();
     });
   });
 });

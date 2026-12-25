@@ -2,13 +2,22 @@
  * MCP tools for symbol resolution
  */
 
-import { toFilePath } from "@internal/lsp-client";
-import type { McpToolDef } from "@internal/types";
+import {
+  createLSPSymbolProvider,
+  toFilePath,
+  withTemporaryDocument,
+  type LSPClient,
+} from "@internal/lsp-client";
+import type { McpContext, McpToolDef } from "@internal/types";
 import { z } from "zod";
 import { resolve } from "path";
 import { readFile } from "fs/promises";
+import { pathToFileURL } from "url";
+import { SymbolKind, type DocumentSymbol } from "vscode-languageserver-types";
 import {
   getAvailableExternalSymbols,
+  findImportedName,
+  getInitializerKind,
   parseImports,
   resolveModulePath,
   getSymbolKindName,
@@ -61,10 +70,73 @@ Shows all imports, their sources, and any aliases used.`,
   execute: handleParseImports,
 };
 
+interface ImportDefinition {
+  path: string;
+  /** 1-based */
+  line: number;
+  /** Undefined for what is no symbol of its file, such as `export default 1` */
+  kind?: SymbolKind;
+}
+
+/** The definition of an imported symbol, or null when the server has none */
+async function findDefinition(
+  client: LSPClient,
+  filePath: string,
+  localName: string,
+): Promise<ImportDefinition | null> {
+  const content = await readFile(filePath, "utf-8");
+  const position = findImportedName(content, localName);
+  if (!position) {
+    return null;
+  }
+  const fileUri = pathToFileURL(filePath).toString();
+  const found = await withTemporaryDocument(client, fileUri, content, () =>
+    client.getDefinition(fileUri, position),
+  );
+  const [first] = [found ?? []].flat();
+  if (!first) {
+    return null;
+  }
+  const { uri, start } =
+    "targetUri" in first
+      ? { uri: first.targetUri, start: first.targetSelectionRange.start }
+      : { uri: first.uri, start: first.range.start };
+  const path = toFilePath(uri);
+  // The import itself, when the server cannot follow it
+  if (path === filePath) {
+    return null;
+  }
+
+  const lines = (await readFile(path, "utf-8")).split("\n");
+  const symbols = await createLSPSymbolProvider(client, async () =>
+    lines.join("\n"),
+  ).getDocumentSymbols(uri);
+  const isDefined = ({ selectionRange }: DocumentSymbol) =>
+    selectionRange?.start.line === start.line &&
+    selectionRange.start.character === start.character;
+  const find = (symbols: DocumentSymbol[]): DocumentSymbol | undefined =>
+    symbols.find(isDefined) ??
+    symbols.map((s) => find(s.children ?? [])).find(Boolean);
+  const symbol = find(symbols ?? []);
+  return {
+    path,
+    line: start.line + 1,
+    kind:
+      symbol &&
+      getInitializerKind(
+        uri,
+        lines,
+        symbol.kind,
+        symbol.range,
+        symbol.selectionRange,
+      ),
+  };
+}
+
 /**
  * Handle resolve_symbol tool
  */
-async function handleResolveSymbol(args: any) {
+async function handleResolveSymbol(args: any, context?: McpContext) {
   const schema = z.object({
     root: z.string(),
     filePath: z.string(),
@@ -75,9 +147,6 @@ async function handleResolveSymbol(args: any) {
   const rootPath = resolve(parsed.root);
   const fullPath = resolve(rootPath, parsed.filePath);
 
-  // Use getAvailableExternalSymbols instead of resolveSymbolFromImports
-  // This avoids the need for LSP client parameter which is not available in MCP context
-  // The trade-off is that we get placeholder symbol information rather than full LSP data
   const availableSymbols = await getAvailableExternalSymbols(
     fullPath,
     rootPath,
@@ -94,16 +163,24 @@ async function handleResolveSymbol(args: any) {
     );
   }
 
+  const isModule = resolution.importedName === "*";
+  const definition =
+    isModule || !context?.lspClient
+      ? null
+      : await findDefinition(context.lspClient, fullPath, parsed.symbolName);
+  const kind = isModule ? SymbolKind.Module : definition?.kind;
+
   return JSON.stringify(
     {
       symbolName: parsed.symbolName,
       sourceModule: resolution.sourceModule,
       resolvedPath: resolution.resolvedPath,
       symbol: {
-        name: resolution.symbol.name,
-        kind: getSymbolKindName(resolution.symbol.kind),
-        location: toFilePath(resolution.symbol.location.uri),
-        detail: resolution.symbol.detail,
+        name: resolution.importedName,
+        // Left out when the server did not tell
+        kind: kind && getSymbolKindName(kind),
+        location: definition?.path ?? resolution.resolvedPath,
+        line: definition?.line,
       },
     },
     null,
@@ -132,7 +209,7 @@ async function handleGetAvailableExternalSymbols(args: any) {
   const symbols = Array.from(availableSymbols.entries()).map(
     ([local, resolution]) => ({
       localName: local,
-      importedName: resolution.symbol.name,
+      importedName: resolution.importedName,
       sourceModule: resolution.sourceModule,
       resolvedPath: resolution.resolvedPath,
     }),

@@ -4,11 +4,10 @@
 
 import { readFile } from "fs/promises";
 import { resolve, dirname, extname, join } from "path";
-import { pathToFileURL } from "url";
-import type { SymbolEntry } from "../symbolEntry.ts";
+import type { Position } from "vscode-languageserver-types";
 import { existsSync, readFileSync, statSync } from "fs";
 import { errorLog } from "../../../../src/utils/debugLog.ts";
-import { stripComments } from "../utils/stripComments.ts";
+import { blankTextAndComments, stripComments } from "../utils/stripComments.ts";
 import { directoriesUpTo, resolveTsconfigPaths } from "./tsconfigPaths.ts";
 
 /**
@@ -27,12 +26,12 @@ interface ImportSpecifier {
   isNamespace?: boolean;
 }
 
-/**
- * Resolution result for a symbol
- */
+/** Where an imported symbol comes from */
 interface SymbolResolution {
-  symbol: SymbolEntry;
+  /** Name in the source module, "default" or "*" */
+  importedName: string;
   sourceModule: string;
+  /** The file that the import reads. It can export the symbol from others */
   resolvedPath: string;
 }
 
@@ -89,6 +88,25 @@ function parseSpecifiers(specifiersStr: string): ImportSpecifier[] {
     const imported = match[1] ?? match[2];
     return [{ imported, local: match[3] ?? imported }];
   });
+}
+
+/** Where the local name of an import stands, or null when it is not found */
+export function findImportedName(
+  sourceCode: string,
+  localName: string,
+): Position | null {
+  // In `import { a as b }`, a is not a local name
+  const name = new RegExp(
+    String.raw`(?<![\p{ID_Continue}$])${RegExp.escape(localName)}(?![\p{ID_Continue}$]|\s+as\s)`,
+    "u",
+  );
+  const code = blankTextAndComments(sourceCode);
+  const offset = code.search(name);
+  if (offset === -1) {
+    return null;
+  }
+  const before = code.slice(0, offset).split("\n");
+  return { line: before.length - 1, character: before.at(-1)!.length };
 }
 
 const EXTENSIONS = [
@@ -306,20 +324,8 @@ export async function getAvailableExternalSymbols(
       if (modulePath) {
         // Store resolution info for each imported symbol
         for (const specifier of importInfo.specifiers) {
-          // Create a placeholder resolution
-          // In real usage, this would be populated with actual symbol data
           availableSymbols.set(specifier.local, {
-            symbol: {
-              name: specifier.imported,
-              kind: 13, // Variable kind as default
-              location: {
-                uri: pathToFileURL(modulePath).toString(),
-                range: {
-                  start: { line: 0, character: 0 },
-                  end: { line: 0, character: 0 },
-                },
-              },
-            },
+            importedName: specifier.imported,
             sourceModule: importInfo.source,
             resolvedPath: modulePath,
           });
