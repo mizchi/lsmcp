@@ -1,6 +1,15 @@
-# [0.11.0-rc.1](https://github.com/mizchi/lsmcp/compare/v0.10.0-rc.6...v0.11.0-rc.1) (2026-12-23)
+# [0.11.0-rc.1](https://github.com/mizchi/lsmcp/compare/v0.10.0-rc.6...v0.11.0-rc.1) (2026-12-25)
 
 Also includes the changes of 0.10.1, which was tagged but never published to npm.
+
+
+### BREAKING CHANGES
+
+* Node.js 24 or later is required ([#90](https://github.com/mizchi/lsmcp/pull/90))
+* tools that write files refuse to change files outside the project root. A rename or delete that would do so is refused as a whole; start lsmcp in the common parent folder for those ([#98](https://github.com/mizchi/lsmcp/pull/98), [#123](https://github.com/mizchi/lsmcp/pull/123))
+* `**/node_modules/**`, `**/dist/**` and `**/.git/**` are left out of the index by default. Set `ignorePatterns` to index sources in such a folder ([#102](https://github.com/mizchi/lsmcp/pull/102))
+* `lsmcp --files` alone fails where no preset is detected; add `--preset` or `--bin` ([#134](https://github.com/mizchi/lsmcp/pull/134))
+* options that never had an effect are gone from the configuration schema: `autoIndex`, `autoIndexDelay`, `enableWatchers`, `memoryLimit`, `experiments.memory`, `experiments.memoryAdvanced` and most of `serverCharacteristics`. Configurations that have them still load ([#102](https://github.com/mizchi/lsmcp/pull/102))
 
 
 ### Features
@@ -12,6 +21,48 @@ Also includes the changes of 0.10.1, which was tagged but never published to npm
 
 
 ### Bug Fixes
+
+#### Security
+
+* keep all tools that write files inside the project root, also through symlinks ([#98](https://github.com/mizchi/lsmcp/pull/98), [#123](https://github.com/mizchi/lsmcp/pull/123))
+* keep `read_memory`, `write_memory` and `delete_memory` inside the memories directory ([#99](https://github.com/mizchi/lsmcp/pull/99))
+* only read `exports` targets inside of their package ([#117](https://github.com/mizchi/lsmcp/pull/117))
+* leave the tools named by `--disable` out of the server, not only out of `--list-tools` ([#133](https://github.com/mizchi/lsmcp/pull/133))
+* do not open files outside the project root in `lsp_get_workspace_symbols`, or through links in `lsp_rename_symbol` ([#144](https://github.com/mizchi/lsmcp/pull/144))
+
+#### Editing
+
+* use the current text of files that were changed outside of lsmcp. With pyright, `lsp_rename_symbol` could damage a file ([#141](https://github.com/mizchi/lsmcp/pull/141), [#144](https://github.com/mizchi/lsmcp/pull/144))
+* `lsp_delete_symbol`: delete the whole declaration, all definitions of a name and its imports in Python, and keep the emptied blocks valid ([#126](https://github.com/mizchi/lsmcp/pull/126), [#139](https://github.com/mizchi/lsmcp/pull/139), [#140](https://github.com/mizchi/lsmcp/pull/140), [#142](https://github.com/mizchi/lsmcp/pull/142), [#143](https://github.com/mizchi/lsmcp/pull/143), [#144](https://github.com/mizchi/lsmcp/pull/144))
+* rename in all files when the project has broken links or links in a loop ([#144](https://github.com/mizchi/lsmcp/pull/144))
+* find all references before typescript-language-server has loaded the project ([#103](https://github.com/mizchi/lsmcp/pull/103))
+* keep the line ends of files with CRLF in `replace_range` and `replace_regex` ([#123](https://github.com/mizchi/lsmcp/pull/123))
+
+#### Symbol index
+
+* pick up all changes of files, also without git and when some files cannot be read ([#94](https://github.com/mizchi/lsmcp/pull/94), [#105](https://github.com/mizchi/lsmcp/pull/105), [#106](https://github.com/mizchi/lsmcp/pull/106), [#107](https://github.com/mizchi/lsmcp/pull/107), [#109](https://github.com/mizchi/lsmcp/pull/109), [#137](https://github.com/mizchi/lsmcp/pull/137))
+* index functions and classes that are the value of a `const`, and names that only contain `_`, `temp` or `tmp` ([#128](https://github.com/mizchi/lsmcp/pull/128), [#129](https://github.com/mizchi/lsmcp/pull/129), [#130](https://github.com/mizchi/lsmcp/pull/130))
+* search without regard to case and in all matching files, and return the same symbols from the cache ([#96](https://github.com/mizchi/lsmcp/pull/96), [#116](https://github.com/mizchi/lsmcp/pull/116), [#118](https://github.com/mizchi/lsmcp/pull/118))
+* rebuild a damaged cache, wait for other processes that use it, and report failures of `lsmcp index` ([#127](https://github.com/mizchi/lsmcp/pull/127), [#132](https://github.com/mizchi/lsmcp/pull/132))
+* skip ignored directories, and index the configured files in all tools ([#104](https://github.com/mizchi/lsmcp/pull/104), [#110](https://github.com/mizchi/lsmcp/pull/110), [#111](https://github.com/mizchi/lsmcp/pull/111), [#120](https://github.com/mizchi/lsmcp/pull/120))
+* search all projects of the root in `lsp_get_workspace_symbols` ([#141](https://github.com/mizchi/lsmcp/pull/141), [#144](https://github.com/mizchi/lsmcp/pull/144))
+
+#### Other tools
+
+* resolve imports the way TypeScript does, and give the kind and the definition of the symbol in `resolve_symbol` ([#115](https://github.com/mizchi/lsmcp/pull/115), [#122](https://github.com/mizchi/lsmcp/pull/122), [#138](https://github.com/mizchi/lsmcp/pull/138))
+* make the external library tools work, also with pnpm and for `.d.mts` and `.d.cts` files ([#91](https://github.com/mizchi/lsmcp/pull/91), [#108](https://github.com/mizchi/lsmcp/pull/108), [#114](https://github.com/mizchi/lsmcp/pull/114), [#117](https://github.com/mizchi/lsmcp/pull/117))
+* find the symbol that was asked for when a line has several similar names ([#125](https://github.com/mizchi/lsmcp/pull/125))
+* handle paths with spaces and non-ASCII characters ([#91](https://github.com/mizchi/lsmcp/pull/91))
+* list directories right and fast in `list_dir`, and index first in `get_symbols_overview` ([#121](https://github.com/mizchi/lsmcp/pull/121), [#124](https://github.com/mizchi/lsmcp/pull/124))
+* only refer to tools that the server has in prompts and guides ([#135](https://github.com/mizchi/lsmcp/pull/135), [#136](https://github.com/mizchi/lsmcp/pull/136))
+
+#### Configuration
+
+* apply `ignorePatterns`, `--initializationOptions`, `--files` and the `timeout` of `lsp_get_diagnostics` ([#100](https://github.com/mizchi/lsmcp/pull/100), [#102](https://github.com/mizchi/lsmcp/pull/102), [#111](https://github.com/mizchi/lsmcp/pull/111))
+* report invalid values in `.lsmcp/config.json` instead of failing searches ([#119](https://github.com/mizchi/lsmcp/pull/119))
+* tell which language server is missing and how to install it ([#113](https://github.com/mizchi/lsmcp/pull/113))
+
+#### Language servers
 
 * apply workspace edits locally, and reject edits requested by a language server that target files outside the project root ([#80](https://github.com/mizchi/lsmcp/pull/80), [#86](https://github.com/mizchi/lsmcp/pull/86))
 * answer requests from language servers, so that servers waiting for a reply no longer time out ([#80](https://github.com/mizchi/lsmcp/pull/80))
