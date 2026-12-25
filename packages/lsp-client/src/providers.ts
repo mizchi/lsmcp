@@ -29,7 +29,8 @@ class LSPSymbolProvider implements SymbolProvider {
       // Get file content
       const content = await this.fileContentProvider(uri);
 
-      // Open document temporarily
+      // Open document temporarily, unless it is open for something else
+      const wasOpen = this.client.isDocumentOpen(uri);
       this.client.openDocument(uri, content);
 
       try {
@@ -53,8 +54,9 @@ class LSPSymbolProvider implements SymbolProvider {
         // Cast to DocumentSymbol[] as code-indexer expects
         return symbols as DocumentSymbol[];
       } finally {
-        // Always close document
-        this.client.closeDocument(uri);
+        if (!wasOpen) {
+          this.client.closeDocument(uri);
+        }
       }
     } catch {
       // Not an exception, which would report every such file as an error

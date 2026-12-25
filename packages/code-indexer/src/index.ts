@@ -41,10 +41,13 @@ export {
 } from "./externalLibraryIndex.ts";
 export { getAvailableTypescriptDependencies } from "./providers/externalLibraryProvider.ts";
 
+export { getInitializerKind } from "./engine/initializerKind.ts";
+
 // Resolver
 export {
   resolveModulePath,
   getAvailableExternalSymbols,
   parseImports,
+  findImportedName,
 } from "./providers/symbolResolver.ts";
 export type { ExternalLibraryConfig } from "./providers/externalLibraryProvider.ts";

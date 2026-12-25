@@ -77,6 +77,50 @@ describe("tools in a project whose path needs URI encoding", () => {
     expect(text).not.toContain("%20");
   });
 
+  it("resolves an import to its definition behind other exports", async () => {
+    await mkdir(join(root, "lib"));
+    await writeFile(
+      join(root, "lib/index.ts"),
+      'export { run, Thing as Renamed } from "./impl";\n',
+    );
+    await writeFile(
+      join(root, "lib/impl.ts"),
+      "// impl\nexport const run = () => {};\nexport class Thing {}\n",
+    );
+    await writeFile(
+      join(root, "imports.ts"),
+      'import * as all from "./lib";\nimport { run as start, Renamed, missing } from "./lib";\n',
+    );
+    const resolveSymbol = async (symbolName: string) =>
+      JSON.parse(
+        await call("resolve_symbol", { filePath: "imports.ts", symbolName }),
+      ).symbol;
+
+    const impl = join(root, "lib/impl.ts");
+    expect(await resolveSymbol("start")).toEqual({
+      name: "run",
+      kind: "Function",
+      location: impl,
+      line: 2,
+    });
+    expect(await resolveSymbol("Renamed")).toEqual({
+      name: "Renamed",
+      kind: "Class",
+      location: impl,
+      line: 3,
+    });
+    const index = join(root, "lib/index.ts");
+    expect(await resolveSymbol("all")).toEqual({
+      name: "*",
+      kind: "Module",
+      location: index,
+    });
+    expect(await resolveSymbol("missing")).toEqual({
+      name: "missing",
+      location: index,
+    });
+  });
+
   it("finds a definition in another file", async () => {
     const text = await call("lsp_get_definitions", {
       relativePath: "b.ts",

@@ -217,7 +217,8 @@ Arguments: `root`, `libraryName?`, `symbolName?`, `kind?`
 
 ### `resolve_symbol`
 
-Where a symbol that a file imports is defined.
+The definition and the kind of a symbol that a file imports. Without a
+definition from the LSP server, it is only the file that the import reads.
 
 Arguments: `root`, `filePath`, `symbolName`
 
