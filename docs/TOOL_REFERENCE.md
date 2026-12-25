@@ -193,12 +193,6 @@ How to search for symbols.
 
 Arguments: none
 
-### `get_compression_guidance`
-
-How to analyse the token compression.
-
-Arguments: none
-
 ## TypeScript libraries
 
 These are there when `languageFeatures.typescript.enabled` is true, as in the presets `typescript` and `tsgo`.

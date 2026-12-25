@@ -1,5 +1,6 @@
 import type { LSPClient } from "@internal/lsp-client";
 import type { McpToolDef } from "@internal/types";
+import { missingToolsNote } from "../mcp/prompts/missingTools.ts";
 import { indexOnboardingTools } from "../features/memory/onboarding/onboardingTools.ts";
 import {
   createGetSymbolDetailsTool,
@@ -27,16 +28,30 @@ export function getServerTools(
   config: ServerToolsConfig,
   disabled: string[] = [],
 ): McpToolDef<any>[] {
-  const tools = [
-    ...createLSPTools(lspClient).filter(
-      (tool) => !config.unsupported?.includes(tool.name),
-    ),
-    ...indexTools,
-    createGetSymbolDetailsTool(lspClient),
-    ...getSerenityToolsList(config),
-    ...indexOnboardingTools,
-  ];
-  return withoutDisabled(tools, disabled);
+  const tools = withoutDisabled(
+    [
+      ...createLSPTools(lspClient).filter(
+        (tool) => !config.unsupported?.includes(tool.name),
+      ),
+      ...indexTools,
+      createGetSymbolDetailsTool(lspClient),
+      ...getSerenityToolsList(config),
+      ...indexOnboardingTools,
+    ],
+    disabled,
+  );
+  const names = tools.map((tool) => tool.name);
+  const guides: McpToolDef<any>[] = indexOnboardingTools;
+  return tools.map((tool) =>
+    guides.includes(tool)
+      ? {
+          ...tool,
+          execute: async (args, context) =>
+            (await tool.execute(args, context)) +
+            missingToolsNote(await tool.execute({ root: "." }, context), names),
+        }
+      : tool,
+  );
 }
 
 /**

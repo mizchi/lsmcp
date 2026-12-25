@@ -3,7 +3,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { getAvailableTools } from "../../tools/getAllTools.ts";
 import { McpServerManager } from "../../utils/mcpServerHelpers.ts";
-import { promptHandlers } from "./promptHandlers.ts";
+import { getServerPrompts, promptHandlers } from "./promptHandlers.ts";
 
 describe("MCP prompts", () => {
   it("only refer to tools that exist", async () => {
@@ -16,6 +16,22 @@ describe("MCP prompts", () => {
       for (const name of mentioned) {
         expect(tools).toContain(name);
       }
+    }
+  });
+
+  it("say which of their tools the server does not have", () => {
+    const tools = getAvailableTools().map((tool) => tool.name);
+    const [onboarding] = getServerPrompts(
+      tools.filter((name) => name !== "write_memory"),
+    );
+    expect(onboarding.render({})).toContain(
+      "this server does not have `write_memory`.",
+    );
+    for (const prompt of getServerPrompts(tools)) {
+      expect(prompt.render({})).not.toContain("does not have");
+      expect(
+        prompt.render({ goal: "Review `parse_config`", projectPath: "`a_b`" }),
+      ).not.toContain("does not have");
     }
   });
 

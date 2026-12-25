@@ -8,7 +8,6 @@ import { join } from "node:path";
 import {
   indexOnboardingTool,
   getSymbolSearchGuidanceTool,
-  getCompressionGuidanceTool,
 } from "./onboardingTools.ts";
 
 describe("Onboarding Tools", () => {
@@ -46,17 +45,6 @@ describe("Onboarding Tools", () => {
       expect(result).toContain("Symbol kinds");
       expect(result).toContain("5: Class");
       expect(result).toContain("12: Function");
-    });
-  });
-
-  describe("getCompressionGuidanceTool", () => {
-    it("should return compression analysis guidance", async () => {
-      const result = await getCompressionGuidanceTool.execute({});
-
-      expect(result).toContain("token compression effectiveness");
-      expect(result).toContain("measure_compression");
-      expect(result).toContain("90-98%");
-      expect(result).toContain("compressed format includes");
     });
   });
 });
