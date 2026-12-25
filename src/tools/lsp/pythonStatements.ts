@@ -1,5 +1,7 @@
 import {
   findDocumentation,
+  findOpenBracket,
+  withComma,
   withEmptyLines,
   type Span,
 } from "./deletionSpans.ts";
@@ -132,12 +134,92 @@ export function findPythonDefinition(
   ) {
     return undefined;
   }
-  return after[0]?.indentation === -1
-    ? { start: statement.start, end: after[0].start }
+  return removeStatement(text, statements, index);
+}
+
+/** What to delete for a statement without a block */
+function removeStatement(
+  text: string,
+  statements: Statement[],
+  index: number,
+): Span {
+  const { start, end, indentation } = statements[index];
+  const next = statements[index + 1];
+  if (next?.indentation === -1) {
+    return { start, end: next.start };
+  }
+  return indentation === -1
+    ? { start: statements[index - 1].end, end }
     : withEmptyLines(text, {
-        start: lineStart,
-        end: findCommentEnd(text, statement.end),
+        start: start - indentation,
+        end: findCommentEnd(text, end),
       });
+}
+
+/** The names that a statement imports, each with the one after its "as" */
+function listImportedNames(text: string, { start, end }: Span): Span[] {
+  const header = /^from\b[^]*?\bimport\b/.exec(text.slice(start, end));
+  const names: Span[] = [];
+  let isNew = true;
+  for (let i = start + (header?.[0].length ?? end); i < end;) {
+    const next = skipToken(text, i);
+    if (text[i] === ",") {
+      isNew = true;
+    } else if (/[^\s#\\()]/.test(text[i])) {
+      if (isNew) {
+        names.push({ start: i, end: next });
+        isNew = false;
+      }
+      names.at(-1)!.end = next;
+    }
+    i = next;
+  }
+  return names;
+}
+
+/**
+ * What to delete for a name that Python code imports with `from`, or that is
+ * in the list of `__all__`: its item, or all of an import that has no other.
+ * Undefined for a name in any other place.
+ */
+export function findPythonImport(text: string, name: Span): Span | undefined {
+  const statements = listStatements(text);
+  const index = statements.findLastIndex(({ start }) => start <= name.start);
+  const statement = statements[index];
+  if (!statement) {
+    return undefined;
+  }
+  if (/^__all__\b/.test(text.slice(statement.start, name.start))) {
+    const item = { start: name.start - 1, end: name.end + 1 };
+    const isInList =
+      /^(["']).*\1$/.test(text.slice(item.start, item.end)) &&
+      text[findOpenBracket(text, item.start)] === "[";
+    return isInList
+      ? (withComma(text, item) ?? withEmptyLines(text, item))
+      : undefined;
+  }
+
+  const names = listImportedNames(text, statement);
+  const position = names.findIndex(
+    ({ start, end }) => start <= name.start && name.end <= end,
+  );
+  if (position === -1) {
+    return undefined;
+  }
+  if (names.length === 1) {
+    return removeStatement(text, statements, index);
+  }
+  const item = names[position];
+  const withItsComma = withComma(text, item);
+  if (withItsComma) {
+    return withItsComma;
+  }
+  if (position === 0) {
+    return { start: item.start, end: names[1].start };
+  }
+  return text[statement.end - 1] === ")"
+    ? withEmptyLines(text, item)
+    : { start: names[position - 1].end, end: item.end };
 }
 
 /** The offset after a ";" and a comment that stand right after `offset` */

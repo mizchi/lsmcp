@@ -24,7 +24,11 @@ import {
   withEmptyLines,
   type Span,
 } from "./deletionSpans.ts";
-import { fillPythonBlocks, findPythonDefinition } from "./pythonStatements.ts";
+import {
+  fillPythonBlocks,
+  findPythonDefinition,
+  findPythonImport,
+} from "./pythonStatements.ts";
 
 const schemaShape = {
   root: z.string().describe("Root directory for resolving relative paths"),
@@ -129,7 +133,9 @@ function findDeletions(
       declarations.push(declaration);
       continue;
     }
-    const item = findImportOrExport(content, name);
+    const item = isPython
+      ? findPythonImport(content, name)
+      : findImportOrExport(content, name);
     others.push(item ?? withEmptyLines(content, name));
     if (!item) {
       usages.push({ line, name });
