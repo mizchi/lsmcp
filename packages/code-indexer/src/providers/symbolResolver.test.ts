@@ -412,6 +412,15 @@ if (result.isOk()) {
       ['import { ab } from "x";\nimport {\n  type a,\n} from "y";', "a", 2, 7],
       ['import a, { asd } from "x";', "a", 0, 7],
       ['import { $ } from "x";', "$", 0, 9],
+      ['export { a } from "x";\nimport { a } from "y";', "a", 1, 9],
+      [
+        'import "x";\nexport { a } from "x";\nimport * as a from "y"',
+        "a",
+        2,
+        12,
+      ],
+      ['b.a();\nimport b, { a } from "y";', "a", 1, 12],
+      ['import { "a" as c, a } from "y";', "a", 0, 19],
     ])("should find the local name in %j", (code, name, line, character) => {
       expect(findImportedName(code, name)).toEqual({ line, character });
     });

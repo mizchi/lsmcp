@@ -90,6 +90,9 @@ function parseSpecifiers(specifiersStr: string): ImportSpecifier[] {
   });
 }
 
+/** What an import declares, in code with blank strings */
+const IMPORT_CLAUSE = /\bimport\b([^;({"'`]*(?:\{[^{}]*\}\s*)?)\bfrom\s*["']/g;
+
 /** Where the local name of an import stands, or null when it is not found */
 export function findImportedName(
   sourceCode: string,
@@ -101,12 +104,16 @@ export function findImportedName(
     "u",
   );
   const code = blankTextAndComments(sourceCode);
-  const offset = code.search(name);
-  if (offset === -1) {
-    return null;
+  for (const { 1: clause, index } of code.matchAll(IMPORT_CLAUSE)) {
+    const offset = clause.search(name);
+    if (offset !== -1) {
+      const before = code
+        .slice(0, index + "import".length + offset)
+        .split("\n");
+      return { line: before.length - 1, character: before.at(-1)!.length };
+    }
   }
-  const before = code.slice(0, offset).split("\n");
-  return { line: before.length - 1, character: before.at(-1)!.length };
+  return null;
 }
 
 const EXTENSIONS = [

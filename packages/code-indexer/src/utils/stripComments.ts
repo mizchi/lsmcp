@@ -13,7 +13,15 @@ export function stripComments(code: string): string {
   );
 }
 
-/** The code with spaces for comments and strings, so that all else stays put */
+/**
+ * The code with spaces for comments and for what is in strings, so that all
+ * else stays put
+ */
 export function blankTextAndComments(code: string): string {
-  return code.replace(TEXT_OR_COMMENT, (text) => text.replace(/[^\n]/g, " "));
+  const blank = (text: string) => text.replace(/[^\n]/g, " ");
+  return code.replace(TEXT_OR_COMMENT, (match) =>
+    match.startsWith("/")
+      ? blank(match)
+      : match[0] + blank(match.slice(1, -1)) + match.slice(1).slice(-1),
+  );
 }

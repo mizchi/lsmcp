@@ -22,6 +22,7 @@ import {
   resolveModulePath,
   getSymbolKindName,
 } from "@internal/code-indexer";
+import { debugLog } from "../../utils/debugLog.ts";
 
 /**
  * Tool: Resolve symbol from imports
@@ -167,7 +168,15 @@ async function handleResolveSymbol(args: any, context?: McpContext) {
   const definition =
     isModule || !context?.lspClient
       ? null
-      : await findDefinition(context.lspClient, fullPath, parsed.symbolName);
+      : await findDefinition(
+          context.lspClient,
+          fullPath,
+          parsed.symbolName,
+        ).catch((error) => {
+          // The file that the import reads is known without it
+          debugLog("Failed to find the definition:", error);
+          return null;
+        });
   const kind = isModule ? SymbolKind.Module : definition?.kind;
 
   return JSON.stringify(
