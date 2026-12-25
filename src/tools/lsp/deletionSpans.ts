@@ -38,7 +38,7 @@ function findKeywords(text: string, offset: number): number {
 }
 
 /** Where documentation, attributes and decorators right above a line start */
-export function findDocumentation(text: string, lineStart: number): number {
+function findDocumentation(text: string, lineStart: number): number {
   let start = lineStart;
   while (start > 0) {
     let line = findLineStart(text, start - 1);

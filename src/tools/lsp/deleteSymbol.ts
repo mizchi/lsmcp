@@ -28,6 +28,7 @@ import {
   fillPythonBlocks,
   findPythonDefinition,
   findPythonImport,
+  isPythonTarget,
 } from "./pythonStatements.ts";
 
 const schemaShape = {
@@ -123,8 +124,9 @@ function findDeletions(
       .sort((a, b) => a.name.end - a.name.start - (b.name.end - b.name.start))
       .at(0);
     const line = range.start.line + 1;
-    if (declared) {
-      const declaration = findDeclaration(content, declared.span, name);
+    if (declared || (isPython && isPythonTarget(content, name))) {
+      const declaration =
+        declared && findDeclaration(content, declared.span, name);
       if (!declaration) {
         throw new Error(
           `Cannot tell what to delete for the declaration on line ${line}. Use an edit tool instead.`,
