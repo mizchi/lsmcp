@@ -28,12 +28,13 @@ Also includes the changes of 0.10.1, which was tagged but never published to npm
 * keep `read_memory`, `write_memory` and `delete_memory` inside the memories directory ([#99](https://github.com/mizchi/lsmcp/pull/99))
 * only read `exports` targets inside of their package ([#117](https://github.com/mizchi/lsmcp/pull/117))
 * leave the tools named by `--disable` out of the server, not only out of `--list-tools` ([#133](https://github.com/mizchi/lsmcp/pull/133))
-* do not open files outside the project root in `lsp_get_workspace_symbols` ([#144](https://github.com/mizchi/lsmcp/pull/144))
+* do not open files outside the project root in `lsp_get_workspace_symbols`, or through links in `lsp_rename_symbol` ([#144](https://github.com/mizchi/lsmcp/pull/144))
 
 #### Editing
 
 * use the current text of files that were changed outside of lsmcp. With pyright, `lsp_rename_symbol` could damage a file ([#141](https://github.com/mizchi/lsmcp/pull/141), [#144](https://github.com/mizchi/lsmcp/pull/144))
 * `lsp_delete_symbol`: delete the whole declaration, all definitions of a name and its imports in Python, and keep the emptied blocks valid ([#126](https://github.com/mizchi/lsmcp/pull/126), [#139](https://github.com/mizchi/lsmcp/pull/139), [#140](https://github.com/mizchi/lsmcp/pull/140), [#142](https://github.com/mizchi/lsmcp/pull/142), [#143](https://github.com/mizchi/lsmcp/pull/143), [#144](https://github.com/mizchi/lsmcp/pull/144))
+* rename in all files when the project has broken links or links in a loop ([#144](https://github.com/mizchi/lsmcp/pull/144))
 * find all references before typescript-language-server has loaded the project ([#103](https://github.com/mizchi/lsmcp/pull/103))
 * keep the line ends of files with CRLF in `replace_range` and `replace_regex` ([#123](https://github.com/mizchi/lsmcp/pull/123))
 
