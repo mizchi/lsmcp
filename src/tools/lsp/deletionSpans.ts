@@ -233,3 +233,47 @@ export function mergeSpans(spans: Span[]): Span[] {
   }
   return merged;
 }
+
+const NO_PYTHON_CODE = /^\s*(?:#|$)/;
+
+/**
+ * What to put in the place of each span of Python code: `pass` when nothing
+ * else is left in the block, which would not be valid, or else nothing.
+ */
+export function fillPythonBlocks(text: string, spans: Span[]): string[] {
+  const filled = new Set<number>();
+  return spans.map(({ start, end }, i) => {
+    const indentation = /^[ \t]*/.exec(text.slice(start, end))![0];
+    if (!indentation || findLineStart(text, start) !== start) {
+      return "";
+    }
+    // Lines before and after that are not deleted with other spans
+    const keep = (from: number, to: number, others: Span[]) => {
+      let kept = "";
+      let offset = from;
+      for (const other of others) {
+        kept += text.slice(offset, other.start);
+        offset = other.end;
+      }
+      return (kept + text.slice(offset, to)).split("\n");
+    };
+    const before = keep(0, start, spans.slice(0, i));
+    const header = before.findLastIndex((line) => !NO_PYTHON_CODE.test(line));
+    const next = keep(end, text.length, spans.slice(i + 1)).find(
+      (line) => !NO_PYTHON_CODE.test(line),
+    );
+    // With a comment, it can also be text such as "a: # b" of the same block
+    const line = before[header] ?? "";
+    const startsBlock =
+      /:\s*$/.test(line) ||
+      (/:\s*#/.test(line) && line.search(/\S/) < indentation.length);
+    const isEmpty =
+      startsBlock &&
+      (next === undefined || next.search(/\S/) < indentation.length);
+    if (!isEmpty || filled.has(header)) {
+      return "";
+    }
+    filled.add(header);
+    return `${indentation}pass${/\r?\n/.exec(text)?.[0] ?? "\n"}`;
+  });
+}
